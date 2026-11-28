@@ -118,6 +118,17 @@ TXT = {
         "money": lambda v, cents=False: ("${:,.2f}" if cents else "${:,.0f}").format(v),
         "sub": "{amt} with the {disc} debrief discount",
         "save": "SAVE {amt}",
+        "af": {
+            "label": ["SELF-PACED", "SELF-PACED + GROUP COACHING", "FULL GUIDED PROGRAM"],
+            "tag": "RECOMMENDED",
+            "badge": "EXAM INCLUDED",
+            "sub_fixed": "One price. Exam fee not included.",
+            "pay_band": ["The {disc} discount on the full guided program is offered during your 15-minute roadmap debrief, which we invite you to book as soon as you finish this presentation.", "Prices in {cur}. Payment plans available."],
+            "roi_band": ["The {disc} discount on the full guided program is offered during your 15-minute roadmap debrief, which we invite you to book as soon as you finish this presentation.", "Based on the wage gap shown earlier. Prices in {cur}. Payment plans available."],
+            "text": ["The full course, quizzes and exam simulators for 6 months, at your own pace, with email support.",
+                     "Everything in self-paced, plus a live 1-hour group coaching session every week for 12 weeks.",
+                     "A private mentor throughout, career positioning, the CMRP exam fee and a pass guarantee or your money back."],
+        },
         "pay_band": ["The {disc} discount is offered during your 15-minute roadmap debrief, which we invite you to book as soon as you finish this presentation.", "Prices in {cur}. Payment plans available."],
         "cur": {"CAD": "Canadian dollars", "USD": "US dollars"},
         "roi": "The guided program pays for itself in {a} to {b} months in your new role.",
@@ -174,6 +185,17 @@ TXT = {
         "money": lambda v, cents=False: (("{:,.2f}" if cents and round(v, 2) != int(v) else "{:,.0f}").format(v).replace(",", "\u00a0").replace(".", ",")) + "\u00a0$",
         "sub": "{amt} après le rabais de {disc}",
         "save": "ÉCONOMIE {amt}",
+        "af": {
+            "label": ["AUTONOME", "AUTONOME + COACHING DE GROUPE", "PROGRAMME GUIDÉ COMPLET"],
+            "tag": "RECOMMANDÉ",
+            "badge": "EXAMEN INCLUS",
+            "sub_fixed": "Prix unique. Frais d'examen non inclus.",
+            "pay_band": ["Le rabais de {disc} sur le programme guidé complet vous est offert pendant votre débriefing de 15 minutes, que nous vous invitons à réserver dès la fin de cette présentation.", "Prix en {cur}. Plans de paiement disponibles."],
+            "roi_band": ["Le rabais de {disc} sur le programme guidé complet vous est offert pendant votre débriefing de 15 minutes, que nous vous invitons à réserver dès la fin de cette présentation.", "Selon l'écart salarial présenté plus tôt. Prix en {cur}. Plans de paiement disponibles."],
+            "text": ["Le cours complet, les quiz et les examens simulés pendant 6 mois, à votre rythme, avec un soutien par courriel.",
+                     "Tout le programme autonome, plus une séance de coaching de groupe en direct d'une heure chaque semaine pendant 12 semaines.",
+                     "Un mentor privé tout au long du programme, le positionnement de carrière, les frais d'examen CMRP et une garantie de réussite ou remboursement."],
+        },
         "pay_band": ["Le rabais de {disc} vous est offert pendant votre débriefing de 15 minutes, que nous vous invitons à réserver dès la fin de cette présentation.", "Prix en {cur}. Plans de paiement disponibles."],
         "cur": {"CAD": "dollars canadiens", "USD": "dollars américains"},
         "roi": "Le programme guidé est rentabilisé en {a} à {b} mois dans votre nouveau poste.",
@@ -497,15 +519,33 @@ def build(job):
     disc = pr.get("discount", 500)
     long_title = len(T["invest_title"].format(role=role_in)) > 60
     set_lines(s15["title"], T["invest_title_short"] if long_title else T["invest_title"].format(role=role_in))
-    for i, k in enumerate(["self_paced", "guided", "two_certs"]):
-        set_lines(s15[f"tier{i}_price_text"], money(pr[k] + disc))
-        set_lines(s15[f"tier{i}_sub_text"], T["sub"].format(amt=money(pr[k]), disc=money(disc)))
-    save = (pr["guided"] + disc) * 2 - (pr["two_certs"] + disc)
-    set_lines(s15["tier2_save_label"], T["save"].format(amt=money(save)))
+    af = pr.get("region") == "AF"
+    if af:
+        # Africa ladder (Nov 28): self-paced, self-paced + weekly group coaching, full guided program.
+        # The debrief discount applies to the full program only; the two lower tiers show one fixed price.
+        A = T["af"]
+        for i, k in enumerate(["self_paced", "group_coaching"]):
+            set_lines(s15[f"tier{i}_label"], A["label"][i])
+            set_lines(s15[f"tier{i}_price_text"], money(pr[k]))
+            set_lines(s15[f"tier{i}_sub_text"], A["sub_fixed"])
+            set_lines(s15[f"tier{i}_text"], A["text"][i])
+        set_lines(s15["tier1_tag_label"], A["tag"])
+        set_lines(s15["tier2_label"], A["label"][2])
+        set_lines(s15["tier2_price_text"], money(pr["guided"] + disc))
+        set_lines(s15["tier2_sub_text"], T["sub"].format(amt=money(pr["guided"]), disc=money(disc)))
+        set_lines(s15["tier2_text"], A["text"][2])
+        set_lines(s15["tier2_save_label"], A["badge"])
+    else:
+        for i, k in enumerate(["self_paced", "guided", "two_certs"]):
+            set_lines(s15[f"tier{i}_price_text"], money(pr[k] + disc))
+            set_lines(s15[f"tier{i}_sub_text"], T["sub"].format(amt=money(pr[k]), disc=money(disc)))
+        save = (pr["guided"] + disc) * 2 - (pr["two_certs"] + disc)
+        set_lines(s15["tier2_save_label"], T["save"].format(amt=money(save)))
     cur = T["cur"].get(pr["currency"], pr["currency"])
     pb = payback(doc, pr)
     # green band: [payback headline (gold)], discount line highlighted (bold, white), then the small print
-    lines = [x.format(cur=cur, disc=money(disc)) for x in (T["roi_band"] if pb else T["pay_band"])]
+    band = (T["af"]["roi_band"] if pb else T["af"]["pay_band"]) if af else (T["roi_band"] if pb else T["pay_band"])
+    lines = [x.format(cur=cur, disc=money(disc)) for x in band]
     styles = [(13, True, "FFFFFF"), (11, False, "D9E6DF")]
     if pb:
         a, b = pb

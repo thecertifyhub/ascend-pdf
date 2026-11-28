@@ -272,7 +272,7 @@ export function personalTexts(doc: any, req: any, T: Templates, lang: Lang): Sli
       : (lang === "EN" ? `${enWords(pb.min)} to ${enWords(pb.max)} months` : `${frWords(pb.min)} à ${frWords(pb.max)} mois`);
     const roi = fill(T.s15_roi, { roi_range: span });
     // right after "The prices for your region are on screen." (the sentence that opens click 4, the green band)
-    const base = T.s15, at = base.indexOf("[[4]]"), end = at < 0 ? -1 : base.indexOf(". ", at);
+    const base = (doc.prices?.region === "AF" && T.s15_af) ? T.s15_af : T.s15, at = base.indexOf("[[4]]"), end = at < 0 ? -1 : base.indexOf(". ", at);
     const text = end < 0 ? `${base} ${roi}` : `${base.slice(0, end + 1)} ${roi}${base.slice(end + 1)}`;
     out.push({ slide: 15, text: fill(text, {}) });
   }
@@ -292,8 +292,12 @@ export function payback(doc: any): { min: number; max: number } | null {
 function wordsMoneyShort(v: number, lang: Lang) { return money(v, lang, false); }
 
 export const STANDARD_SLIDES = [7, 8, 9, 11, 12, 13, 14, 15, 16, 17];
+export const AF_S15 = 115;
 export function standardTexts(T: Templates): SlideText[] {
-  return STANDARD_SLIDES.map((n) => ({ slide: n, text: fill(T[`s${String(n).padStart(2, "0")}`], {}) }));
+  const out = STANDARD_SLIDES.map((n) => ({ slide: n, text: fill(T[`s${String(n).padStart(2, "0")}`], {}) }));
+  // Africa pricing (Nov 28): slide 15 has its own standard clip, stored as slide 115 and swapped in for AF leads
+  if (T.s15_af) out.push({ slide: AF_S15, text: fill(T.s15_af, {}) });
+  return out;
 }
 
 // ---------------------------------------------------------------- markers
