@@ -12,7 +12,7 @@
 // slides are recorded once per language and template version and reused. The result is a manifest per lead: for every
 // deck slide (1 to 17), a signed URL of its clip, its length and its reveal times, read by the build service.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { personalTexts, standardTexts, markers, plan, type Lang, type SlideText } from "https://raw.githubusercontent.com/thecertifyhub/ascend-pdf/a8e5f35eb3b2233dfb9fc1c4ea656e1359c8fa23/voice/roadmap-voice/fill.ts";
+import { personalTexts, standardTexts, markers, plan, AF_S15, type Lang, type SlideText } from "https://raw.githubusercontent.com/thecertifyhub/ascend-pdf/5b333fe26b53d9b880f6c4236724642055f53e90/voice/roadmap-voice/fill.ts";
 import { frameList, slice, FRAME_S } from "./mp3.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -138,8 +138,9 @@ async function standard(lang: Lang, s: any, log: any[], force = false) {
   const model = modelFor(s, lang);
   const st = standardTexts(T);
   const byslide = new Map((have ?? []).map((r: any) => [r.slide, r]));
-  const todo = force || (have ?? []).length !== st.length ? st
-    : st.filter((x) => byslide.get(x.slide)?.text !== markers(x.text).clean || byslide.get(x.slide)?.voice_id !== voice
+  // only missing or changed clips are recorded (adding a clip, e.g. the Africa slide 15, never re-records the others)
+  const todo = force ? st
+    : st.filter((x) => !byslide.has(x.slide) || byslide.get(x.slide)?.text !== markers(x.text).clean || byslide.get(x.slide)?.voice_id !== voice
       || byslide.get(x.slide)?.tts_model !== model);
   if (!todo.length) return have!;
   // one ElevenLabs request per run of consecutive slides (7-9, 11-17), only for the slides to record
@@ -194,7 +195,11 @@ async function voiceRequest(id: string) {
     const { error } = await sb.from("roadmap_audio").insert(rows);
     if (error) throw new Error("roadmap_audio: " + error.message);
     const mine = new Set(rows.map((x) => x.slide));   // a personal clip replaces the standard one (slide 15)
-    const all = [...rows, ...std.filter((x: any) => !mine.has(x.slide))].sort((a: any, b: any) => a.slide - b.slide);
+    // Africa leads hear the Africa slide 15 (standard clip 115); everyone else the regular one
+    const af = doc.prices?.region === "AF" && std.some((x: any) => x.slide === AF_S15);
+    const stdUsed = std.filter((x: any) => x.slide !== AF_S15 && !(af && x.slide === 15))
+      .concat(af ? std.filter((x: any) => x.slide === AF_S15).map((x: any) => ({ ...x, slide: 15 })) : []);
+    const all = [...rows, ...stdUsed.filter((x: any) => !mine.has(x.slide))].sort((a: any, b: any) => a.slide - b.slide);
     const manifest = [];
     for (const a of all) manifest.push({ slide: a.slide, url: await sign(a.path), ms: a.ms, clicks: a.clicks, ...(tempo !== 1 ? { tempo } : {}) });
     const { drop } = plan(doc);
