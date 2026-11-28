@@ -183,6 +183,7 @@ export function personalTexts(doc: any, req: any, T: Templates, lang: Lang): Sli
     const where = rows.length > 1 ? (lang === "EN" ? " in " + (REGION.EN[top?.region] ?? top?.region) : " " + (FR_REGION_IN[top?.region] ?? "")) : "";
     const topv = top?.target?.high ? (money(top.target.high, lang, true) + where).trim() : "";
     if (gap) {
+      // Nov 28: medians are spoken as a rounded benchmark ("roles like yours ... about X dollars an hour"), not as the lead's own pay
       const ks = rows.filter((r: any) => r.current).map((r: any) => Math.round((r.target.median - r.current.median) * 2080 / 1000)).sort((a: number, b: number) => a - b);
       const k = ks[0] === ks[ks.length - 1] ? `${words(ks[0], lang)} ${lang === "EN" ? "thousand dollars" : "mille dollars"}`
         : `${words(ks[0], lang)} ${lang === "EN" ? "to" : "à"} ${words(ks[ks.length - 1], lang)} ${lang === "EN" ? "thousand dollars" : "mille dollars"}`;
@@ -191,10 +192,10 @@ export function personalTexts(doc: any, req: any, T: Templates, lang: Lang): Sli
         const g0 = r0.target.median - r0.current.median, g1 = rows[1].target.median - rows[1].current.median;
         r2 = fill(g1 > g0 ? T.s03_region2_wider : T.s03_region2_same, {
           region2: REGION[lang][rows[1].region] ?? rows[1].region, Region2_in: ucFirst(rin(rows[1])),
-          wage_now_2: money(rows[1].current.median, lang), wage_target_2: wordsMoneyShort(rows[1].target.median, lang) });
+          wage_now_2: money(Math.round(rows[1].current.median), lang), wage_target_2: wordsMoneyShort(Math.round(rows[1].target.median), lang) });
       }
       out.push({ slide: 3, text: fill(T.s03_gap, { ...v, region1: REGION[lang][r0.region] ?? r0.region, Region1_in: ucFirst(rin(r0)),
-        wage_now_1: money(r0.current.median, lang, true), wage_target_1: wordsMoneyShort(r0.target.median, lang),
+        wage_now_1: money(Math.round(r0.current.median), lang), wage_target_1: wordsMoneyShort(Math.round(r0.target.median), lang),
         region2_sentence: r2, annual_gap: k, top_sentence: topv ? fill(T.s03_gap_top, { top_of_range: topv }) : "" }) });
     } else {
       const wr = FAMILY[lang][wfam];
