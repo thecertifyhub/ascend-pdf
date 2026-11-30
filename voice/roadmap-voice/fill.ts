@@ -82,11 +82,11 @@ export function frIn(s: string): string {
 }
 
 export const REGION: Record<Lang, Record<string, string>> = {
-  EN: { CA: "Canada", ON: "Ontario", QC: "Quebec", AB: "Alberta", BC: "British Columbia", SK: "Saskatchewan", MB: "Manitoba" },
-  FR: { CA: "Canada", ON: "Ontario", QC: "Québec", AB: "Alberta", BC: "Colombie-Britannique", SK: "Saskatchewan", MB: "Manitoba" },
+  EN: { CA: "Canada", ON: "Ontario", QC: "Quebec", AB: "Alberta", BC: "British Columbia", SK: "Saskatchewan", MB: "Manitoba", US: "the United States" },
+  FR: { CA: "Canada", ON: "Ontario", QC: "Québec", AB: "Alberta", BC: "Colombie-Britannique", SK: "Saskatchewan", MB: "Manitoba", US: "les États-Unis" },
 };
 const FR_REGION_IN: Record<string, string> = { CA: "au Canada", ON: "en Ontario", QC: "au Québec", AB: "en Alberta",
-  BC: "en Colombie-Britannique", SK: "en Saskatchewan", MB: "au Manitoba" };
+  BC: "en Colombie-Britannique", SK: "en Saskatchewan", MB: "au Manitoba", US: "aux États-Unis" };
 export const FAMILY: Record<Lang, Record<string, string>> = {
   EN: { specialist: "maintenance specialist", supervisor: "maintenance supervisor", planner: "maintenance planner",
     reliability_engineer: "reliability engineer", manager: "maintenance manager", asset_management: "asset management specialist" },
@@ -202,6 +202,9 @@ export function personalTexts(doc: any, req: any, T: Templates, lang: Lang): Sli
       out.push({ slide: 3, text: fill(T.s03_range, { ...v, region1: REGION[lang][r0.region] ?? r0.region, Region1_in: ucFirst(rin(r0)),
         a_wage_role: aAn(wr), d_wage_role: "d'un " + wr,
         wage_target_1: money(r0.target.median, lang, true), period: period(r0.target.period, lang),
+        // US rows come from the BLS, Canadian rows from Job Bank
+        data_src: r0.target.currency === "USD" ? "U.S. Bureau of Labor Statistics" : "Job Bank",
+        de_src: r0.target.currency === "USD" ? "du Bureau of Labor Statistics américain" : "de Guichet-Emplois",
         top_sentence: topv ? fill(T.s03_range_top, { top_of_range: topv }) : "" }) });
     }
   }

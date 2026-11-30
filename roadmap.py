@@ -20,8 +20,8 @@ CHIP = {  # fill, line/text
     "not_started": ("F6E3E0", "C2463A"),
 }
 REGION = {
-    "EN": {"CA": "Canada", "ON": "Ontario", "QC": "Quebec", "AB": "Alberta", "BC": "British Columbia", "SK": "Saskatchewan", "MB": "Manitoba"},
-    "FR": {"CA": "Canada", "ON": "Ontario", "QC": "Québec", "AB": "Alberta", "BC": "Colombie-Britannique", "SK": "Saskatchewan", "MB": "Manitoba"},
+    "EN": {"CA": "Canada", "ON": "Ontario", "QC": "Quebec", "AB": "Alberta", "BC": "British Columbia", "SK": "Saskatchewan", "MB": "Manitoba", "US": "United States"},
+    "FR": {"CA": "Canada", "ON": "Ontario", "QC": "Québec", "AB": "Alberta", "BC": "Colombie-Britannique", "SK": "Saskatchewan", "MB": "Manitoba", "US": "États-Unis"},
 }
 OCC_SHORT = {
     "EN": {"72410": "Automotive tech", "72400": "Industrial mechanic", "72020": "Maintenance supervisor",
@@ -87,6 +87,7 @@ TXT = {
         "demand_nat": "{openings} openings\nexpected in Canada for this occupation, {period}.",
         "demand_prov": "{rating}\nJob Bank outlook {rin}, {period}.",
         "source": "Median hourly wages, Job Bank (Government of Canada), {periods}. {occs}. Retrieved {retrieved}.",
+        "source_us": "Median hourly wages in US dollars, U.S. Bureau of Labor Statistics (OEWS), May {periods}. {occs}. Retrieved {retrieved}.",
         "d0_text": "job openings a year in Canada in this field, on average ({period} projection)",
         "d4_title": "A role the market needs every year",
         "top_stat": "Up to {amt}/h",
@@ -154,6 +155,7 @@ TXT = {
         "demand_nat": "{openings} postes\nà pourvoir prévus au Canada pour cette profession, {period}.",
         "demand_prov": "{rating}\nPerspectives de Guichet-Emplois {rin}, {period}.",
         "source": "Salaires horaires médians, Guichet-Emplois (gouvernement du Canada), {periods}. {occs}. Consulté le {retrieved}.",
+        "source_us": "Salaires horaires médians en dollars américains, U.S. Bureau of Labor Statistics (OEWS), mai {periods}. {occs}. Consulté le {retrieved}.",
         "d0_text": "postes à pourvoir par année au Canada dans ce domaine, en moyenne (projection {period})",
         "d4_title": "Un poste dont le marché a besoin chaque année",
         "top_stat": "Jusqu'à {amt}/h",
@@ -206,9 +208,9 @@ TXT = {
     },
 }
 REGION_IN = {
-    "EN": {k: "in " + v for k, v in REGION["EN"].items()},
+    "EN": {**{k: "in " + v for k, v in REGION["EN"].items()}, "US": "in the United States"},
     "FR": {"CA": "au Canada", "ON": "en Ontario", "QC": "au Québec", "AB": "en Alberta", "BC": "en Colombie-Britannique",
-           "SK": "en Saskatchewan", "MB": "au Manitoba"},
+           "SK": "en Saskatchewan", "MB": "au Manitoba", "US": "aux États-Unis"},
 }
 MONTHS = {"EN": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
           "FR": ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]}
@@ -438,8 +440,18 @@ def build(job):
         else:
             hide(s3["demand_text"]); hide(s3["demand_panel"])
         periods = sorted({(r.get("target") or {}).get("period") for r in rows} | {(r.get("current") or {}).get("period") for r in rows if r.get("current")} - {None})
-        occs = "; ".join(f"{OCC_SHORT[lang].get(c, c)}: NOC {c}" for c in [cur_code if gap else None, tgt_code] if c)
-        set_lines(s3["source_text"], T["source"].format(periods=", ".join(periods), occs=occs, retrieved=fmt_date(today, lang)))
+        us = any((r.get("target") or {}).get("currency") == "USD" for r in rows)
+        if us:  # US rows (BLS) carry the SOC code of the US occupation
+            soc = {}
+            for r in rows:
+                for k in ("current", "target"):
+                    x = r.get(k) or {}
+                    if x.get("soc_code"):
+                        soc[x["occupation_code"]] = (x.get("occupation_title") or "").capitalize() + ": SOC " + x["soc_code"]
+            occs = "; ".join(soc[c] for c in [cur_code if gap else None, tgt_code] if c and c in soc)
+        else:
+            occs = "; ".join(f"{OCC_SHORT[lang].get(c, c)}: NOC {c}" for c in [cur_code if gap else None, tgt_code] if c)
+        set_lines(s3["source_text"], T["source_us" if us else "source"].format(periods=", ".join(periods), occs=occs, retrieved=fmt_date(today, lang)))
 
         s4 = S[3]
         if nat:

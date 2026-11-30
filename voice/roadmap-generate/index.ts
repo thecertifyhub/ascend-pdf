@@ -99,7 +99,8 @@ async function run(id: string) {
   const lang = req.language === "FR" ? "FR" : "EN";
   const text = await resumeText(req, model);
 
-  const occupations = [...new Map((wages || []).map((w: any) => [w.occupation_code, w.occupation_title])).entries()]
+  // Codes are Canadian NOC codes; US rows (region "US", BLS data) reuse the NOC code of the equivalent occupation.
+  const occupations = [...new Map((wages || []).filter((w: any) => w.region !== "US").map((w: any) => [w.occupation_code, w.occupation_title])).entries()]
     .map(([code, title]) => ({ code, title }));
   const regionsAvailable = [...new Set((wages || []).map((w: any) => w.region))];
 
@@ -116,7 +117,7 @@ async function run(id: string) {
     available_market_regions: regionsAvailable,
     resume_text: text,
   };
-  const extra = `\n\n## Extra output keys (code uses them to pick market rows)\n- current_occupation_code: the code from available_occupations for the person's CURRENT job at their real level (trade or technician code unless an engineering degree or licence is in the resume). It must be the same occupation, not a related one: a design or engineering technician is not a tradesperson, an electrical technician is not an industrial electrician. If no listed code is the same occupation, return null with a flag (code "no_current_occupation"). Classify the current job the way Statistics Canada NOC 2021 would: by duties and level, not by title words. An engineering graduate working as a maintenance, repair, reliability or plant engineer is in the engineering code of their discipline (mechanical 21301, electrical 21310). An industrial, manufacturing, production, process, methods or planning engineer is 21321. A team lead or supervisor who directs production workers is in the matching production supervisor code when it is listed; one who directs maintenance tradespeople is 72020. A plant, operations or production manager in manufacturing is 90010.\n- in_role: true if the person still holds their most recent job today (no end date, or "Present"/"Current"/"Aujourd'hui"); false if that job has a past end date or the resume or note says they are between jobs. When false, today.current_title and today.employer describe the most recent job and add a flag (code "not_in_role").\n- current_country: two-letter country code of where the person works (or last worked).\n- market_regions: 1 or 2 codes from available_market_regions matching the target location (and a second region only if the form or note names one). "CA" means Canada national. Empty if the target location is outside Canada (flag "no_market_data").\npillars[].name is always the English pillar name exactly as listed (it is a key, not shown). Write all lead-facing text in ${lang === "FR" ? "French" : "English"}.`;
+  const extra = `\n\n## Extra output keys (code uses them to pick market rows)\n- current_occupation_code: the code from available_occupations for the person's CURRENT job at their real level (trade or technician code unless an engineering degree or licence is in the resume). It must be the same occupation, not a related one: a design or engineering technician is not a tradesperson, an electrical technician is not an industrial electrician. If no listed code is the same occupation, return null with a flag (code "no_current_occupation"). Classify the current job the way Statistics Canada NOC 2021 would: by duties and level, not by title words. An engineering graduate working as a maintenance, repair, reliability or plant engineer is in the engineering code of their discipline (mechanical 21301, electrical 21310). An industrial, manufacturing, production, process, methods or planning engineer is 21321. A team lead or supervisor who directs production workers is in the matching production supervisor code when it is listed; one who directs maintenance tradespeople is 72020. A plant, operations or production manager in manufacturing is 90010.\n- in_role: true if the person still holds their most recent job today (no end date, or "Present"/"Current"/"Aujourd'hui"); false if that job has a past end date or the resume or note says they are between jobs. When false, today.current_title and today.employer describe the most recent job and add a flag (code "not_in_role").\n- current_country: two-letter country code of where the person works (or last worked).\n- market_regions: 1 or 2 codes from available_market_regions matching the target location (and a second region only if the form or note names one). "CA" means Canada national. "US" means United States national (use it for any target location in the US; there are no US state rows). Empty if the target location is outside Canada and the US (flag "no_market_data").\npillars[].name is always the English pillar name exactly as listed (it is a key, not shown). Write all lead-facing text in ${lang === "FR" ? "French" : "English"}.`;
   const system = rules!.rules_text + extra;
 
   const byFam = (f: string) => (roles || []).find((r: any) => r.family === f);
@@ -135,7 +136,9 @@ async function run(id: string) {
   const MIN_GAP_YEAR = 5000, HOURS_YEAR = 2080;
   const marketBlock = () => {
     const regs: string[] = (out.market_regions || []).filter((r: string) => regionsAvailable.includes(r));
-    const abroad = !!out.current_country && String(out.current_country).toUpperCase() !== "CA";
+    // The market country is the US when the rows are US rows, otherwise Canada; "abroad" = working in another country today.
+    const mktCountry = regs.includes("US") ? "US" : "CA";
+    const abroad = !!out.current_country && String(out.current_country).toUpperCase() !== mktCountry;
     const cur: string | null = abroad ? null : (out.current_occupation_code || null);
     const w = (code: string | null, r: string) => code ? ((wages || []).find((x: any) => x.occupation_code === code && x.region === r) || null) : null;
     const curFam = byFam(out?.today?.current_family);
@@ -153,7 +156,7 @@ async function run(id: string) {
     } else if (rows.length) why = "no_current_wage";
     if (variant === "range") rows = rows.map((x) => ({ ...x, current: null }));
     return { regions: regs, current_code: cur, current_country: out.current_country || null, abroad, current_family: curFam?.family || null,
-      stated_family: fam?.family || null, wage_family: chosen?.family || null, target_code: chosen?.occupation_code || null, variant, range_reason: why || null, rows };
+      country: mktCountry, stated_family: fam?.family || null, wage_family: chosen?.family || null, target_code: chosen?.occupation_code || null, variant, range_reason: why || null, rows };
   };
   const marketNumbers = (wages || []).flatMap((w: any) => [w.median, w.low, w.high].map(String))
     .concat((outlook || []).flatMap((o: any) => [o.openings, o.seekers, o.retirement_openings].filter(Boolean).map(String)))
@@ -173,13 +176,15 @@ async function run(id: string) {
   const mb = marketBlock();
   const gapsHourly = mb.variant === "gap" ? mb.rows.map((r: any) => Number(r.target.median) - Number(r.current.median)) : [];
   const priceRow = (prices || []).find((p: any) => p.region === req.region);
-  const roi = priceRow && priceRow.currency === "CAD" ? roiLine(gapsHourly, priceRow) : null;
-  const national = (outlook || []).find((o: any) => o.occupation_code === mb.target_code && o.geography === "Canada");
-  const provincial = (outlook || []).filter((o: any) => o.occupation_code === mb.target_code && mb.regions.includes(o.geography));
+  const wageCur = mb.rows[0]?.target?.currency || (mb.country === "US" ? "USD" : "CAD");
+  const roi = priceRow && priceRow.currency === wageCur ? roiLine(gapsHourly, priceRow) : null;
+  // Outlook data (COPS, Job Bank stars) is Canadian: none for a US market.
+  const national = mb.country === "CA" ? (outlook || []).find((o: any) => o.occupation_code === mb.target_code && o.geography === "Canada") : null;
+  const provincial = mb.country === "CA" ? (outlook || []).filter((o: any) => o.occupation_code === mb.target_code && mb.regions.includes(o.geography)) : [];
   const flags = [...(out.flags || []), ...issues.map((i) => ({ code: "check_failed", field: i.field, reason: i.reason, red: true }))];
   if (!mb.rows.length) flags.push({ code: "no_market_data", reason: "no wage rows for this target and location" });
   const RANGE_WHY: Record<string, string> = {
-    current_abroad: `works outside Canada today (${mb.current_country}): no current-wage row`,
+    current_abroad: `works outside ${mb.country === "US" ? "the US" : "Canada"} today (${mb.current_country}): no current-wage row`,
     no_current_match: "the current job is not in the wage table: no today figure",
     same_occupation: "the target is the same occupation as today",
     pays_no_more: "the target pays no more than today's occupation",
