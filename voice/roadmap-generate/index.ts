@@ -144,6 +144,11 @@ async function run(id: string) {
     const curFam = byFam(out?.today?.current_family);
     const chosen = fam || null;
     let rows = chosen ? regs.map((r) => ({ region: r, current: w(cur, r), target: w(chosen.occupation_code, r) })).filter((x) => x.target) : [];
+    // No row for the target in the lead's province or state: fall back to the national figure (CA or US).
+    if (chosen && !rows.length && !regs.includes(mktCountry)) {
+      const t = w(chosen.occupation_code, mktCountry);
+      if (t) { regs.splice(0, regs.length, mktCountry); rows = [{ region: mktCountry, current: w(cur, mktCountry), target: t }]; }
+    }
     let variant = "range";
     let why = "";
     if (abroad) why = "current_abroad";
