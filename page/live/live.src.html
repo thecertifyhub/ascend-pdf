@@ -94,6 +94,17 @@
   .band { margin-top:24px; background:var(--green-deep); color:var(--white); border-radius:10px; padding:24px 28px; display:grid; grid-template-columns:1fr 1fr; gap:22px; }
   .band h4 { color:var(--gold); font-size:12px; letter-spacing:1.5px; text-transform:uppercase; margin-bottom:6px; }
   .band p { color:var(--cream); font-size:15px; }
+  .lock { margin-top:24px; display:grid; grid-template-columns:1fr 1.3fr; gap:20px; align-items:start; }
+  .lock .card h4 { font-family:var(--display); font-size:20px; font-weight:600; margin-bottom:6px; }
+  .lock .full .price { color:var(--body); font-size:28px; }
+  .lock .dep { border:2px solid var(--gold); background:#fffaf0; }
+  .lock .dep .kicker { display:inline-block; background:var(--gold); color:var(--ink); font-size:11.5px; font-weight:700; letter-spacing:1px; text-transform:uppercase; padding:4px 10px; border-radius:20px; margin-bottom:10px; }
+  .ticks { list-style:none; margin:12px 0 0; }
+  .ticks li { position:relative; padding:7px 0 7px 28px; font-size:15px; border-top:1px solid var(--line); }
+  .ticks li:first-child { border-top:0; }
+  .ticks li::before { content:''; position:absolute; left:2px; top:12px; width:14px; height:8px; border-left:2.5px solid var(--ok); border-bottom:2.5px solid var(--ok); transform:rotate(-45deg); }
+  .deadline { margin-top:14px; font-weight:700; color:var(--green-deep); font-size:15.5px; }
+  .either { margin-top:12px; font-weight:700; color:var(--green); }
   .pdf { display:inline-block; margin-top:22px; color:var(--green); font-weight:700; text-decoration:none; border:1.5px solid var(--green); padding:11px 20px; border-radius:6px; }
   .navbtns { display:flex; justify-content:space-between; margin:34px 0 50px; }
   .navbtns button { border:0; font:700 15px var(--sans); padding:13px 26px; border-radius:6px; cursor:pointer; }
@@ -110,6 +121,7 @@
   footer { background:var(--green-deep); color:rgba(255,255,255,.7); font-size:13px; padding:22px 0; }
 
   @media (max-width:820px) {
+    .lock { grid-template-columns:1fr; }
     .home { grid-template-columns:1fr; }
     h1 { font-size:30px; } .grid2, .grid3, .band { grid-template-columns:1fr; } .steps { grid-template-columns:1fr 1fr; }
     .tab { font-size:0; justify-content:center; } .tab .n { font-size:13px; }
@@ -168,6 +180,7 @@
       <div class="seg" id="seg" hidden></div>
       <div class="grid3" id="tiers"></div>
       <div id="corp" hidden></div>
+      <div class="lock" id="lock"></div>
       <div class="band" id="band"></div>
       <a class="pdf" id="pdf" hidden target="_blank" rel="noopener"></a>
     </section>
@@ -216,6 +229,20 @@
       rec: "Recommended", list: "List price", withd: "with your roadmap discount", fixed: "One fixed price",
       corpP: "Invoiced to your employer, exam fee included. 10% off for 3 or more participants.", plusTax: " + tax",
       bandA: "Pass guarantee", bandAP: "Complete the program and do not pass the exam: your coaching fees are refunded.",
+      fullH: "Full price", fullP: "{n} installments. Exam fee included.",
+      depK: "This week", depH: "Deposit and save {s}", depP: "Secure your spot, lock your rate and choose your start date.",
+      dep1: "A {d} deposit reserves your spot and locks the discounted rate",
+      dep2: "You save {s}: your investment drops to {p}",
+      dep3: "The balance of {b} is spread over {n} {freq} payments of {i}, charged automatically",
+      dep4: "Price lock: protected against future price increases",
+      dep5: "Flexible start date: you begin when you are ready",
+      biweekly: "bi-weekly", monthly: "monthly",
+      dl: "Deposit deadline: within 7 days of our call",
+      corpL: ["Invoice issued directly to your organization", "Exam fee included, no additional cost", "Net 30 payment terms, aligned with company policy", "10% group discount for 3 or more participants from the same organization"],
+      corpDepH: "Reserve your spot today with a {d} deposit", corpDepP: "While you wait for your employer's approval:",
+      corpYes: "If your employer approves: your {d} is refunded to you, or credited to the company invoice. Your choice.",
+      corpNo: "If approval does not come through: you are enrolled at the individual rate, with every deposit benefit above.",
+      either: "Either way, the {d} works for you.",
       bandB: "How to start", bandBP: "A {d} deposit reserves your start date and locks the discounted rate. The balance is spread over bi-weekly payments.",
       bandBAF: "A {d} deposit reserves your start date. The balance is spread over monthly payments.",
       pdf: "Download your roadmap (PDF)", prev: "Back", next: "Next", done: "Back to the start",
@@ -252,6 +279,20 @@
       rec: "Recommandé", list: "Prix courant", withd: "avec la remise de votre feuille de route", fixed: "Un prix fixe",
       corpP: "Facturé à votre employeur, frais d'examen inclus. 10 % de rabais à partir de 3 participants.", plusTax: " + taxes",
       bandA: "Garantie de réussite", bandAP: "Si vous terminez le programme et échouez à l'examen, vos frais d'accompagnement vous sont remboursés.",
+      fullH: "Prix courant", fullP: "{n} versements. Frais d'examen inclus.",
+      depK: "Cette semaine", depH: "Dépôt et économie de {s}", depP: "Réservez votre place, bloquez votre tarif et choisissez votre date de début.",
+      dep1: "Un dépôt de {d} réserve votre place et bloque le tarif réduit",
+      dep2: "Vous économisez {s} : votre investissement passe à {p}",
+      dep3: "Le solde de {b} est réparti en {n} paiements {freq} de {i}, prélevés automatiquement",
+      dep4: "Tarif garanti : protégé contre les hausses de prix futures",
+      dep5: "Date de début flexible : vous commencez quand vous êtes prêt",
+      biweekly: "aux deux semaines", monthly: "mensuels",
+      dl: "Date limite du dépôt : dans les 7 jours suivant notre appel",
+      corpL: ["Facture émise directement à votre organisation", "Frais d'examen inclus, aucun coût supplémentaire", "Paiement net 30 jours, selon la politique de l'entreprise", "10 % de rabais de groupe à partir de 3 participants de la même organisation"],
+      corpDepH: "Réservez votre place aujourd'hui avec un dépôt de {d}", corpDepP: "En attendant l'approbation de votre employeur :",
+      corpYes: "Si votre employeur approuve : vos {d} vous sont remboursés, ou crédités sur la facture de l'entreprise. À votre choix.",
+      corpNo: "Si l'approbation n'arrive pas : vous êtes inscrit au tarif individuel, avec tous les avantages du dépôt ci-dessus.",
+      either: "Dans tous les cas, vos {d} travaillent pour vous.",
       bandB: "Pour commencer", bandBP: "Un dépôt de {d} réserve votre date de début et bloque le tarif réduit. Le solde est réparti en paiements aux deux semaines.",
       bandBAF: "Un dépôt de {d} réserve votre date de début. Le solde est réparti en paiements mensuels.",
       pdf: "Télécharger votre feuille de route (PDF)", prev: "Retour", next: "Suivant", done: "Revenir au début",
@@ -357,7 +398,10 @@
     if (pr.corporate) {
       $("seg").hidden = false;
       $("seg").innerHTML = '<button type="button" class="on" data-v="i">' + esc(L.indiv) + '</button><button type="button" data-v="c">' + esc(L.corpT) + "</button>";
-      $("corp").innerHTML = '<div class="card tier rec" style="max-width:420px"><h4>' + esc(L.gd) + '</h4><div class="price">' + money(pr.corporate, pc) + esc(L.plusTax) + '</div><ul><li>' + esc(L.corpP) + "</li></ul></div>";
+      var dd = money(200, pc);
+      $("corp").innerHTML = '<div class="grid2"><div class="card tier rec"><h4>' + esc(L.gd) + '</h4><div class="price">' + money(pr.corporate, pc) + esc(L.plusTax) + '</div><ul class="ticks">' +
+        L.corpL.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" +
+        '<div class="card dep" style="border:2px solid var(--gold);background:#fffaf0"><h4 style="font-family:var(--display);font-size:20px">' + esc(L.corpDepH.replace("{d}", dd)) + '</h4><p class="was">' + esc(L.corpDepP) + '</p><ul class="ticks"><li>' + esc(L.corpYes.replace("{d}", dd)) + "</li><li>" + esc(L.corpNo) + '</li></ul><p class="either">' + esc(L.either.replace("{d}", dd)) + '</p><p class="deadline">' + esc(L.dl) + "</p></div></div>";
       Array.prototype.forEach.call($("seg").children, function (b) {
         b.addEventListener("click", function () {
           Array.prototype.forEach.call($("seg").children, function (x) { x.classList.toggle("on", x === b); });
@@ -366,7 +410,17 @@
       });
     }
     var dep = money(200, pc);
-    $("band").innerHTML = "<div><h4>" + esc(L.bandA) + "</h4><p>" + esc(L.bandAP) + "</p></div><div><h4>" + esc(L.bandB) + "</h4><p>" + esc((af ? L.bandBAF : L.bandBP).replace("{d}", dep)) + "</p></div>";
+    // Deposit mechanics, presented on the live call (Dec 1, 2026): what locks the discount
+    var nInst = af ? 4 : 6, bal = pr.guided - 200, inst = Math.ceil(bal / nInst);
+    $("lock").innerHTML = '<div class="card full"><h4>' + esc(L.fullH) + '</h4><div class="price">' + money(pr.guided + dis, pc) + '</div><p class="was">' + esc(L.fullP.replace("{n}", "2")) + "</p></div>" +
+      '<div class="card dep"><span class="kicker">' + esc(L.depK) + "</span><h4>" + esc(L.depH.replace("{s}", money(dis, pc))) + '</h4><p class="was">' + esc(L.depP) + '</p><ul class="ticks">' +
+      [L.dep1.replace("{d}", dep), L.dep2.replace("{s}", money(dis, pc)).replace("{p}", money(pr.guided, pc)),
+       L.dep3.replace("{b}", money(bal, pc)).replace("{n}", nInst).replace("{freq}", af ? L.monthly : L.biweekly).replace("{i}", money(inst, pc)),
+       L.dep4, L.dep5].map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") +
+      '</ul><p class="deadline">' + esc(L.dl) + "</p></div>";
+    if (pr.corporate) Array.prototype.forEach.call($("seg").children, function (b) { b.addEventListener("click", function () { $("lock").hidden = b.getAttribute("data-v") === "c"; }); });
+    $("band").style.gridTemplateColumns = "1fr";
+    $("band").innerHTML = "<div><h4>" + esc(L.bandA) + "</h4><p>" + esc(L.bandAP) + "</p></div>";
     if (D.pdf_url) { $("pdf").href = D.pdf_url; $("pdf").textContent = L.pdf; $("pdf").hidden = false; }
 
     shown = ["s0", "s1", hasMarket ? "s2" : null, "s3", "s4"].filter(Boolean);
