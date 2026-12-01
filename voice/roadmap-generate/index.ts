@@ -111,11 +111,13 @@ async function run(id: string) {
     .map(([code, title]) => ({ code, title }));
   const regionsAvailable = [...new Set((wages || []).map((w: any) => w.region))];
 
+  const familyLabel = (k: string | null) => { const r = (roles || []).find((x: any) => x.family === k); return r ? (lang === "FR" ? r.label_fr : r.label_en) : null; };
   const input = {
     language: lang,
     form: {
       target_role_family: req.target_family || "other",
-      target_title_in_lead_words: req.target_title || req.target_role || null,
+      // A role picked from the list is sent as its label ("Maintenance planner"), never as the family key ("planner"). Dec 1, 2026.
+      target_title_in_lead_words: req.target_title || familyLabel(req.target_role) || req.target_role || null,
       target_industry: req.target_industry, target_location: req.target_location,
       works_in_mr_today: req.in_mr, pricing_region: req.region, va_note: req.note,
     },
@@ -131,6 +133,8 @@ async function run(id: string) {
   const family = byFam(req.target_family);
   const base = [{ type: "text", text: JSON.stringify(input) }];
   let out = normalize(await getJson(model, system, base), lang);
+  const fixLabel = (o: any) => { const t = o?.target; if (t && familyLabel(t.target_role_label)) t.target_role_label = familyLabel(t.target_role_label); return o; };
+  out = fixLabel(out);
   const fam = family || byFam(out?.target?.target_family);
   const profile: number[] = fam?.dimension_profile || [];
 
@@ -184,6 +188,7 @@ async function run(id: string) {
     retried = true;
     out = normalize(await getJson(model, system, [...base,
       { type: "text", text: "Your previous JSON:\n" + JSON.stringify(out) + "\n\nThese checks failed. Fix only these fields and return the full corrected JSON object:\n" + issues.map((i) => `- ${i.field}: ${i.reason}`).join("\n") }]), lang);
+    out = fixLabel(out);
     issues = checkOutput(out, ctx);
   }
 
