@@ -237,7 +237,7 @@
       dep4: "Price lock: protected against future price increases",
       dep5: "Flexible start date: you begin when you are ready",
       biweekly: "bi-weekly", monthly: "monthly",
-      dl: "Deposit deadline: within 7 days of our call",
+      dl: "Deposit deadline: {date}",
       corpL: ["Invoice issued directly to your organization", "Exam fee included, no additional cost", "Net 30 payment terms, aligned with company policy", "10% group discount for 3 or more participants from the same organization"],
       corpDepH: "Reserve your spot today with a {d} deposit", corpDepP: "While you wait for your employer's approval:",
       corpYes: "If your employer approves: your {d} is refunded to you, or credited to the company invoice. Your choice.",
@@ -287,7 +287,7 @@
       dep4: "Tarif garanti : prot\u00e9g\u00e9 contre les hausses de prix futures",
       dep5: "Date de d\u00e9but flexible : vous commencez quand vous \u00eates pr\u00eat",
       biweekly: "aux deux semaines", monthly: "mensuels",
-      dl: "Date limite du d\u00e9p\u00f4t : dans les 7 jours suivant notre appel",
+      dl: "Date limite du d\u00e9p\u00f4t : {date}",
       corpL: ["Facture \u00e9mise directement \u00e0 votre organisation", "Frais d'examen inclus, aucun co\u00fbt suppl\u00e9mentaire", "Paiement net 30 jours, selon la politique de l'entreprise", "10 % de rabais de groupe \u00e0 partir de 3 participants de la m\u00eame organisation"],
       corpDepH: "R\u00e9servez votre place aujourd'hui avec un d\u00e9p\u00f4t de {d}", corpDepP: "En attendant l'approbation de votre employeur :",
       corpYes: "Si votre employeur approuve : vos {d} vous sont rembours\u00e9s, ou cr\u00e9dit\u00e9s sur la facture de l'entreprise. \u00c0 votre choix.",
@@ -310,6 +310,14 @@
     return c ? s + " " + c : s;
   }
   function cap(x) { x = String(x || ""); return x.charAt(0).toUpperCase() + x.slice(1); }
+  function dlText() {
+    var q = new URLSearchParams(location.search).get("call"), base = new Date();
+    if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) base = new Date(q + "T12:00:00");
+    base.setDate(base.getDate() + 7);
+    var fr = (D.lang || "").toUpperCase() === "FR";
+    var txt = base.toLocaleDateString(fr ? "fr-CA" : "en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+    return L.dl.replace("{date}", txt);
+  }
   function kv(el, rows) { el.innerHTML = rows.filter(function (r) { return r[1]; }).map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(cap(r[1])) + "</dd>"; }).join(""); }
 
   function render() {
@@ -318,6 +326,7 @@
     $("title").innerHTML = esc(L.hi) + '<span class="name">' + esc(D.first_name) + "</span>";
     $("sub").textContent = L.sub;
     $("foot").textContent = L.foot;
+
     var td = D.today || {}, tg = D.target || {};
 
     // 1. Where you are
@@ -401,7 +410,7 @@
       var dd = money(200, pc);
       $("corp").innerHTML = '<div class="grid2"><div class="card tier rec"><h4>' + esc(L.gd) + '</h4><div class="price">' + money(pr.corporate, pc) + esc(L.plusTax) + '</div><ul class="ticks">' +
         L.corpL.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" +
-        '<div class="card dep" style="border:2px solid var(--gold);background:#fffaf0"><h4 style="font-family:var(--display);font-size:20px">' + esc(L.corpDepH.replace("{d}", dd)) + '</h4><p class="was">' + esc(L.corpDepP) + '</p><ul class="ticks"><li>' + esc(L.corpYes.replace("{d}", dd)) + "</li><li>" + esc(L.corpNo) + '</li></ul><p class="either">' + esc(L.either.replace("{d}", dd)) + '</p><p class="deadline">' + esc(L.dl) + "</p></div></div>";
+        '<div class="card dep" style="border:2px solid var(--gold);background:#fffaf0"><h4 style="font-family:var(--display);font-size:20px">' + esc(L.corpDepH.replace("{d}", dd)) + '</h4><p class="was">' + esc(L.corpDepP) + '</p><ul class="ticks"><li>' + esc(L.corpYes.replace("{d}", dd)) + "</li><li>" + esc(L.corpNo) + '</li></ul><p class="either">' + esc(L.either.replace("{d}", dd)) + '</p><p class="deadline">' + esc(dlText()) + "</p></div></div>";
       Array.prototype.forEach.call($("seg").children, function (b) {
         b.addEventListener("click", function () {
           Array.prototype.forEach.call($("seg").children, function (x) { x.classList.toggle("on", x === b); });
@@ -417,7 +426,7 @@
       [L.dep1.replace("{d}", dep), L.dep2.replace("{s}", money(dis, pc)).replace("{p}", money(pr.guided, pc)),
        L.dep3.replace("{b}", money(bal, pc)).replace("{n}", nInst).replace("{freq}", af ? L.monthly : L.biweekly).replace("{i}", money(inst, pc)),
        L.dep4, L.dep5].map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") +
-      '</ul><p class="deadline">' + esc(L.dl) + "</p></div>";
+      '</ul><p class="deadline">' + esc(dlText()) + "</p></div>";
     if (pr.corporate) Array.prototype.forEach.call($("seg").children, function (b) { b.addEventListener("click", function () { $("lock").hidden = b.getAttribute("data-v") === "c"; }); });
     $("band").style.gridTemplateColumns = "1fr";
     $("band").innerHTML = "<div><h4>" + esc(L.bandA) + "</h4><p>" + esc(L.bandAP) + "</p></div>";
