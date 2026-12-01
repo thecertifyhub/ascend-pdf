@@ -302,6 +302,10 @@
       gapH: "The difference for you", gapP: "Typical pay in your target role compared with your current occupation, on a full-time year.",
       rangeP: "The full range shows how far the role can take you as your experience and credentials grow.",
       demand: "Demand outlook", openings: "openings expected", seekers: "job seekers", period: "Period",
+      usD: ["job openings a year in the United States in this field, on average", "job growth over ten years, versus {all} for all occupations", "openings over the decade, from growth and from people who retire or change careers"],
+      usUp: "Faster growth than the average occupation. Employers will compete for qualified people. A recognized credential helps them recognize you.",
+      usFlat: "Steady demand, with openings every year from growth and replacement. A recognized credential helps you stand out among qualified candidates.",
+      usSrc: "Source: U.S. Bureau of Labor Statistics, Employment Projections {p}.",
       s4p: "Your profile today, pillar by pillar. Click a pillar to see the details.",
       st: { green: "Strong", yellow: "Developing", red: "To strengthen" },
       focusH: "The areas to strengthen first",
@@ -387,6 +391,10 @@
       gapH: "L'\u00e9cart pour vous", gapP: "Salaire typique du poste vis\u00e9 compar\u00e9 \u00e0 votre profession actuelle, sur une ann\u00e9e \u00e0 temps plein.",
       rangeP: "L'\u00e9chelle compl\u00e8te montre jusqu'o\u00f9 ce poste peut vous mener \u00e0 mesure que votre exp\u00e9rience et vos titres progressent.",
       demand: "Perspectives de la demande", openings: "postes \u00e0 pourvoir", seekers: "chercheurs d'emploi", period: "P\u00e9riode",
+      usD: ["postes \u00e0 pourvoir par ann\u00e9e aux \u00c9tats-Unis dans ce domaine, en moyenne", "de croissance des emplois sur dix ans, contre {all} pour l'ensemble des professions", "postes \u00e0 pourvoir sur la d\u00e9cennie, li\u00e9s \u00e0 la croissance et aux d\u00e9parts \u00e0 la retraite ou vers d'autres carri\u00e8res"],
+      usUp: "Une croissance plus rapide que la moyenne des professions. Les employeurs se disputeront les personnes qualifi\u00e9es. Une certification reconnue les aide \u00e0 vous identifier.",
+      usFlat: "Une demande stable, avec des postes \u00e0 pourvoir chaque ann\u00e9e gr\u00e2ce \u00e0 la croissance et au remplacement. Une certification reconnue vous permet de vous d\u00e9marquer parmi les candidats qualifi\u00e9s.",
+      usSrc: "Source : U.S. Bureau of Labor Statistics, Employment Projections {p}.",
       s4p: "Votre profil aujourd'hui, pilier par pilier. Cliquez sur un pilier pour voir le d\u00e9tail.",
       st: { green: "Solide", yellow: "En d\u00e9veloppement", red: "\u00c0 renforcer" },
       focusH: "Les domaines \u00e0 renforcer en priorit\u00e9",
@@ -490,6 +498,17 @@
       }
       $("marketGrid").innerHTML = a + b;
       var dm = D.demand || {}, dl = [];
+      if (dm.us && dm.us.openings) {
+        // US: BLS Employment Projections (national), the same three figures as the call PDF
+        var u = dm.us, g = Number(u.growth_pct), ga = Number(u.growth_all_pct || 0);
+        var nf = function (x) { return Number(x).toLocaleString(lang === "FR" ? "fr-CA" : "en-US"); };
+        var pc = function (x, sign) { var t = (lang === "FR" ? x.toFixed(1).replace(".", ",") + " %" : x.toFixed(1) + "%"); return (sign && x > 0 ? "+" : "") + t; };
+        var per = String(u.period || "").replace("-", lang === "FR" ? " \u00e0 " : " to ");
+        $("demandH").textContent = L.demand; $("demandCard").hidden = false;
+        $("demand").innerHTML = '<div class="grid3">' + [[nf(u.openings), L.usD[0] + " (" + per + ")"], [pc(g, true), L.usD[1].replace("{all}", pc(ga))], [nf(u.openings * 10), L.usD[2]]]
+          .map(function (x) { return '<div class="stat"><div class="v">' + esc(x[0]) + '</div><div class="t">' + esc(x[1]) + "</div></div>"; }).join("") + "</div>" +
+          '<div class="note-band">' + esc(g > ga ? L.usUp : L.usFlat) + '</div><p class="src">' + esc(L.usSrc.replace("{p}", per)) + "</p>";
+      }
       if (dm.national) dl.push(dm.national);
       (dm.provincial || []).forEach(function (p) { dl.push(p); });
       if (dl.length) {

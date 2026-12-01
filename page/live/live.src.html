@@ -302,6 +302,10 @@
       gapH: "The difference for you", gapP: "Typical pay in your target role compared with your current occupation, on a full-time year.",
       rangeP: "The full range shows how far the role can take you as your experience and credentials grow.",
       demand: "Demand outlook", openings: "openings expected", seekers: "job seekers", period: "Period",
+      usD: ["job openings a year in the United States in this field, on average", "job growth over ten years, versus {all} for all occupations", "openings over the decade, from growth and from people who retire or change careers"],
+      usUp: "Faster growth than the average occupation. Employers will compete for qualified people. A recognized credential helps them recognize you.",
+      usFlat: "Steady demand, with openings every year from growth and replacement. A recognized credential helps you stand out among qualified candidates.",
+      usSrc: "Source: U.S. Bureau of Labor Statistics, Employment Projections {p}.",
       s4p: "Your profile today, pillar by pillar. Click a pillar to see the details.",
       st: { green: "Strong", yellow: "Developing", red: "To strengthen" },
       focusH: "The areas to strengthen first",
@@ -387,6 +391,10 @@
       gapH: "L'écart pour vous", gapP: "Salaire typique du poste visé comparé à votre profession actuelle, sur une année à temps plein.",
       rangeP: "L'échelle complète montre jusqu'où ce poste peut vous mener à mesure que votre expérience et vos titres progressent.",
       demand: "Perspectives de la demande", openings: "postes à pourvoir", seekers: "chercheurs d'emploi", period: "Période",
+      usD: ["postes à pourvoir par année aux États-Unis dans ce domaine, en moyenne", "de croissance des emplois sur dix ans, contre {all} pour l'ensemble des professions", "postes à pourvoir sur la décennie, liés à la croissance et aux départs à la retraite ou vers d'autres carrières"],
+      usUp: "Une croissance plus rapide que la moyenne des professions. Les employeurs se disputeront les personnes qualifiées. Une certification reconnue les aide à vous identifier.",
+      usFlat: "Une demande stable, avec des postes à pourvoir chaque année grâce à la croissance et au remplacement. Une certification reconnue vous permet de vous démarquer parmi les candidats qualifiés.",
+      usSrc: "Source : U.S. Bureau of Labor Statistics, Employment Projections {p}.",
       s4p: "Votre profil aujourd'hui, pilier par pilier. Cliquez sur un pilier pour voir le détail.",
       st: { green: "Solide", yellow: "En développement", red: "À renforcer" },
       focusH: "Les domaines à renforcer en priorité",
@@ -490,6 +498,17 @@
       }
       $("marketGrid").innerHTML = a + b;
       var dm = D.demand || {}, dl = [];
+      if (dm.us && dm.us.openings) {
+        // US: BLS Employment Projections (national), the same three figures as the call PDF
+        var u = dm.us, g = Number(u.growth_pct), ga = Number(u.growth_all_pct || 0);
+        var nf = function (x) { return Number(x).toLocaleString(lang === "FR" ? "fr-CA" : "en-US"); };
+        var pc = function (x, sign) { var t = (lang === "FR" ? x.toFixed(1).replace(".", ",") + " %" : x.toFixed(1) + "%"); return (sign && x > 0 ? "+" : "") + t; };
+        var per = String(u.period || "").replace("-", lang === "FR" ? " à " : " to ");
+        $("demandH").textContent = L.demand; $("demandCard").hidden = false;
+        $("demand").innerHTML = '<div class="grid3">' + [[nf(u.openings), L.usD[0] + " (" + per + ")"], [pc(g, true), L.usD[1].replace("{all}", pc(ga))], [nf(u.openings * 10), L.usD[2]]]
+          .map(function (x) { return '<div class="stat"><div class="v">' + esc(x[0]) + '</div><div class="t">' + esc(x[1]) + "</div></div>"; }).join("") + "</div>" +
+          '<div class="note-band">' + esc(g > ga ? L.usUp : L.usFlat) + '</div><p class="src">' + esc(L.usSrc.replace("{p}", per)) + "</p>";
+      }
       if (dm.national) dl.push(dm.national);
       (dm.provincial || []).forEach(function (p) { dl.push(p); });
       if (dl.length) {

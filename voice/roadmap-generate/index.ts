@@ -201,8 +201,11 @@ async function run(id: string) {
   const priceRow = (prices || []).find((p: any) => p.region === req.region);
   const wageCur = mb.rows[0]?.target?.currency || (mb.country === "US" ? "USD" : "CAD");
   const roi = priceRow && priceRow.currency === wageCur ? roiLine(gapsHourly, priceRow) : null;
-  // Outlook data (COPS, Job Bank stars) is Canadian: none for a US market.
+  // Outlook data (COPS, Job Bank stars) is Canadian; US projections go to demand.us (below).
   const national = mb.country === "CA" ? (outlook || []).find((o: any) => o.occupation_code === mb.target_code && o.geography === "Canada") : null;
+  // US (Dec 1, 2026): BLS Employment Projections, national. Kept apart (demand.us) so the narrated video roadmaps, which have
+  // no US outlook script, are unchanged; the live-call page and the call deck show it.
+  const usOutlook = mb.country === "US" ? (outlook || []).find((o: any) => o.occupation_code === mb.target_code && o.geography === "US") || null : null;
   const provincial = mb.country === "CA" ? (outlook || []).filter((o: any) => o.occupation_code === mb.target_code && mb.regions.includes(o.geography)) : [];
   const flags = [...(out.flags || []), ...issues.map((i) => ({ code: "check_failed", field: i.field, reason: i.reason, red: true }))];
   if (!mb.rows.length) flags.push({ code: "no_market_data", reason: "no wage rows for this target and location" });
@@ -230,7 +233,7 @@ async function run(id: string) {
   const draft = {
     ...out,
     market: { ...mb, periods: [...new Set(mb.rows.flatMap((r: any) => [r.current?.period, r.target?.period]).filter(Boolean))] },
-    demand: { national: national || null, provincial },
+    demand: { national: national || null, provincial, ...(usOutlook ? { us: usOutlook } : {}) },
     roi,
     prices: priceRow || null,
     meta: { model, generator_version: rules!.version, retried, first_pass_issues: firstIssues, checks_failed: issues.length },

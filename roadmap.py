@@ -98,6 +98,12 @@ TXT = {
         "concl_shortage": "Federal outlook: a {c}.\nEmployers will compete for qualified people. A recognized credential is how they identify you as one of them.",
         "concl_balance": "Federal outlook: supply and demand in balance.\nEmployers can choose. A recognized credential is how you stand out among qualified candidates.",
         "cops_source": "Source: Canadian Occupational Projection System (COPS), Employment and Social Development Canada, projections {period} for NOC {code}.",
+        "us_d0": "job openings a year in the United States in this field, on average ({period} projection)",
+        "us_d1": "job growth over ten years, versus {all} for all occupations",
+        "us_d2": "openings over the decade, from growth and from people who retire or change careers",
+        "us_up": "Faster growth than the average occupation.\nEmployers will compete for qualified people. A recognized credential helps them recognize you.",
+        "us_flat": "Steady demand, with openings every year from growth and replacement.\nA recognized credential helps you stand out among qualified candidates.",
+        "us_source": "Source: U.S. Bureau of Labor Statistics, Employment Projections {period}{soc}.",
         "prov_title": "A role employers are looking for",
         "prov_text": "{n} out of 5 stars {rin}, Job Bank, {period}",
         "prov_text_else": "Elsewhere in Canada: {n} out of 5 stars {rin}, Job Bank, {period}",
@@ -178,6 +184,12 @@ TXT = {
         "concl_shortage": "Perspectives fédérales : un risque modéré de pénurie de main-d'œuvre.\nLes employeurs devront se disputer les personnes qualifiées. Une certification reconnue leur permet de vous identifier comme l'une d'elles.",
         "concl_balance": "Perspectives fédérales : l'offre et la demande sont en équilibre.\nLes employeurs peuvent choisir. Une certification reconnue vous permet de vous démarquer parmi les candidats qualifiés.",
         "cops_source": "Source : Système de projection des professions au Canada (SPPC), Emploi et Développement social Canada, projections {period} pour la CNP {code}.",
+        "us_d0": "postes à pourvoir par année aux États-Unis dans ce domaine, en moyenne (projection {period})",
+        "us_d1": "de croissance des emplois sur dix ans, contre {all} pour l'ensemble des professions",
+        "us_d2": "postes à pourvoir sur la décennie, liés à la croissance et aux départs à la retraite ou vers d'autres carrières",
+        "us_up": "Une croissance plus rapide que la moyenne des professions.\nLes employeurs se disputeront les personnes qualifiées. Une certification reconnue les aide à vous identifier.",
+        "us_flat": "Une demande stable, avec des postes à pourvoir chaque année grâce à la croissance et au remplacement.\nUne certification reconnue vous permet de vous démarquer parmi les candidats qualifiés.",
+        "us_source": "Source : U.S. Bureau of Labor Statistics, Employment Projections {period}{soc}.",
         "prov_title": "Un poste que les employeurs recherchent",
         "prov_text": "{n} étoiles sur 5 {rin}, Guichet-Emplois, {period}",
         "prov_text_else": "Ailleurs au Canada : {n} étoiles sur 5 {rin}, Guichet-Emplois, {period}",
@@ -473,6 +485,8 @@ def build(job):
                                                              period=fmt_period(r0["target"]["period"], lang)))
         dem = doc.get("demand") or {}
         nat, prov = dem.get("national"), dem.get("provincial") or []
+        if not nat and not prov and job.get("live") and dem.get("us"):
+            nat = dem["us"]   # US projections: call roadmaps only (the video narration has no US outlook script)
         top = max(rows, key=lambda r: float((r.get("target") or {}).get("high") or 0))
         if (top.get("target") or {}).get("high"):
             set_lines(s3["demand_text"], [T["top_stat"].format(amt=money(float(top["target"]["high"]), True)),
@@ -495,7 +509,21 @@ def build(job):
         set_lines(s3["source_text"], T["source_us" if us else "source"].format(periods=", ".join(periods), occs=occs, retrieved=fmt_date(today, lang)))
 
         s4 = S[3]
-        if nat:
+        if nat and nat.get("growth_pct") is not None:
+            # US (Dec 1, 2026): BLS Employment Projections, national; same three cards, different measures
+            g, ga = float(nat["growth_pct"]), float(nat.get("growth_all_pct") or 0)
+            pct = lambda v: (f"{v:+.1f}%" if lang == "EN" else f"{v:+.1f}".replace(".", ",") + "\u00a0%")
+            set_lines(s4["title"], T["d4_title"])
+            set_lines(s4["d0_stat"], fmt_num(nat["openings"], lang))
+            set_lines(s4["d0_text"], T["us_d0"].format(period=fmt_period(nat["period"], lang)))
+            set_lines(s4["d1_stat"], pct(g))
+            set_lines(s4["d1_text"], T["us_d1"].format(all=pct(ga).lstrip("+")))
+            set_lines(s4["d2_stat"], fmt_num(nat["openings"] * 10, lang))
+            set_lines(s4["d2_text"], T["us_d2"])
+            set_lines(s4["conclusion_text"], (T["us_up"] if g > ga else T["us_flat"]).split("\n"))
+            sc = next((((r.get("target") or {}).get("soc_code")) for r in rows if (r.get("target") or {}).get("soc_code")), None)
+            set_lines(s4["source_text"], T["us_source"].format(period=fmt_period(nat["period"], lang), soc=(", SOC " + sc) if sc else ""))
+        elif nat:
             set_lines(s4["title"], T["d4_title"])
             set_lines(s4["d0_stat"], fmt_num(round(nat["openings"] / 10, -1), lang))
             set_lines(s4["d0_text"], T["d0_text"].format(period=fmt_period(nat["period"], lang)))
