@@ -248,7 +248,8 @@
     s = "$" + v.toLocaleString("en-US", { minimumFractionDigits: dec ? 2 : 0, maximumFractionDigits: dec ? 2 : 0 });
     return c ? s + " " + c : s;
   }
-  function kv(el, rows) { el.innerHTML = rows.filter(function (r) { return r[1]; }).map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>"; }).join(""); }
+  function cap(x) { x = String(x || ""); return x.charAt(0).toUpperCase() + x.slice(1); }
+  function kv(el, rows) { el.innerHTML = rows.filter(function (r) { return r[1]; }).map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(cap(r[1])) + "</dd>"; }).join(""); }
 
   function render() {
     var lang = D.lang === "FR" ? "FR" : "EN"; L = T[lang]; document.documentElement.lang = lang.toLowerCase();
@@ -277,7 +278,8 @@
       $("s2h").textContent = L.tabs[1]; $("s2p").textContent = L.s2p;
       var r0 = rows[0], t = r0.target, c = t.currency, yr = Math.round(t.median * 2080 / 1000) * 1000;
       var pos = Math.max(0, Math.min(100, (t.median - t.low) / (t.high - t.low) * 100));
-      var a = '<div class="card"><h3>' + esc(L.median) + "</h3>" +
+      var RG = { CA: "Canada", US: "United States", ON: "Ontario", QC: lang === "FR" ? "Québec" : "Quebec", AB: "Alberta", BC: lang === "FR" ? "Colombie-Britannique" : "British Columbia", SK: "Saskatchewan", MB: "Manitoba", NB: lang === "FR" ? "Nouveau-Brunswick" : "New Brunswick", NS: lang === "FR" ? "Nouvelle-Écosse" : "Nova Scotia", NL: lang === "FR" ? "Terre-Neuve-et-Labrador" : "Newfoundland and Labrador", PE: lang === "FR" ? "Île-du-Prince-Édouard" : "Prince Edward Island" };
+      var a = '<div class="card"><h3>' + esc(L.median) + (RG[r0.region] ? ", " + esc(RG[r0.region]) : "") + "</h3>" +
         '<div class="big">' + money(t.median, c, true) + " <small>" + esc(L.perhour) + "</small></div>" +
         '<p class="was">' + esc(L.peryear.replace("{a}", money(yr, c))) + "</p>" +
         '<div class="range"><i style="left:calc(' + pos.toFixed(1) + '% - 2px)"></i></div>' +
@@ -363,7 +365,7 @@
     Array.prototype.forEach.call($("tabs").children, function (b, k) { b.classList.toggle("on", k === cur); });
     $("prev").textContent = L.prev; $("prev").style.visibility = cur ? "visible" : "hidden";
     $("next").textContent = cur === shown.length - 1 ? L.done : L.next;
-    window.scrollTo({ top: document.querySelector(".tabs").offsetTop, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function fail() { $("loading").hidden = true; var e = $("error"); e.textContent = T.EN.err; e.hidden = false; }
