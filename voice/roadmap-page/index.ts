@@ -51,6 +51,7 @@ async function live(t: string) {
     first_name: String(q.first_name ?? "").trim().split(/\s+/)[0],
     lang: q.language === "FR" ? "FR" : "EN",
     suggested: !q.target_title && (!q.target_role || q.target_role === "other"),
+    family: m.stated_family ?? doc.target?.target_family ?? "specialist",
     today: doc.today ?? {}, target: doc.target ?? {},
     have: { experience: sv.experience_have ?? null, expertise: sv.expertise_have ?? null, credentials: sv.credentials ?? null },
     requirements: { experience: doc.requirements?.experience ?? null, expertise: doc.requirements?.expertise ?? null, certification: doc.requirements?.certification ?? null },
