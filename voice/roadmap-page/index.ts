@@ -42,9 +42,9 @@ async function live(t: string) {
     first_name: String(q.first_name ?? "").trim().split(/\s+/)[0],
     lang: q.language === "FR" ? "FR" : "EN",
     suggested: !q.target_title && (!q.target_role || q.target_role === "other"),
-    today: doc.today ?? {}, target: doc.target ?? {}, summary: doc.profile_summary ?? {},
+    today: doc.today ?? {}, target: doc.target ?? {},
     have: { experience: sv.experience_have ?? null, expertise: sv.expertise_have ?? null, credentials: sv.credentials ?? null },
-    requirements: doc.requirements ?? {},
+    requirements: { experience: doc.requirements?.experience ?? null, expertise: doc.requirements?.expertise ?? null, certification: doc.requirements?.certification ?? null },
     market: { variant: m.variant ?? null, country: m.country ?? null, rows: (m.rows ?? []).map((x: any) => ({
       region: x.region, target: x.target && { median: x.target.median, low: x.target.low, high: x.target.high, currency: x.target.currency, period: x.target.period, source: x.target.source, title: x.target.occupation_title },
       current: x.current && { median: x.current.median, currency: x.current.currency } })) },
