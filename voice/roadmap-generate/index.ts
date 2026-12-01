@@ -133,7 +133,11 @@ async function run(id: string) {
   const family = byFam(req.target_family);
   const base = [{ type: "text", text: JSON.stringify(input) }];
   let out = normalize(await getJson(model, system, base), lang);
-  const fixLabel = (o: any) => { const t = o?.target; if (t && familyLabel(t.target_role_label)) t.target_role_label = familyLabel(t.target_role_label); return o; };
+  const fixLabel = (o: any) => {
+    const t = o?.target; if (t && familyLabel(t.target_role_label)) t.target_role_label = familyLabel(t.target_role_label);
+    const sv = o?.script_vars; if (sv && familyLabel(sv.target_role)) sv.target_role = familyLabel(sv.target_role);   // spoken in the narration
+    return o;
+  };
   out = fixLabel(out);
   const fam = family || byFam(out?.target?.target_family);
   const profile: number[] = fam?.dimension_profile || [];
