@@ -22,9 +22,45 @@ async function byToken(t: string) {
   return data;
 }
 
+/** Live-call view (Dec 1, 2026): the roadmap content in 4 sections, presented by Christian on a 20-minute call.
+ *  Shows the latest draft (regenerating during the call updates the page). Records no viewing event. */
+async function live(t: string) {
+  if (!/^[A-Za-z0-9-]{20,64}$/.test(t ?? "")) return json({ error: "not_found" }, 404);
+  const { data: q } = await sb.from("roadmap_requests")
+    .select("id,first_name,last_name,language,region,status,target_role,target_title,target_location").eq("token", t).maybeSingle();
+  if (!q || ["received", "generating", "not_fit", "error"].includes(q.status)) return json({ error: "not_found" }, 404);
+  const [{ data: d }, { data: f }, { data: pr }] = await Promise.all([
+    sb.from("roadmap_drafts").select("json_generated,json_approved").eq("request_id", q.id).maybeSingle(),
+    sb.from("roadmap_files").select("path").eq("request_id", q.id).eq("kind", "pdf").maybeSingle(),
+    sb.from("roadmap_prices").select("*").eq("region", q.region || "CA").maybeSingle(),
+  ]);
+  const doc: any = (q.status === "to_review" ? d?.json_generated : (d?.json_approved ?? d?.json_generated)) ?? null;
+  if (!doc) return json({ error: "not_found" }, 404);
+  const pdf = f?.path ? await sb.storage.from("roadmap-decks").createSignedUrl(f.path, LINK_S, { download: true }) : null;
+  const m = doc.market ?? {}, sv = doc.script_vars ?? {};
+  return json({
+    first_name: String(q.first_name ?? "").trim().split(/\s+/)[0],
+    lang: q.language === "FR" ? "FR" : "EN",
+    suggested: !q.target_title && (!q.target_role || q.target_role === "other"),
+    today: doc.today ?? {}, target: doc.target ?? {}, summary: doc.profile_summary ?? {},
+    have: { experience: sv.experience_have ?? null, expertise: sv.expertise_have ?? null, credentials: sv.credentials ?? null },
+    requirements: doc.requirements ?? {},
+    market: { variant: m.variant ?? null, country: m.country ?? null, rows: (m.rows ?? []).map((x: any) => ({
+      region: x.region, target: x.target && { median: x.target.median, low: x.target.low, high: x.target.high, currency: x.target.currency, period: x.target.period, source: x.target.source, title: x.target.occupation_title },
+      current: x.current && { median: x.current.median, currency: x.current.currency } })) },
+    demand: doc.demand ?? {},
+    pillars: (doc.pillars ?? []).map((p: any) => ({ name: p.name, score: p.score, status: p.status, note: p.note })),
+    gaps: (doc.gaps ?? []).map((g: any) => ({ title: g.title, text: g.text })),
+    prices: pr ?? doc.prices ?? null,
+    pdf_url: pdf?.data?.signedUrl ?? null,
+  });
+}
+
 Deno.serve(async (r) => {
   if (r.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const u = new URL(r.url);
+
+  if (r.method === "GET" && u.searchParams.get("view") === "live") return live(u.searchParams.get("t") ?? "");
 
   if (r.method === "GET") {
     const q = await byToken(u.searchParams.get("t") ?? "");
