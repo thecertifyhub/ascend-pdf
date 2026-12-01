@@ -311,7 +311,7 @@
   }
   function cap(x) { x = String(x || ""); return x.charAt(0).toUpperCase() + x.slice(1); }
   function dlText() {
-    var q = new URLSearchParams(location.search).get("call"), base = new Date();
+    var q = new URLSearchParams(location.search).get("call") || D.call_date, base = new Date();
     if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) base = new Date(q + "T12:00:00");
     base.setDate(base.getDate() + 7);
     var fr = (D.lang || "").toUpperCase() === "FR";

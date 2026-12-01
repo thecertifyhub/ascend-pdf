@@ -27,13 +27,22 @@ async function byToken(t: string) {
 async function live(t: string) {
   if (!/^[A-Za-z0-9-]{20,64}$/.test(t ?? "")) return json({ error: "not_found" }, 404);
   const { data: q } = await sb.from("roadmap_requests")
-    .select("id,first_name,last_name,language,region,status,target_role,target_title,target_location").eq("token", t).maybeSingle();
+    .select("id,email,first_name,last_name,language,region,status,target_role,target_title,target_location").eq("token", t).maybeSingle();
   if (!q || ["received", "generating", "not_fit", "error"].includes(q.status)) return json({ error: "not_found" }, 404);
-  const [{ data: d }, { data: f }, { data: pr }] = await Promise.all([
+  const [{ data: d }, { data: f }, { data: pr }, { data: bk }] = await Promise.all([
     sb.from("roadmap_drafts").select("json_generated,json_approved").eq("request_id", q.id).maybeSingle(),
     sb.from("roadmap_files").select("path").eq("request_id", q.id).eq("kind", "pdf").maybeSingle(),
     sb.from("roadmap_prices").select("*").eq("region", q.region || "CA").maybeSingle(),
+    // call date for the deposit deadline: the lead's booked call (not cancelled)
+    sb.from("booking_reminders").select("meeting_start_time,meeting_start_time_local_iso")
+      .ilike("customer_email", String(q.email ?? "").trim().replace(/[\\%_]/g, "\\$&")).or("is_cancelled.is.null,is_cancelled.eq.false")
+      .order("meeting_start_time", { ascending: false }).limit(10),
   ]);
+  const since = Date.now() - 36 * 3600 * 1000;
+  const bks = (bk ?? []).filter((b: any) => b.meeting_start_time);
+  const up = bks.filter((b: any) => Date.parse(b.meeting_start_time) >= since);
+  const call = up.length ? up[up.length - 1] : bks[0];   // next upcoming call, else the most recent one
+  const call_date = call ? String(call.meeting_start_time_local_iso ?? call.meeting_start_time).slice(0, 10) : null;
   const doc: any = (q.status === "to_review" ? d?.json_generated : (d?.json_approved ?? d?.json_generated)) ?? null;
   if (!doc) return json({ error: "not_found" }, 404);
   const pdf = f?.path ? await sb.storage.from("roadmap-decks").createSignedUrl(f.path, LINK_S, { download: true }) : null;
@@ -53,6 +62,7 @@ async function live(t: string) {
     gaps: (doc.gaps ?? []).map((g: any) => ({ title: g.title, text: g.text })),
     prices: pr ?? doc.prices ?? null,
     pdf_url: pdf?.data?.signedUrl ?? null,
+    call_date,
   });
 }
 
