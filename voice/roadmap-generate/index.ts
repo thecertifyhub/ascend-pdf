@@ -87,6 +87,13 @@ async function resumeText(req: any, model: string): Promise<string> {
 async function run(id: string) {
   const { data: req } = await sb.from("roadmap_requests").select("*").eq("id", id).single();
   if (!req) throw new Error("request not found");
+  // Pricing region (Dec 1, 2026): a lead living outside the US and Canada (non +1 phone) gets the Africa price.
+  const intl = (() => { const t = String(req.phone || "").replace(/[^\d+]/g, "");
+    return t.startsWith("+") ? !t.startsWith("+1") : t.startsWith("00") ? !t.startsWith("001") : false; })();
+  if (intl && req.region !== "AF") {
+    req.region = "AF";
+    await sb.from("roadmap_requests").update({ region: "AF" }).eq("id", id);
+  }
   const [{ data: settings }, { data: rules }, { data: roles }, { data: wages }, { data: outlook }, { data: prices }] = await Promise.all([
     sb.from("roadmap_machine_settings").select("*").eq("id", 1).single(),
     sb.from("generator_rules").select("*").eq("active", true).order("version", { ascending: false }).limit(1).single(),
@@ -135,7 +142,9 @@ async function run(id: string) {
   //    otherwise the slide shows the target pay range (a small or negative gap is not a selling point).
   const MIN_GAP_YEAR = 5000, HOURS_YEAR = 2080;
   const marketBlock = () => {
-    const regs: string[] = (out.market_regions || []).filter((r: string) => regionsAvailable.includes(r));
+    // Target outside Canada and the US: no market rows, even if the model filled a region (Dec 1, 2026).
+    const noMarket = (out.flags || []).some((f: any) => f?.code === "no_market_data");
+    const regs: string[] = noMarket ? [] : (out.market_regions || []).filter((r: string) => regionsAvailable.includes(r));
     // The market country is the US when the rows are US rows, otherwise Canada; "abroad" = working in another country today.
     const mktCountry = regs.includes("US") ? "US" : "CA";
     const abroad = !!out.current_country && String(out.current_country).toUpperCase() !== mktCountry;

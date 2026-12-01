@@ -17,8 +17,17 @@ const FAMILIES = ["specialist", "supervisor", "planner", "reliability_engineer",
 const UPLOAD = /^pending\/[0-9a-f-]{36}\.(pdf|docx)$/;
 const clean = (v: unknown, n = 200) => String(v ?? "").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 
-/** Pricing region from the target location: US, Africa, otherwise Canada (editable on the review page). */
-function region(loc: string): "CA" | "US" | "AF" {
+/** Pricing region (rule of Dec 1, 2026): a lead who lives outside the US and Canada (phone with a non +1
+ *  country code) gets the Africa price, wherever the target is. Otherwise from the target location:
+ *  US, Africa, else Canada (editable on the review page). */
+export function intlPhone(phone: string): boolean {
+  const t = String(phone || "").replace(/[^\d+]/g, "");
+  if (t.startsWith("+")) return !t.startsWith("+1");
+  if (t.startsWith("00")) return !t.startsWith("001");
+  return false;   // no country code: a North American number
+}
+function region(loc: string, phone = ""): "CA" | "US" | "AF" {
+  if (intlPhone(phone)) return "AF";
   const p = loc.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   if (/\b(usa|u\.s\.|united states|etats-unis|etats unis|texas|california|florida|ohio|georgia|michigan|illinois|pennsylvania|new york|arizona|louisiana|carolina|virginia|alabama|indiana|tennessee|kentucky|wisconsin|minnesota|missouri|colorado|nevada|utah|oregon|washington state|new jersey|massachusetts|oklahoma|kansas|iowa|nebraska|wyoming|montana|idaho|alaska|arkansas|mississippi)\b/.test(p)) return "US";
   if (/\b(afrique|africa|congo|rdc|drc|kinshasa|lubumbashi|kolwezi|cameroun|cameroon|cote d'ivoire|ivory coast|abidjan|senegal|dakar|nigeria|lagos|ghana|accra|kenya|nairobi|south africa|afrique du sud|maroc|morocco|algerie|algeria|tunisie|tunisia|egypte|egypt|gabon|benin|togo|burkina|mali|niger|guinee|guinea|tchad|chad|rwanda|burundi|tanzanie|tanzania|zambie|zambia|zimbabwe|mozambique|angola|namibie|namibia|botswana|ethiopie|ethiopia|ouganda|uganda|madagascar|mauritanie|mauritania)\b/.test(p)) return "AF";
@@ -131,7 +140,7 @@ Deno.serve(async (r) => {
 
     const now = new Date().toISOString();
     const { data: row, error } = await sb.from("roadmap_requests").insert({
-      ...f, language: lang, source, region: region(f.target_location), in_mr: b.in_mr,
+      ...f, language: lang, source, region: region(f.target_location, f.phone), in_mr: b.in_mr,
       target_role: f.target_family, target_family: f.target_family === "other" ? null : f.target_family,
       target_title: f.target_title || null, note: f.note || null, phone: f.phone || null,
       consent_at: now, resume_path: b.upload_id, status: "received",
