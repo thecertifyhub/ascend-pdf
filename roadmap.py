@@ -136,6 +136,18 @@ TXT = {
         "roi_one": "The guided program pays for itself in about {a} month{s} in your new role.",
         "roi_band": ["The {disc} discount is offered during your 15-minute roadmap debrief, which we invite you to book as soon as you finish this presentation.", "Based on the wage gap shown earlier. Prices in {cur}. Payment plans available."],
         "step0": "Book your 15-minute roadmap debrief\nRight after this presentation. We answer your questions and confirm your path.",
+        "live": {
+            "lock": "Reserve your spot with a {dep} deposit by {date} to lock the {disc} discount.",
+            "plan": "Full guided program: {g} instead of {full}. Balance of {bal} in {n} {freq} payments of {inst}. Price locked, flexible start date. Prices in {cur}.",
+            "corp": "Employer sponsored: {c} + tax, invoiced to your organization.",
+            "freq": {"biweekly": "bi-weekly", "monthly": "monthly"},
+            "step0": "Reserve your spot with a {dep} deposit\nBy {date}. It locks the {disc} discount and your price.",
+            "step1": "Pay the balance in installments\n{n} {freq} payments of {inst}, charged automatically.",
+            "step2": "Choose your start date\nYou begin when you are ready. Your price stays locked.",
+            "cta": "Your price is locked once your deposit is in\nDeposit deadline: {date}.",
+            "outro": "Thank you for our conversation.",
+            "sub": "{amt} with the {disc} discount",
+        },
         "kstat": lambda a, b: (f"${a}K" if a == b else f"${a}K to ${b}K"),
     },
     "FR": {
@@ -204,6 +216,18 @@ TXT = {
         "roi_one": "Le programme guidé est rentabilisé en environ {a} mois dans votre nouveau poste.",
         "roi_band": ["Le rabais de {disc} vous est offert pendant votre débriefing de 15 minutes, que nous vous invitons à réserver dès la fin de cette présentation.", "Selon l'écart salarial présenté plus tôt. Prix en {cur}. Plans de paiement disponibles."],
         "step0": "Réservez votre débriefing de 15 minutes\nDès la fin de cette présentation. Nous répondons à vos questions et confirmons votre parcours.",
+        "live": {
+            "lock": "Réservez votre place avec un dépôt de {dep} d'ici le {date} pour garantir le rabais de {disc}.",
+            "plan": "Programme guidé complet : {g} au lieu de {full}. Solde de {bal} en {n} versements {freq} de {inst}. Tarif garanti, date de début flexible. Prix en {cur}.",
+            "corp": "Commandité par l'employeur : {c} + taxes, facturé à votre organisation.",
+            "freq": {"biweekly": "aux deux semaines", "monthly": "mensuels"},
+            "step0": "Réservez votre place avec un dépôt de {dep}\nD'ici le {date}. Il garantit le rabais de {disc} et votre tarif.",
+            "step1": "Réglez le solde en versements\n{n} versements {freq} de {inst}, prélevés automatiquement.",
+            "step2": "Choisissez votre date de début\nVous commencez quand vous êtes prêt. Votre tarif reste garanti.",
+            "cta": "Votre tarif est garanti dès réception de votre dépôt\nDate limite du dépôt : {date}.",
+            "outro": "Merci pour notre échange.",
+            "sub": "{amt} après le rabais de {disc}",
+        },
         "kstat": lambda a, b: (f"{a}\u00a0k$" if a == b else f"{a}\u00a0k$ à {b}\u00a0k$"),
     },
 }
@@ -296,6 +320,23 @@ def stars_of(p):
     """Job Bank outlook "Good (4 of 5)" -> 4 (0 when unknown)."""
     m = re.search(r"\((\d) of 5\)", str(p.get("conclusion") or ""))
     return int(m.group(1)) if m else 0
+
+
+def _two_line_like(dst, src, lines):
+    """Replace dst's text with lines, using src's paragraph formatting (title line + detail line)."""
+    tf = dst.text_frame
+    body = tf._txBody
+    for p in list(body.findall(qn("a:p"))):
+        body.remove(p)
+    sp = src.text_frame._txBody.findall(qn("a:p"))
+    for i, line in enumerate(lines):
+        p = copy.deepcopy(sp[min(i, len(sp) - 1)])
+        runs = p.findall(qn("a:r"))
+        for r in runs[1:]:
+            p.remove(r)
+        if runs:
+            runs[0].find(qn("a:t")).text = line
+        body.append(p)
 
 
 def hide(shape):
@@ -529,6 +570,7 @@ def build(job):
     s15 = S[14]
     pr = doc.get("prices") or {"currency": "CAD", "self_paced": 1350, "guided": 3900, "two_certs": 7000, "discount": 500, "region": "CA"}
     disc = pr.get("discount", 500)
+    SUB = T["live"]["sub"] if job.get("live") else T["sub"]
     long_title = len(T["invest_title"].format(role=role_in)) > 60
     set_lines(s15["title"], T["invest_title_short"] if long_title else T["invest_title"].format(role=role_in))
     af = pr.get("region") == "AF"
@@ -544,13 +586,13 @@ def build(job):
         set_lines(s15["tier1_tag_label"], A["tag"])
         set_lines(s15["tier2_label"], A["label"][2])
         set_lines(s15["tier2_price_text"], money(pr["guided"] + disc))
-        set_lines(s15["tier2_sub_text"], T["sub"].format(amt=money(pr["guided"]), disc=money(disc)))
+        set_lines(s15["tier2_sub_text"], SUB.format(amt=money(pr["guided"]), disc=money(disc)))
         set_lines(s15["tier2_text"], A["text"][2])
         set_lines(s15["tier2_save_label"], A["badge"])
     else:
         for i, k in enumerate(["self_paced", "guided", "two_certs"]):
             set_lines(s15[f"tier{i}_price_text"], money(pr[k] + disc))
-            set_lines(s15[f"tier{i}_sub_text"], T["sub"].format(amt=money(pr[k]), disc=money(disc)))
+            set_lines(s15[f"tier{i}_sub_text"], SUB.format(amt=money(pr[k]), disc=money(disc)))
         save = (pr["guided"] + disc) * 2 - (pr["two_certs"] + disc)
         set_lines(s15["tier2_save_label"], T["save"].format(amt=money(save)))
     cur = T["cur"].get(pr["currency"], pr["currency"])
@@ -558,6 +600,25 @@ def build(job):
     # green band: [payback headline (gold)], discount line highlighted (bold, white), then the small print
     band = (T["af"]["roi_band"] if pb else T["af"]["pay_band"]) if af else (T["roi_band"] if pb else T["pay_band"])
     lines = [x.format(cur=cur, disc=money(disc)) for x in band]
+    live = None
+    if job.get("live"):
+        # Live-call roadmap (Dec 1, 2026): the deposit terms Christian presents on the call replace the debrief line.
+        # Deadline: the booked call date + 7 days (fallback: build date + 7).
+        LV, dep = T["live"], 200
+        try:
+            call = datetime.date.fromisoformat(str(job.get("call_date"))[:10])
+        except Exception:
+            call = today
+        n = 4 if af else 6
+        bal = pr["guided"] - dep
+        live = {"date": fmt_date(call + datetime.timedelta(days=7), lang), "dep": money(dep), "disc": money(disc),
+                "n": n, "freq": LV["freq"]["monthly" if af else "biweekly"], "inst": money(math.ceil(bal / n))}
+        plan = LV["plan"].format(g=money(pr["guided"]), full=money(pr["guided"] + disc), bal=money(bal), n=n,
+                                 freq=LV["freq"]["monthly" if af else "biweekly"], inst=money(math.ceil(bal / n)), cur=cur)
+        if pr.get("corporate") and not af:
+            plan += " " + LV["corp"].format(c=money(pr["corporate"]))
+        lines = [LV["lock"].format(**live), plan]
+        notes.append(f"live call: deposit deadline {live['date']}")
     styles = [(13, True, "FFFFFF"), (11, False, "D9E6DF")]
     if pb:
         a, b = pb
@@ -574,7 +635,14 @@ def build(job):
 
     # 16 next step
     # book right after the video (the deposit deadline is given during the debrief, not in the video)
-    set_lines(S[15]["step0_text"], T["step0"].split("\n"))
+    set_lines(S[15]["step0_text"], (T["live"]["step0"].format(**live) if live else T["step0"]).split("\n"))
+    if live:
+        # call roadmaps: no debrief to book; the steps are the deposit terms (styles copied from step 0)
+        LV = T["live"]
+        for k in ("step1", "step2"):
+            _two_line_like(S[15][f"{k}_text"], S[15]["step0_text"], LV[k].format(**live).split("\n"))
+        set_lines(S[15]["cta_text"], LV["cta"].format(**live).split("\n"))
+        set_lines(S[16]["outro_title"], LV["outro"])
 
     # narration: one clip per slide, reveals timed to the words, auto-advance (when the voice manifest is there)
     import roadmap_timing
