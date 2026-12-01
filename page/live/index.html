@@ -98,10 +98,19 @@
   .navbtns { display:flex; justify-content:space-between; margin:34px 0 50px; }
   .navbtns button { border:0; font:700 15px var(--sans); padding:13px 26px; border-radius:6px; cursor:pointer; }
   .next { background:var(--gold); color:var(--ink); } .prev { background:var(--sand); color:var(--ink); }
+  .home { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .hcard { background:var(--white); border:1px solid var(--line); border-radius:12px; padding:26px 28px; cursor:pointer; text-align:left; font:inherit; color:inherit; transition:transform .2s, box-shadow .2s, border-color .2s; }
+  .hcard:hover { transform:translateY(-3px); box-shadow:0 14px 34px rgba(26,64,48,.12); border-color:var(--green); }
+  .hcard .num { width:40px; height:40px; border-radius:50%; background:var(--green); color:var(--gold); font:700 18px var(--display); display:flex; align-items:center; justify-content:center; margin-bottom:14px; }
+  .hcard h3 { font-family:var(--display); font-size:22px; font-weight:600; margin-bottom:6px; }
+  .hcard p { color:var(--body); font-size:15px; }
+  .hcard .go { display:inline-block; margin-top:12px; color:var(--green); font-weight:700; font-size:14.5px; }
+  .tab.home-tab { flex:none; }
   .msg { padding:80px 0; font-size:18px; color:var(--body); }
   footer { background:var(--green-deep); color:rgba(255,255,255,.7); font-size:13px; padding:22px 0; }
 
   @media (max-width:820px) {
+    .home { grid-template-columns:1fr; }
     h1 { font-size:30px; } .grid2, .grid3, .band { grid-template-columns:1fr; } .steps { grid-template-columns:1fr 1fr; }
     .tab { font-size:0; justify-content:center; } .tab .n { font-size:13px; }
     .pillar { grid-template-columns:1fr 90px; } .pillar .bar { grid-column:1 / -1; grid-row:2; }
@@ -125,7 +134,12 @@
   <nav class="tabs"><div class="container" id="tabs"></div></nav>
 
   <div class="container">
-    <section class="sec" id="s1">
+    <section class="sec" id="s0">
+      <h2 id="s0h"></h2><p class="lead" id="s0p"></p>
+      <div class="home" id="home"></div>
+    </section>
+
+    <section class="sec" id="s1" hidden>
       <h2 id="s1h"></h2><p class="lead" id="s1p"></p>
       <div class="grid2">
         <div class="card"><h3 id="todayH"></h3><dl class="kv" id="todayKv"></dl></div>
@@ -175,6 +189,9 @@
     EN: {
       pre: "Personalized Roadmap", hi: "Hi ", sub: "Where you stand today, what the market pays for your next role, and the most logical path to get there.",
       tabs: ["Where you are", "The market", "Your path forward", "Your next step"],
+      s0h: "Your roadmap at a glance", s0p: "Four parts, built from your own profile. Let's walk through them together.",
+      cards: ["Your current role, your target, and what you already bring.", "What employers pay for your target role, and the demand for it.", "Your scores on the five areas, and the most logical path forward.", "The options to get there, the prices for your region, and how to start."],
+      view: "View", home: "Overview",
       s1p: "Your starting point and the role this roadmap is built around.",
       today: "Today", target: "Your target", bring: "What you already bring", suggested: "Suggested",
       role: "Role", employer: "Employer", industry: "Industry", location: "Location", years: "Experience",
@@ -208,6 +225,9 @@
     FR: {
       pre: "Feuille de route personnalis\u00e9e", hi: "Bonjour ", sub: "Votre situation actuelle, ce que le march\u00e9 paie pour votre prochain poste et le chemin le plus logique pour y arriver.",
       tabs: ["Votre situation", "Le march\u00e9", "Votre chemin", "Votre prochaine \u00e9tape"],
+      s0h: "Votre feuille de route en un coup d'\u0153il", s0p: "Quatre parties, construites \u00e0 partir de votre profil. Parcourons-les ensemble.",
+      cards: ["Votre poste actuel, votre objectif et ce que vous apportez d\u00e9j\u00e0.", "Ce que les employeurs paient pour le poste vis\u00e9, et la demande pour ce poste.", "Vos r\u00e9sultats dans les cinq domaines, et le chemin le plus logique.", "Les options pour y arriver, les tarifs pour votre r\u00e9gion et comment commencer."],
+      view: "Voir", home: "Vue d'ensemble",
       s1p: "Votre point de d\u00e9part et le poste autour duquel cette feuille de route est construite.",
       today: "Aujourd'hui", target: "Votre objectif", bring: "Ce que vous apportez d\u00e9j\u00e0", suggested: "Sugg\u00e9r\u00e9",
       role: "Poste", employer: "Employeur", industry: "Industrie", location: "Lieu", years: "Exp\u00e9rience",
@@ -349,22 +369,29 @@
     $("band").innerHTML = "<div><h4>" + esc(L.bandA) + "</h4><p>" + esc(L.bandAP) + "</p></div><div><h4>" + esc(L.bandB) + "</h4><p>" + esc((af ? L.bandBAF : L.bandBP).replace("{d}", dep)) + "</p></div>";
     if (D.pdf_url) { $("pdf").href = D.pdf_url; $("pdf").textContent = L.pdf; $("pdf").hidden = false; }
 
-    shown = ["s1", hasMarket ? "s2" : null, "s3", "s4"].filter(Boolean);
+    shown = ["s0", "s1", hasMarket ? "s2" : null, "s3", "s4"].filter(Boolean);
     var tabsLabels = { s1: L.tabs[0], s2: L.tabs[1], s3: L.tabs[2], s4: L.tabs[3] };
-    $("tabs").style.gridTemplateColumns = "repeat(" + shown.length + ",1fr)";
-    $("tabs").innerHTML = shown.map(function (id, i) { return '<button class="tab" type="button" data-i="' + i + '"><span class="n">' + (i + 1) + "</span>" + esc(tabsLabels[id]) + "</button>"; }).join("");
+    var cardTxt = { s1: L.cards[0], s2: L.cards[1], s3: L.cards[2], s4: L.cards[3] };
+    $("s0h").textContent = L.s0h; $("s0p").textContent = L.s0p;
+    $("home").innerHTML = shown.slice(1).map(function (id, i) {
+      return '<button class="hcard" type="button" data-i="' + (i + 1) + '"><span class="num">' + (i + 1) + "</span><h3>" + esc(tabsLabels[id]) + "</h3><p>" + esc(cardTxt[id]) + '</p><span class="go">' + esc(L.view) + " &rarr;</span></button>";
+    }).join("");
+    Array.prototype.forEach.call($("home").children, function (b) { b.addEventListener("click", function () { go(Number(b.getAttribute("data-i"))); }); });
+    $("tabs").style.gridTemplateColumns = "repeat(" + (shown.length - 1) + ",1fr)";
+    $("tabs").innerHTML = shown.slice(1).map(function (id, i) { return '<button class="tab" type="button" data-i="' + (i + 1) + '"><span class="n">' + (i + 1) + "</span>" + esc(tabsLabels[id]) + "</button>"; }).join("");
     Array.prototype.forEach.call($("tabs").children, function (b) { b.addEventListener("click", function () { go(Number(b.getAttribute("data-i"))); }); });
     $("prev").addEventListener("click", function () { go(cur - 1); });
     $("next").addEventListener("click", function () { go(cur + 1 >= shown.length ? 0 : cur + 1); });
+    $("title").style.cursor = "pointer"; $("title").addEventListener("click", function () { go(0); });
     go(0);
   }
 
   function go(i) {
     cur = Math.max(0, Math.min(shown.length - 1, i));
-    ["s1", "s2", "s3", "s4"].forEach(function (id) { $(id).hidden = shown[cur] !== id; });
-    Array.prototype.forEach.call($("tabs").children, function (b, k) { b.classList.toggle("on", k === cur); });
-    $("prev").textContent = L.prev; $("prev").style.visibility = cur ? "visible" : "hidden";
-    $("next").textContent = cur === shown.length - 1 ? L.done : L.next;
+    ["s0", "s1", "s2", "s3", "s4"].forEach(function (id) { $(id).hidden = shown[cur] !== id; });
+    Array.prototype.forEach.call($("tabs").children, function (b, k) { b.classList.toggle("on", k + 1 === cur); });
+    $("prev").textContent = cur === 1 ? L.home : L.prev; $("prev").style.visibility = cur ? "visible" : "hidden";
+    $("next").textContent = cur === shown.length - 1 ? L.home : L.next;
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
