@@ -153,6 +153,8 @@ TXT = {
             "cta": "Your price is locked once your deposit is in\nDeposit deadline: {date}.",
             "outro": "Thank you for our conversation.",
             "sub": "{amt} with the {disc} discount",
+            "title2": "Two ways to get to {role} faster with us", "title2_short": "Two ways to get there faster with us",
+            "guided_text": "The complete course and exam simulators, plus career positioning, a pass guarantee or your money back, and a private mentor throughout the program.",
         },
         "kstat": lambda a, b: (f"${a}K" if a == b else f"${a}K to ${b}K"),
     },
@@ -239,6 +241,8 @@ TXT = {
             "cta": "Votre tarif est garanti dès réception de votre dépôt\nDate limite du dépôt : {date}.",
             "outro": "Merci pour notre échange.",
             "sub": "{amt} après le rabais de {disc}",
+            "title2": "Deux façons de devenir {role} plus vite avec nous", "title2_short": "Deux façons d'y arriver plus vite avec nous",
+            "guided_text": "Le cours complet et les simulateurs d'examen, plus le positionnement de carrière, une garantie de réussite ou remboursement, et un mentor privé tout au long du programme.",
         },
         "kstat": lambda a, b: (f"{a}\u00a0k$" if a == b else f"{a}\u00a0k$ à {b}\u00a0k$"),
     },
@@ -601,6 +605,20 @@ def build(job):
     SUB = T["live"]["sub"] if job.get("live") else T["sub"]
     long_title = len(T["invest_title"].format(role=role_in)) > 60
     set_lines(s15["title"], T["invest_title_short"] if long_title else T["invest_title"].format(role=role_in))
+    two = bool(job.get("live")) and pr.get("region") != "AF"
+    if two:
+        # Call roadmaps, CA/US (Dec 1, 2026): no self-paced on the call; guided and two certifications, centred.
+        LT = T["live"]
+        set_lines(s15["title"], LT["title2_short"] if len(LT["title2"].format(role=role_in)) > 60 else LT["title2"].format(role=role_in))
+        set_lines(s15["tier1_text"], LT["guided_text"])
+        c0, c1 = s15["tier0_card"], s15["tier1_card"]
+        gap = c1.left - (c0.left + c0.width)
+        dx = (c0.left + (s15["pay_band"].width - (2 * c0.width + gap)) // 2) - c1.left
+        for k, sh in s15.items():
+            if k.startswith("tier0_"):
+                hide(sh)
+            elif k.startswith(("tier1_", "tier2_")):
+                sh.left = sh.left + dx
     af = pr.get("region") == "AF"
     if af:
         # Africa ladder (Nov 28): self-paced, self-paced + weekly group coaching, full guided program.
