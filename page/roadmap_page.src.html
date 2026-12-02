@@ -97,7 +97,15 @@
   .waiting { margin-top:12px; color:var(--mist); font-size:14px; }
   .unlock { text-align:center; padding:56px 20px 64px; }
   .unlock h2 { margin:18px 0 8px; font-size:26px; } .unlock p { color:var(--mist); margin:0 auto; max-width:520px; }
-  .spin { width:46px; height:46px; margin:0 auto; border:4px solid rgba(255,255,255,.2); border-top-color:var(--gold); border-radius:50%; animation:spin 0.9s linear infinite; }
+  .un-progress { display:flex; align-items:center; gap:14px; max-width:520px; margin:26px auto 0; }
+  .un-bar { flex:1; height:6px; background:rgba(255,255,255,.18); border-radius:6px; overflow:hidden; }
+  .un-bar span { display:block; height:100%; width:0; background:var(--gold); border-radius:6px; transition:width .6s ease; }
+  .un-pct { font-size:13px; font-weight:700; color:var(--gold); letter-spacing:.5px; min-width:42px; text-align:right; font-variant-numeric:tabular-nums; }
+  .un-steps { list-style:none; max-width:520px; margin:22px auto 0; padding:0; text-align:left; }
+  .un-steps li { display:flex; align-items:center; gap:12px; padding:7px 0; color:var(--mist); font-size:15px; }
+  .un-steps li i { flex:none; width:20px; height:20px; border-radius:50%; border:2px solid rgba(255,255,255,.3); display:inline-flex; align-items:center; justify-content:center; font-style:normal; font-size:12px; }
+  .un-steps li.now { color:var(--white); font-weight:600; } .un-steps li.now i { border-color:var(--gold); border-top-color:transparent; animation:spin .9s linear infinite; }
+  .un-steps li.done { color:var(--white); } .un-steps li.done i { background:var(--gold); border-color:var(--gold); color:#1a1a1a; }
   @keyframes spin { to { transform:rotate(360deg); } }
   .msg { padding:80px 0; font-size:18px; color:var(--body); max-width:640px; }
 
@@ -138,8 +146,9 @@
         <p class="waiting" id="waiting"></p>
       </section>
       <section class="lock unlock" id="unlock" hidden aria-live="polite">
-        <div class="spin" aria-hidden="true"></div>
         <h2 id="un_h"></h2><p id="un_p"></p>
+        <div class="un-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="un_pb"><div class="un-bar"><span id="un_bar"></span></div><span class="un-pct" id="un_pct">0%</span></div>
+        <ul class="un-steps" id="un_steps"></ul>
       </section>
     </div>
   </div>
@@ -226,7 +235,8 @@
       cal_alt: "Calendar not showing? Open it in a new tab",
       waiting: "Booked? Your roadmap opens on this page in a few seconds.",
       un_h: "Your review is booked. Your roadmap is loading…",
-      un_p: "This takes a few seconds. Please keep this page open.",
+      un_p: "This takes about a minute. Please keep this page open.",
+      un_steps: ["Booking confirmed", "Saving your review in our calendar", "Unlocking your roadmap video and PDF", "Opening your roadmap"],
       un_slow: "Almost there. Your roadmap opens on this page as soon as your booking is confirmed. You can also come back from your email link at any time.",
       rv_title: "Your 15-minute review is booked",
       rv_text: function (w) { return (w ? w + ". " : "") + "We go through your roadmap together and answer your questions. The link to join is in your booking confirmation."; },
@@ -266,7 +276,8 @@
       cal_alt: "Le calendrier ne s'affiche pas? Ouvrez-le dans un nouvel onglet",
       waiting: "Réservation faite? Votre feuille de route s'ouvre sur cette page en quelques secondes.",
       un_h: "Votre revue est réservée. Votre feuille de route se charge…",
-      un_p: "Cela prend quelques secondes. Veuillez garder cette page ouverte.",
+      un_p: "Cela prend environ une minute. Veuillez garder cette page ouverte.",
+      un_steps: ["Réservation confirmée", "Enregistrement de votre revue dans notre calendrier", "Déverrouillage de votre vidéo et de votre PDF", "Ouverture de votre feuille de route"],
       un_slow: "Presque prêt. Votre feuille de route s'ouvre sur cette page dès que votre réservation est confirmée. Vous pouvez aussi revenir par le lien de votre courriel à tout moment.",
       rv_title: "Votre revue de 15 minutes est réservée",
       rv_text: function (w) { return (w ? w + ". " : "") + "Nous parcourons ensemble votre feuille de route et répondons à vos questions. Le lien pour vous joindre est dans votre confirmation de réservation."; },
@@ -354,7 +365,7 @@
     function check() {
       fetch(API + "?t=" + encodeURIComponent(token) + "&check=1", { headers: { "Accept": "application/json" } })
         .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (x) { if (x && x.booked) { showUnlock(); setTimeout(openRoom, 600); } else next(); })
+        .then(function (x) { if (x && x.booked) { showUnlock(); finish(); setTimeout(openRoom, 1200); } else next(); })
         .catch(next);
     }
     function next() {
@@ -362,11 +373,26 @@
       if (unlocking && Date.now() - started > 90000) txt("un_p", t.un_slow);
       timer = setTimeout(check, every);
     }
+    // progress: the booking reaches us through Zoho in about a minute; the bar eases toward 92% meanwhile
+    var tick = null, t0 = 0;
+    function draw(p, stage) {
+      $("un_bar").style.width = p + "%"; txt("un_pct", p + "%"); $("un_pb").setAttribute("aria-valuenow", p);
+      $("un_steps").innerHTML = t.un_steps.map(function (l, i) {
+        var c = i < stage ? "done" : i === stage ? "now" : "";
+        return '<li class="' + c + '"><i>' + (i < stage ? "&#10003;" : "") + "</i>" + esc(l) + "</li>";
+      }).join("");
+    }
+    function finish() { clearInterval(tick); draw(100, t.un_steps.length); }
     function showUnlock() {
       if (unlocking) return; unlocking = true;
       txt("un_h", t.un_h); txt("un_p", t.un_p);
       document.querySelector("#gate .lock:not(.unlock)").hidden = true; $("unlock").hidden = false;
       $("gate").scrollIntoView({ behavior: "smooth", block: "start" });
+      t0 = Date.now(); draw(4, 1);
+      tick = setInterval(function () {
+        var s = (Date.now() - t0) / 1000, p = Math.min(92, Math.round(4 + 88 * (1 - Math.exp(-s / 28))));
+        draw(p, s < 40 ? 1 : 2);
+      }, 500);
     }
     function booked() { showUnlock(); every = 2000; started = Date.now(); clearTimeout(timer); check(); }
     window.addEventListener("message", function (e) {
