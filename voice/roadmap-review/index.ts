@@ -143,7 +143,7 @@ Deno.serve(async (r) => {
     const { data: s } = await sb.from("roadmap_machine_settings").select("generator_model").eq("id", 1).single();
     const others = (doc.gaps || []).filter((_: any, k: number) => k !== i).map((g: any) => TITLES[lang][Number(g.n)] + ": " + (g.text || ""));
     const system = [
-      "You write one gap card for a free career roadmap in maintenance and reliability. Return JSON only: {\"text\", \"evidence\", \"sentence\"}.",
+      "You write one gap card for a free career roadmap in maintenance and reliability. Return it by calling the gap_card tool with the fields text, evidence and sentence. Write nothing else.",
       `Language: ${lang === "FR" ? "French, vous form, full accents, French number format (500 $)" : "English"}. Speak to the lead directly. Never use the lead's name.`,
       `The gap dimension is: "${TITLES[lang][n]}".`,
       "text: exactly two sentences, 40 words maximum in total, each sentence under 30 words. Sentence 1 names a real strength from the resume. Sentence 2 says what the target role expects in this dimension that is not shown yet.",
@@ -160,7 +160,7 @@ Deno.serve(async (r) => {
       body: JSON.stringify({ model: s?.generator_model || "claude-opus-5-5", max_tokens: 1200, system, messages: [{ role: "user", content: user }],
         tools: [{ name: "gap_card", description: "The rewritten gap card.", input_schema: { type: "object", required: ["text", "evidence", "sentence"],
           properties: { text: { type: "string" }, evidence: { type: "string" }, sentence: { type: "string" } } } }],
-        tool_choice: { type: "tool", name: "gap_card" } }) });
+        tool_choice: { type: "auto" } }) });   // this model refuses a forced tool; the system prompt asks for the tool, and plain JSON is still accepted below
     const jj = await r2.json();
     if (!r2.ok) return json({ error: "Claude: " + (jj?.error?.message || r2.status) }, 502);
     const raw = (jj.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
