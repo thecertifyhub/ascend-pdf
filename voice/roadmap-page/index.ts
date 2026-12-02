@@ -11,7 +11,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
-const EVENTS = new Set(["open", "play", "25", "50", "75", "90", "100", "pdf", "book_click"]);
+const EVENTS = new Set(["open", "play", "25", "50", "75", "90", "100", "pdf", "book_click", "thumb_click"]);   // thumb_click: clicked the locked video on the gate
 const LINK_S = 60 * 60 * 6;   // video and PDF links last 6 hours; the page asks again on every visit
 // Booking gate (Dec 2, 2026): roadmaps delivered from this moment open only once the 15-minute review is booked.
 // Roadmaps delivered before stay open. Call roadmaps (live_call) are not gated.
@@ -107,10 +107,12 @@ Deno.serve(async (r) => {
     if (u.searchParams.get("check")) return json({ booked });   // the gated page polls this until the booking lands
     const me = u.searchParams.get("me") === "1";   // Christian's own visits (flag set on his browsers) are not recorded
     if (!booked) {
-      const [{ data: d0 }, { data: s0 }] = await Promise.all([
+      const [{ data: d0 }, { data: s0 }, { data: th0 }] = await Promise.all([
         sb.from("roadmap_drafts").select("json_approved").eq("request_id", q.id).maybeSingle(),
         sb.from("roadmap_machine_settings").select("booking_url_en,booking_url_fr").eq("id", 1).single(),
+        sb.from("roadmap_files").select("path").eq("request_id", q.id).eq("kind", "poster").maybeSingle(),
       ]);
+      const poster0 = th0?.path ? await sb.storage.from("roadmap-decks").createSignedUrl(th0.path, LINK_S) : null;   // slide 1, shown locked
       const doc: any = d0?.json_approved ?? {};
       const tg = doc.market?.rows?.[0]?.target ?? null;
       const dm = doc.demand ?? {};
@@ -123,6 +125,7 @@ Deno.serve(async (r) => {
       if (!me) await sb.from("roadmap_views").insert({ request_id: q.id, event: "open", detail: "gate" });   // landed on the booking calendar (gate)
       return json({
         gated: true,
+        poster_url: poster0?.data?.signedUrl ?? null,
         first_name: String(q.first_name ?? "").trim().split(/\s+/)[0], lang,
         role: String(doc.script_vars?.target_role ?? doc.target?.target_role_label ?? q.target_role ?? "").trim(),
         booking_url,

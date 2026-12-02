@@ -81,6 +81,15 @@
 
   /* gate (Dec 2, 2026): roadmap opens once the review is booked */
   .gate { margin-top:-150px; position:relative; z-index:2; }
+  /* locked video (Dec 2, 2026): slide 1 of their roadmap with a locked play button; a click scrolls to the calendar */
+  .locked { cursor:pointer; position:relative; }
+  .locked img { width:100%; height:100%; object-fit:cover; display:block; filter:brightness(.55) saturate(.85); }
+  .locked .play span { position:relative; }
+  .locked .lk { position:absolute; right:-4px; bottom:-4px; width:34px; height:34px; border-radius:50%; background:var(--green-deep); border:2px solid var(--gold); display:flex; align-items:center; justify-content:center; }
+  .locked .lk svg { width:16px; height:16px; margin:0; }
+  .cap { position:absolute; left:0; right:0; bottom:0; padding:40px 24px 18px; border-radius:0 0 10px 10px; background:linear-gradient(transparent, rgba(10,30,22,.85)); color:var(--white); font-size:16px; font-weight:600; text-align:center; pointer-events:none; }
+  .lock.glow { box-shadow:0 0 0 4px var(--gold); transition:box-shadow .4s; }
+  .gate .tease { margin-top:24px; }
   .tease { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
   .tease .card { padding:22px; box-shadow:0 18px 40px rgba(26,64,48,.14); }
   .tease .lab { font-size:12px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--green); margin-bottom:8px; }
@@ -114,7 +123,7 @@
     .player-wrap { margin-top:-96px; }
     .cta { grid-template-columns:1fr; padding:26px; } .cta h2 { font-size:25px; } .cta-button { width:100%; white-space:normal; }
     .grid { grid-template-columns:1fr; } .results h2 { font-size:26px; }
-    .gate { margin-top:-96px; } .tease { grid-template-columns:1fr; } .lock { padding:24px; }
+    .gate { margin-top:-96px; } .cap { position:static; background:none; color:var(--body); padding:12px 2px 0; font-size:15px; text-align:left; } .tease { grid-template-columns:1fr; } .lock { padding:24px; }
     .brand img { height:32px; } .play span { width:72px; height:72px; } .play svg { width:28px; height:28px; }
   }
 </style>
@@ -134,8 +143,15 @@
 
   <div class="container" id="gate" hidden>
     <div class="gate">
+      <div class="locked" id="locked">
+        <div class="player">
+          <img id="poster" alt="" hidden>
+          <button class="play" id="gplay" type="button"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" fill="#1a1a1a"/></svg><i class="lk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0110 0v3M5 11h14v10H5z" fill="none" stroke="#fdb338" stroke-width="2.4" stroke-linejoin="round"/></svg></i></span></button>
+        </div>
+        <p class="cap" id="cap"></p>
+      </div>
       <div class="tease" id="tease"></div>
-      <section class="lock">
+      <section class="lock" id="lock">
         <h2 id="lock_h"></h2><p id="lock_p"></p>
         <div class="with-person" style="margin-top:18px">
           <span class="avatar"><img src="/christian-dimene.jpg" alt="Christian Dimene" width="64" height="64"></span>
@@ -224,7 +240,7 @@
       play: "Play your roadmap video",
       error: "This link is no longer active. Reply to the email that came with your roadmap and we will send you a new one.",
       g_title: function (n) { return n ? [n, ", your roadmap is ready"] : ["", "Your roadmap is ready"]; },
-      g_sub: function (r) { r = r ? r.charAt(0).toLowerCase() + r.slice(1) : r; return "A first look at what the market says" + (r ? " for " + aAn(r) : "") + ". Your full roadmap opens as soon as you book your 15-minute review."; },
+      g_sub: function (r) { return "A first look at what the market says" + (r ? " for " + aAn(r) : "") + "."; },
       pay_l: "Pay range", per_h: "per hour", median: "median", pay_src: function (s, p) { return s + (p && s.indexOf(p) < 0 ? ", " + p : ""); },
       dem_l: "Demand", dem_ca: "openings a year in Canada", dem_us: "openings a year in the United States",
       out_l: "Market outlook",
@@ -238,8 +254,9 @@
       src_ca: function (p) { return "COPS, Employment and Social Development Canada, " + p; }, src_us: function (p) { return "U.S. Bureau of Labor Statistics, " + p; }, span: " to ",
       prof_l: "Your profile", exp: "Experience", tech: "Technical expertise", st: { on_track: "on track", in_progress: "in progress" },
       more: "Find out more in your roadmap.",
-      lock_h: "Book your 15-minute review to open your roadmap",
-      lock_p: "Pick a time below. Your roadmap (a short video and the PDF) opens right after, and we go through it together on the call.",
+      cap: "Your 10-minute roadmap video. It opens once you pick your 15-minute slot below.",
+      lock_h: "Book your 15-minute review",
+      lock_p: "Pick a time that works for you. We go through your roadmap together on the call and answer your questions.",
       cal_alt: "Calendar not showing? Open it in a new tab",
       waiting: "Booked? Your roadmap opens on this page in a few seconds.",
       un_h: "Your review is booked. Your roadmap is loading\u2026",
@@ -273,7 +290,7 @@
       play: "Lire la vid\u00e9o de votre feuille de route",
       error: "Ce lien n'est plus actif. R\u00e9pondez au courriel qui accompagnait votre feuille de route et nous vous en enverrons un nouveau.",
       g_title: function (n) { return n ? [n, ", votre feuille de route est pr\u00eate"] : ["", "Votre feuille de route est pr\u00eate"]; },
-      g_sub: function (r) { return "Un premier aper\u00e7u de ce que dit le march\u00e9" + (r ? " pour le poste de " + r : "") + ". Votre feuille de route compl\u00e8te s'ouvre d\u00e8s que vous r\u00e9servez votre revue de 15 minutes."; },
+      g_sub: function (r) { return "Un premier aper\u00e7u de ce que dit le march\u00e9" + (r ? " pour le poste de " + r : "") + "."; },
       pay_l: "Fourchette salariale", per_h: "de l'heure", median: "m\u00e9diane", pay_src: function (s, p) { return s + (p && s.indexOf(p) < 0 ? ", " + p : ""); },
       dem_l: "Demande", dem_ca: "postes \u00e0 pourvoir par ann\u00e9e au Canada", dem_us: "postes \u00e0 pourvoir par ann\u00e9e aux \u00c9tats-Unis",
       out_l: "Perspectives du march\u00e9",
@@ -287,8 +304,9 @@
       src_ca: function (p) { return "SPPC, Emploi et D\u00e9veloppement social Canada, " + p; }, src_us: function (p) { return "U.S. Bureau of Labor Statistics, " + p; }, span: " \u00e0 ",
       prof_l: "Votre profil", exp: "Exp\u00e9rience", tech: "Expertise technique", st: { on_track: "sur la bonne voie", in_progress: "en cours" },
       more: "D\u00e9couvrez-en plus dans votre feuille de route.",
-      lock_h: "R\u00e9servez votre revue de 15 minutes pour ouvrir votre feuille de route",
-      lock_p: "Choisissez un moment ci-dessous. Votre feuille de route (une courte vid\u00e9o et le PDF) s'ouvre aussit\u00f4t, et nous la parcourons ensemble lors de l'appel.",
+      cap: "La vid\u00e9o de votre feuille de route, environ 10 minutes. Elle s'ouvre d\u00e8s que vous choisissez votre cr\u00e9neau de 15 minutes ci-dessous.",
+      lock_h: "R\u00e9servez votre revue de 15 minutes",
+      lock_p: "Choisissez le moment qui vous convient. Nous parcourons ensemble votre feuille de route lors de l'appel et r\u00e9pondons \u00e0 vos questions.",
       cal_alt: "Le calendrier ne s'affiche pas? Ouvrez-le dans un nouvel onglet",
       waiting: "R\u00e9servation faite? Votre feuille de route s'ouvre sur cette page en quelques secondes.",
       un_h: "Votre revue est r\u00e9serv\u00e9e. Votre feuille de route se charge\u2026",
@@ -366,6 +384,15 @@
     if (rows.length) cards.push(card(t.prof_l, '<div class="small" style="margin-top:0;line-height:2">' + rows.join("<br>") + "</div>", esc(t.more)));
     var te = $("tease"); te.innerHTML = cards.join("");
     te.style.gridTemplateColumns = window.innerWidth > 768 ? "repeat(" + Math.max(1, cards.length) + ",1fr)" : "1fr";
+    txt("cap", t.cap); $("gplay").setAttribute("aria-label", t.cap);
+    if (d.poster_url) { var im = $("poster"); im.src = d.poster_url; im.hidden = false; }
+    var glowT = null;
+    $("locked").addEventListener("click", function () {
+      send("thumb_click");   // tried to watch: the warmest signal before a booking
+      var lk = $("lock"); lk.scrollIntoView({ behavior: "smooth", block: "start" });
+      lk.classList.remove("glow"); void lk.offsetWidth; lk.classList.add("glow");
+      clearTimeout(glowT); glowT = setTimeout(function () { lk.classList.remove("glow"); }, 2500);
+    });
     txt("lock_h", t.lock_h); txt("lock_p", t.lock_p); txt("gperson_h", t.person_h); txt("gperson_t", t.person_t);
     txt("cal_alt", t.cal_alt); txt("waiting", t.waiting);
     ["res_label", "res_h", "q1", "r1", "q2", "r2", "res_foot"].forEach(function (k) { txt(k, t[k]); });
@@ -418,7 +445,7 @@
     function showUnlock() {
       if (unlocking) return; unlocking = true;
       txt("un_h", t.un_h); txt("un_p", t.un_p);
-      document.querySelector("#gate .lock:not(.unlock)").hidden = true; $("unlock").hidden = false;
+      $("lock").hidden = true; $("locked").hidden = true; $("unlock").hidden = false;
       $("gate").scrollIntoView({ behavior: "smooth", block: "start" });
       t0 = Date.now(); draw(4, 1);
       tick = setInterval(function () {
