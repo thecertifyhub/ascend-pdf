@@ -79,6 +79,22 @@
   .footer-bottom { padding-top:22px; border-top:1px solid rgba(255,255,255,.15); font-size:12px; color:rgba(255,255,255,.55); line-height:1.5; }
   .footer-bottom p + p { margin-top:8px; }
 
+  /* gate (Dec 2, 2026): roadmap opens once the review is booked */
+  .gate { margin-top:-150px; position:relative; z-index:2; }
+  .tease { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .tease .card { padding:22px; box-shadow:0 18px 40px rgba(26,64,48,.14); }
+  .tease .lab { font-size:12px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--green); margin-bottom:8px; }
+  .tease .big { font-family:var(--display); font-size:26px; font-weight:600; color:var(--ink); line-height:1.2; }
+  .tease .small { font-size:14px; color:var(--body); margin-top:6px; }
+  .tease .st { display:inline-block; font-size:13px; font-weight:700; padding:3px 12px; border-radius:20px; margin:2px 0; }
+  .st.on_track { color:#2e7d4f; background:#e8f3ec; } .st.in_progress { color:#a8700f; background:#fdf3df; }
+  .lock { margin-top:28px; background:var(--green-deep); color:var(--white); border-radius:10px; padding:30px 32px; }
+  .lock h2 { font-family:var(--display); font-weight:600; font-size:28px; line-height:1.2; margin-bottom:8px; }
+  .lock p { color:var(--mist); font-size:16px; }
+  .cal { margin-top:20px; background:var(--white); border-radius:8px; overflow:hidden; }
+  .cal iframe { width:100%; height:720px; border:0; display:block; }
+  .cal-alt { display:inline-block; margin-top:12px; color:var(--gold); font-weight:700; }
+  .waiting { margin-top:12px; color:var(--mist); font-size:14px; }
   .msg { padding:80px 0; font-size:18px; color:var(--body); max-width:640px; }
 
   @media (max-width:768px) {
@@ -86,6 +102,7 @@
     .player-wrap { margin-top:-96px; }
     .cta { grid-template-columns:1fr; padding:26px; } .cta h2 { font-size:25px; } .cta-button { width:100%; white-space:normal; }
     .grid { grid-template-columns:1fr; } .results h2 { font-size:26px; }
+    .gate { margin-top:-96px; } .tease { grid-template-columns:1fr; } .cal iframe { height:820px; } .lock { padding:24px; }
     .brand img { height:32px; } .play span { width:72px; height:72px; } .play svg { width:28px; height:28px; }
   }
 </style>
@@ -103,7 +120,23 @@
     <p class="hero-sub" id="sub"></p>
   </div></section>
 
-  <div class="container">
+  <div class="container" id="gate" hidden>
+    <div class="gate">
+      <div class="tease" id="tease"></div>
+      <section class="lock">
+        <h2 id="lock_h"></h2><p id="lock_p"></p>
+        <div class="with-person" style="margin-top:18px">
+          <span class="avatar"><img src="/christian-dimene.jpg" alt="Christian Dimene" width="64" height="64"></span>
+          <span><strong id="gperson_h"></strong><span id="gperson_t"></span></span>
+        </div>
+        <div class="cal"><iframe id="cal" title="Booking calendar" loading="lazy"></iframe></div>
+        <a class="cal-alt" id="cal_alt" target="_blank" rel="noopener"></a>
+        <p class="waiting" id="waiting"></p>
+      </section>
+    </div>
+  </div>
+
+  <div class="container" id="room">
     <div class="player-wrap">
       <div class="player">
         <video id="video" playsinline preload="metadata"></video>
@@ -172,7 +205,18 @@
       copy: "© 2026 The Certify Hub International Inc. All rights reserved.",
       tm: "CMRP is a registered trademark of the Society for Maintenance & Reliability Professionals (SMRP). PMP is a registered mark of the Project Management Institute (PMI). CAMA is administered by World Partners in Asset Management (WPiAM). Ascend Leadership Group is not affiliated with these organizations.",
       play: "Play your roadmap video",
-      error: "This link is no longer active. Reply to the email that came with your roadmap and we will send you a new one."
+      error: "This link is no longer active. Reply to the email that came with your roadmap and we will send you a new one.",
+      g_title: function (n) { return n ? [n, ", your roadmap is ready"] : ["", "Your roadmap is ready"]; },
+      g_sub: function (r) { r = r ? r.charAt(0).toLowerCase() + r.slice(1) : r; return "A first look at what the market says" + (r ? " for " + aAn(r) : "") + ". Your full roadmap opens as soon as you book your 15-minute review."; },
+      pay_l: "Pay range", per_h: "per hour", median: "median", pay_src: function (s, p) { return s + (p && s.indexOf(p) < 0 ? ", " + p : ""); },
+      dem_l: "Demand", dem_ca: "openings a year in Canada", dem_us: "openings a year in the United States",
+      src_ca: function (p) { return "COPS, Employment and Social Development Canada, " + p; }, src_us: function (p) { return "U.S. Bureau of Labor Statistics, " + p; }, span: " to ",
+      prof_l: "Your profile", exp: "Experience", tech: "Technical expertise", st: { on_track: "on track", in_progress: "in progress" },
+      more: "Find out more in your roadmap.",
+      lock_h: "Book your 15-minute review to open your roadmap",
+      lock_p: "Pick a time below. Your roadmap (a short video and the PDF) opens right after, and we go through it together on the call.",
+      cal_alt: "Calendar not showing? Open it in a new tab",
+      waiting: "Booked? Your roadmap opens on this page in a few seconds."
     },
     FR: {
       pre: "Votre feuille de route personnalisée",
@@ -194,7 +238,18 @@
       copy: "© 2026 The Certify Hub International Inc. Tous droits réservés.",
       tm: "CMRP est une marque déposée de la Society for Maintenance & Reliability Professionals (SMRP). PMP est une marque déposée du Project Management Institute (PMI). CAMA est administré par World Partners in Asset Management (WPiAM). Ascend Leadership Group n'est affilié à aucun de ces organismes.",
       play: "Lire la vidéo de votre feuille de route",
-      error: "Ce lien n'est plus actif. Répondez au courriel qui accompagnait votre feuille de route et nous vous en enverrons un nouveau."
+      error: "Ce lien n'est plus actif. Répondez au courriel qui accompagnait votre feuille de route et nous vous en enverrons un nouveau.",
+      g_title: function (n) { return n ? [n, ", votre feuille de route est prête"] : ["", "Votre feuille de route est prête"]; },
+      g_sub: function (r) { return "Un premier aperçu de ce que dit le marché" + (r ? " pour le poste de " + r : "") + ". Votre feuille de route complète s'ouvre dès que vous réservez votre revue de 15 minutes."; },
+      pay_l: "Fourchette salariale", per_h: "de l'heure", median: "médiane", pay_src: function (s, p) { return s + (p && s.indexOf(p) < 0 ? ", " + p : ""); },
+      dem_l: "Demande", dem_ca: "postes à pourvoir par année au Canada", dem_us: "postes à pourvoir par année aux États-Unis",
+      src_ca: function (p) { return "SPPC, Emploi et Développement social Canada, " + p; }, src_us: function (p) { return "U.S. Bureau of Labor Statistics, " + p; }, span: " à ",
+      prof_l: "Votre profil", exp: "Expérience", tech: "Expertise technique", st: { on_track: "sur la bonne voie", in_progress: "en cours" },
+      more: "Découvrez-en plus dans votre feuille de route.",
+      lock_h: "Réservez votre revue de 15 minutes pour ouvrir votre feuille de route",
+      lock_p: "Choisissez un moment ci-dessous. Votre feuille de route (une courte vidéo et le PDF) s'ouvre aussitôt, et nous la parcourons ensemble lors de l'appel.",
+      cal_alt: "Le calendrier ne s'affiche pas? Ouvrez-le dans un nouvel onglet",
+      waiting: "Réservation faite? Votre feuille de route s'ouvre sur cette page en quelques secondes."
     }
   };
   function aAn(s) { return (/^[aeiou]/i.test(s) ? "an " : "a ") + s; }
@@ -213,11 +268,61 @@
   }
   function fail(L) { $("loading").hidden = true; $("error").hidden = false; txt("error", T[L].error); chrome(L); }
 
+  function money(v, c, L) {
+    var n = Number(v); if (!isFinite(n)) return "";
+    var f = n.toLocaleString(L === "FR" ? "fr-CA" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return L === "FR" ? f + " $" : "$" + f;
+  }
+  function gate(d, L, t) {
+    // Not booked yet: a teaser, then the calendar. The video and PDF links are not sent until the review is booked.
+    document.title = (L === "FR" ? "Votre feuille de route" : "Your roadmap") + " | Ascend Leadership Group";
+    txt("pre", t.pre);
+    var parts = t.g_title(d.first_name), h1 = $("title");
+    if (parts[0]) { var n = document.createElement("span"); n.className = "name"; n.textContent = parts[0]; h1.appendChild(n); }
+    h1.appendChild(document.createTextNode(parts[1]));
+    txt("sub", t.g_sub(d.role));
+    var tz = d.teaser || {}, cards = [];
+    function card(lab, big, small) {
+      return '<div class="card"><div class="lab">' + esc(lab) + '</div>' + big + (small ? '<div class="small">' + small + "</div>" : "") + "</div>";
+    }
+    if (tz.pay && tz.pay.low != null && tz.pay.high != null) {
+      var cur = tz.pay.currency || "";
+      cards.push(card(t.pay_l, '<div class="big">' + esc(money(tz.pay.low, cur, L) + (L === "FR" ? " à " : " to ") + money(tz.pay.high, cur, L)) + "</div>",
+        esc(t.per_h + (tz.pay.median != null ? ", " + t.median + " " + money(tz.pay.median, cur, L) : "") + " " + cur) + "<br>" + esc(t.pay_src(tz.pay.source || "", tz.pay.period || ""))));
+    }
+    if (tz.demand && tz.demand.per_year) {
+      cards.push(card(t.dem_l, '<div class="big">' + esc(Number(tz.demand.per_year).toLocaleString(L === "FR" ? "fr-CA" : "en-US")) + "</div>",
+        esc(tz.demand.country === "US" ? t.dem_us : t.dem_ca) + "<br>" + esc((tz.demand.country === "US" ? t.src_us : t.src_ca)(String(tz.demand.period || "").replace("-", t.span)))));
+    }
+    var st = tz.status || {}, rows = [];
+    if (st.experience) rows.push(esc(t.exp) + ' <span class="st ' + esc(st.experience) + '">' + esc(t.st[st.experience] || "") + "</span>");
+    if (st.expertise) rows.push(esc(t.tech) + ' <span class="st ' + esc(st.expertise) + '">' + esc(t.st[st.expertise] || "") + "</span>");
+    if (rows.length) cards.push(card(t.prof_l, '<div class="small" style="margin-top:0;line-height:2">' + rows.join("<br>") + "</div>", esc(t.more)));
+    var te = $("tease"); te.innerHTML = cards.join("");
+    te.style.gridTemplateColumns = window.innerWidth > 768 ? "repeat(" + Math.max(1, cards.length) + ",1fr)" : "1fr";
+    txt("lock_h", t.lock_h); txt("lock_p", t.lock_p); txt("gperson_h", t.person_h); txt("gperson_t", t.person_t);
+    txt("cal_alt", t.cal_alt); txt("waiting", t.waiting);
+    ["res_label", "res_h", "q1", "r1", "q2", "r2", "res_foot"].forEach(function (k) { txt(k, t[k]); });
+    if (d.booking_url) { $("cal").src = d.booking_url; $("cal_alt").href = d.booking_url; $("cal_alt").addEventListener("click", function () { send("book_click"); }); }
+    $("room").hidden = true; $("gate").hidden = false;
+    $("loading").hidden = true; $("main").hidden = false;
+    // unlock as soon as the booking reaches us: check every 5 seconds while the page is open
+    var tries = 0, timer = setInterval(function () {
+      if (++tries > 720) { clearInterval(timer); return; }   // stop after an hour
+      fetch(API + "?t=" + encodeURIComponent(token) + "&check=1", { headers: { "Accept": "application/json" } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (x) { if (x && x.booked) { clearInterval(timer); location.reload(); } })
+        .catch(function () {});
+    }, 5000);
+  }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
   fetch(API + "?t=" + encodeURIComponent(token), { headers: { "Accept": "application/json" } })
     .then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
     .then(function (d) {
       var L = d.lang === "FR" ? "FR" : "EN", t = T[L];
       chrome(L);
+      if (d.gated) { gate(d, L, t); return; }
       document.title = (L === "FR" ? "Votre feuille de route" : "Your roadmap") + " | Ascend Leadership Group";
       txt("pre", t.pre);
       var parts = t.title(d.first_name), h1 = $("title");

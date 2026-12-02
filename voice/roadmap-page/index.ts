@@ -13,11 +13,20 @@ const CORS = {
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const EVENTS = new Set(["open", "play", "25", "50", "75", "90", "100", "pdf", "book_click"]);
 const LINK_S = 60 * 60 * 6;   // video and PDF links last 6 hours; the page asks again on every visit
+// Booking gate (Dec 2, 2026): roadmaps delivered from this moment open only once the 15-minute review is booked.
+// Roadmaps delivered before stay open. Call roadmaps (live_call) are not gated.
+const GATE_FROM = Date.parse("2026-12-02T16:05:00Z");
+
+async function hasBooked(email: string) {
+  const { count } = await sb.from("debrief_bookings").select("booking_id", { count: "exact", head: true })
+    .eq("email", String(email ?? "").trim().toLowerCase()).neq("status", "cancelled");
+  return (count ?? 0) > 0;
+}
 
 async function byToken(t: string) {
   if (!/^[A-Za-z0-9-]{20,64}$/.test(t ?? "")) return null;
   const { data } = await sb.from("roadmap_requests")
-    .select("id,first_name,language,status,video_path,target_role").eq("token", t).maybeSingle();
+    .select("id,first_name,last_name,email,language,status,video_path,target_role,sent_at,live_call").eq("token", t).maybeSingle();
   if (!data || !["video_ready", "sent"].includes(data.status) || !data.video_path) return null;
   return data;
 }
@@ -77,6 +86,36 @@ Deno.serve(async (r) => {
     const q = await byToken(u.searchParams.get("t") ?? "");
     if (!q) return json({ error: "not_found" }, 404);
     const lang = q.language === "FR" ? "FR" : "EN";
+    const gatable = !q.live_call && q.sent_at && Date.parse(q.sent_at) >= GATE_FROM;
+    const booked = gatable ? await hasBooked(q.email) : true;
+    if (u.searchParams.get("check")) return json({ booked });   // the gated page polls this until the booking lands
+    if (!booked) {
+      const [{ data: d0 }, { data: s0 }] = await Promise.all([
+        sb.from("roadmap_drafts").select("json_approved").eq("request_id", q.id).maybeSingle(),
+        sb.from("roadmap_machine_settings").select("booking_url_en,booking_url_fr").eq("id", 1).single(),
+      ]);
+      const doc: any = d0?.json_approved ?? {};
+      const tg = doc.market?.rows?.[0]?.target ?? null;
+      const dm = doc.demand ?? {};
+      const demand = dm.us?.openings ? { per_year: Math.round(Number(dm.us.openings)), country: "US", period: dm.us.period ?? null }
+        : dm.national?.openings ? { per_year: Math.round(Number(dm.national.openings) / 10 / 10) * 10, country: "CA", period: dm.national.period ?? null }
+        : null;   // COPS openings cover 10 years: shown per year
+      const base = (lang === "FR" ? s0?.booking_url_fr : s0?.booking_url_en) ?? null;
+      const name = [q.first_name, q.last_name].map((x: any) => String(x ?? "").trim()).filter(Boolean).join(" ");
+      const booking_url = base ? base + (base.includes("?") ? "&" : "?") + "Name=" + encodeURIComponent(name) + "&Email=" + encodeURIComponent(String(q.email ?? "").trim()) : null;
+      await sb.from("roadmap_views").insert({ request_id: q.id, event: "open" });
+      return json({
+        gated: true,
+        first_name: String(q.first_name ?? "").trim().split(/\s+/)[0], lang,
+        role: String(doc.script_vars?.target_role ?? doc.target?.target_role_label ?? q.target_role ?? "").trim(),
+        booking_url,
+        teaser: {
+          pay: tg ? { low: tg.low, high: tg.high, median: tg.median, currency: tg.currency, period: tg.period, source: tg.source } : null,
+          demand,
+          status: { experience: doc.requirements?.experience ?? null, expertise: doc.requirements?.expertise ?? null },
+        },
+      });
+    }
     const [{ data: d }, { data: f }, { data: s }, { data: th }] = await Promise.all([
       sb.from("roadmap_drafts").select("json_approved").eq("request_id", q.id).maybeSingle(),
       sb.from("roadmap_files").select("path").eq("request_id", q.id).eq("kind", "pdf").maybeSingle(),
