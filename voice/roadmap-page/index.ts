@@ -41,7 +41,7 @@ const starsOf = (o: any) => { const m = String(o?.conclusion ?? "").match(/\((\d
 async function byToken(t: string) {
   if (!/^[A-Za-z0-9-]{20,64}$/.test(t ?? "")) return null;
   const { data } = await sb.from("roadmap_requests")
-    .select("id,first_name,last_name,email,language,status,video_path,target_role,sent_at,live_call").eq("token", t).maybeSingle();
+    .select("id,first_name,last_name,email,phone,language,status,video_path,target_role,sent_at,live_call").eq("token", t).maybeSingle();
   if (!data || !["video_ready", "sent"].includes(data.status) || !data.video_path) return null;
   return data;
 }
