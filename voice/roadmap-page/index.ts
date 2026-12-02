@@ -114,6 +114,7 @@ Deno.serve(async (r) => {
         first_name: String(q.first_name ?? "").trim().split(/\s+/)[0], lang,
         role: String(doc.script_vars?.target_role ?? doc.target?.target_role_label ?? q.target_role ?? "").trim(),
         booking_url,
+        prefill: { first: String(q.first_name ?? "").trim(), last: String(q.last_name ?? "").trim(), email: String(q.email ?? "").trim() },   // fills the embedded calendar's form
         teaser: {
           pay: tg ? { low: tg.low, high: tg.high, median: tg.median, currency: tg.currency, period: tg.period, source: tg.source } : null,
           demand,

@@ -329,8 +329,11 @@
     if (d.booking_url) {
       // Zoho Bookings inline embed, the same as cmrp.thecertifyhub.com/roadmap. The email is prefilled so the booking matches the lead.
       var bu = d.booking_url.split("?"), sid = bu[0].replace(/\/+$/, "").split("/").pop();
-      var em = new URLSearchParams(bu[1] || "").get("Email") || "";
-      var embed = bu[0].replace(/\/[^\/]*$/, "") + "/portal-embed#/" + sid + (em ? "?Email=" + encodeURIComponent(em) : "");
+      // name and email filled in with Zoho's defaultParams ("First Name:x;Last Name:y;Email:z", each value URL-encoded)
+      var pf = d.prefill || {}, kv = [];
+      function put(k, v) { v = String(v || "").replace(/[;:]/g, " ").trim(); if (v) kv.push(k + ":" + encodeURIComponent(v)); }
+      put("First Name", pf.first); put("Last Name", pf.last); put("Email", pf.email || new URLSearchParams(bu[1] || "").get("Email"));
+      var embed = bu[0].replace(/\/[^\/]*$/, "") + "/portal-embed#/" + sid + (kv.length ? "?defaultParams=" + encodeURIComponent(kv.join(";")) : "");
       var sc = document.createElement("script");
       sc.src = "https://bookings.nimbuspop.com/assets/embed.js";
       sc.onload = function () { try { Bookings.inlineEmbed({ url: embed, parent: "#inline-container", height: "600px" }); } catch (e) {} };
