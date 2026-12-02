@@ -95,6 +95,10 @@
   .cal iframe { width:100%; height:720px; border:0; display:block; }
   .cal-alt { display:inline-block; margin-top:12px; color:var(--gold); font-weight:700; }
   .waiting { margin-top:12px; color:var(--mist); font-size:14px; }
+  .unlock { text-align:center; padding:56px 20px 64px; }
+  .unlock h2 { margin:18px 0 8px; font-size:26px; } .unlock p { color:var(--mist); margin:0 auto; max-width:520px; }
+  .spin { width:46px; height:46px; margin:0 auto; border:4px solid rgba(255,255,255,.2); border-top-color:var(--gold); border-radius:50%; animation:spin 0.9s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
   .msg { padding:80px 0; font-size:18px; color:var(--body); max-width:640px; }
 
   @media (max-width:768px) {
@@ -132,6 +136,10 @@
         <div class="cal"><iframe id="cal" title="Booking calendar" loading="lazy"></iframe></div>
         <a class="cal-alt" id="cal_alt" target="_blank" rel="noopener"></a>
         <p class="waiting" id="waiting"></p>
+      </section>
+      <section class="lock unlock" id="unlock" hidden aria-live="polite">
+        <div class="spin" aria-hidden="true"></div>
+        <h2 id="un_h"></h2><p id="un_p"></p>
       </section>
     </div>
   </div>
@@ -216,7 +224,14 @@
       lock_h: "Book your 15-minute review to open your roadmap",
       lock_p: "Pick a time below. Your roadmap (a short video and the PDF) opens right after, and we go through it together on the call.",
       cal_alt: "Calendar not showing? Open it in a new tab",
-      waiting: "Booked? Your roadmap opens on this page in a few seconds."
+      waiting: "Booked? Your roadmap opens on this page in a few seconds.",
+      un_h: "Your review is booked. Your roadmap is loading\u2026",
+      un_p: "This takes a few seconds. Please keep this page open.",
+      un_slow: "Almost there. Your roadmap opens on this page as soon as your booking is confirmed. You can also come back from your email link at any time.",
+      rv_title: "Your 15-minute review is booked",
+      rv_text: function (w) { return (w ? w + ". " : "") + "We go through your roadmap together and answer your questions. The link to join is in your booking confirmation."; },
+      rv_past: "Thank you for your review. Your roadmap stays available on this page.",
+      rv_hint: function (m) { return "About " + m + (m > 1 ? " minutes" : " minute") + ". Watch it before your review."; }
     },
     FR: {
       pre: "Votre feuille de route personnalis\u00e9e",
@@ -249,13 +264,21 @@
       lock_h: "R\u00e9servez votre revue de 15 minutes pour ouvrir votre feuille de route",
       lock_p: "Choisissez un moment ci-dessous. Votre feuille de route (une courte vid\u00e9o et le PDF) s'ouvre aussit\u00f4t, et nous la parcourons ensemble lors de l'appel.",
       cal_alt: "Le calendrier ne s'affiche pas? Ouvrez-le dans un nouvel onglet",
-      waiting: "R\u00e9servation faite? Votre feuille de route s'ouvre sur cette page en quelques secondes."
+      waiting: "R\u00e9servation faite? Votre feuille de route s'ouvre sur cette page en quelques secondes.",
+      un_h: "Votre revue est r\u00e9serv\u00e9e. Votre feuille de route se charge\u2026",
+      un_p: "Cela prend quelques secondes. Veuillez garder cette page ouverte.",
+      un_slow: "Presque pr\u00eat. Votre feuille de route s'ouvre sur cette page d\u00e8s que votre r\u00e9servation est confirm\u00e9e. Vous pouvez aussi revenir par le lien de votre courriel \u00e0 tout moment.",
+      rv_title: "Votre revue de 15 minutes est r\u00e9serv\u00e9e",
+      rv_text: function (w) { return (w ? w + ". " : "") + "Nous parcourons ensemble votre feuille de route et r\u00e9pondons \u00e0 vos questions. Le lien pour vous joindre est dans votre confirmation de r\u00e9servation."; },
+      rv_past: "Merci pour votre revue. Votre feuille de route reste disponible sur cette page.",
+      rv_hint: function (m) { return "Environ " + m + (m > 1 ? " minutes" : " minute") + ". Regardez-la avant votre revue."; }
     }
   };
   function aAn(s) { return (/^[aeiou]/i.test(s) ? "an " : "a ") + s; }
   function $(id) { return document.getElementById(id); }
   function txt(id, v) { var e = $(id); if (e) e.textContent = v; }
-  var token = new URLSearchParams(location.search).get("id") || "";
+  var qs = new URLSearchParams(location.search);
+  var token = qs.get("id") || "";
   var guess = (navigator.language || "").toLowerCase().indexOf("fr") === 0 ? "FR" : "EN";
 
   function send(ev) {
@@ -306,14 +329,37 @@
     if (d.booking_url) { $("cal").src = d.booking_url; $("cal_alt").href = d.booking_url; $("cal_alt").addEventListener("click", function () { send("book_click"); }); }
     $("room").hidden = true; $("gate").hidden = false;
     $("loading").hidden = true; $("main").hidden = false;
-    // unlock as soon as the booking reaches us: check every 5 seconds while the page is open
-    var tries = 0, timer = setInterval(function () {
-      if (++tries > 720) { clearInterval(timer); return; }   // stop after an hour
+    // the booking thank-you page (/roadmap/booked/) finds the lead's page again with this
+    try { localStorage.setItem("ascend_rm_t", token); } catch (e) {}
+    // unlock as soon as the booking reaches us: check every 5 seconds while the page is open,
+    // every 2 seconds once the calendar says the booking is done
+    var timer = null, every = 5000, started = Date.now(), unlocking = false;
+    function openRoom() {
+      try { localStorage.removeItem("ascend_rm_t"); } catch (e) {}
+      location.replace(location.pathname + "?id=" + encodeURIComponent(token));
+    }
+    function check() {
       fetch(API + "?t=" + encodeURIComponent(token) + "&check=1", { headers: { "Accept": "application/json" } })
         .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (x) { if (x && x.booked) { clearInterval(timer); location.reload(); } })
-        .catch(function () {});
-    }, 5000);
+        .then(function (x) { if (x && x.booked) { showUnlock(); setTimeout(openRoom, 600); } else next(); })
+        .catch(next);
+    }
+    function next() {
+      if (Date.now() - started > 3600000) return;   // stop after an hour
+      if (unlocking && Date.now() - started > 90000) txt("un_p", t.un_slow);
+      timer = setTimeout(check, every);
+    }
+    function showUnlock() {
+      if (unlocking) return; unlocking = true;
+      txt("un_h", t.un_h); txt("un_p", t.un_p);
+      document.querySelector("#gate .lock:not(.unlock)").hidden = true; $("unlock").hidden = false;
+      $("gate").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    function booked() { showUnlock(); every = 2000; started = Date.now(); clearTimeout(timer); check(); }
+    window.addEventListener("message", function (e) {
+      if (e.origin === location.origin && e.data && e.data.ascend === "booked") booked();
+    });
+    if (qs.get("booked")) booked(); else next();
   }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
@@ -339,7 +385,13 @@
       })($("cta_title"), t.cta_title);
       ["cta_text", "person_h", "person_t", "res_label", "res_h", "q1", "r1", "q2", "r2", "res_foot"].forEach(function (k) { txt(k, t[k]); });
       var book = $("book");
-      if (d.booking_url) { book.href = d.booking_url; book.textContent = t.book; book.addEventListener("click", function () { send("book_click"); }); }
+      if (d.review) {   // gated lead: the review is already booked
+        $("cta_title").textContent = t.rv_title;
+        var w = "";
+        try { w = new Date(d.review.start_at).toLocaleString(L === "FR" ? "fr-CA" : "en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }); } catch (e) {}
+        txt("cta_text", d.review.upcoming ? t.rv_text(w) : t.rv_past);
+        book.hidden = true; t.hint = t.rv_hint;
+      } else if (d.booking_url) { book.href = d.booking_url; book.textContent = t.book; book.addEventListener("click", function () { send("book_click"); }); }
       else { book.textContent = t.book_soon; book.setAttribute("aria-disabled", "true"); book.removeAttribute("href"); }
       var pdf = $("pdf");
       if (d.pdf_url) { pdf.href = d.pdf_url; txt("pdf_t", t.pdf); pdf.addEventListener("click", function () { send("pdf"); }); }

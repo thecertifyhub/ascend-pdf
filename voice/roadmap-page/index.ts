@@ -17,10 +17,14 @@ const LINK_S = 60 * 60 * 6;   // video and PDF links last 6 hours; the page asks
 // Roadmaps delivered before stay open. Call roadmaps (live_call) are not gated.
 const GATE_FROM = Date.parse("2026-12-02T16:05:00Z");
 
-async function hasBooked(email: string) {
-  const { count } = await sb.from("debrief_bookings").select("booking_id", { count: "exact", head: true })
-    .eq("email", String(email ?? "").trim().toLowerCase()).neq("status", "cancelled");
-  return (count ?? 0) > 0;
+// the lead's review booking (not cancelled): the next upcoming one, else the latest
+async function review(email: string) {
+  const { data } = await sb.from("debrief_bookings").select("start_at,status")
+    .eq("email", String(email ?? "").trim().toLowerCase()).neq("status", "cancelled").order("start_at", { ascending: false }).limit(5);
+  if (!data?.length) return null;
+  const now = Date.now();
+  const up = data.filter((b: any) => Date.parse(b.start_at) >= now - 30 * 60 * 1000).sort((a: any, b: any) => Date.parse(a.start_at) - Date.parse(b.start_at));
+  return up[0] ?? data[0];
 }
 
 async function byToken(t: string) {
@@ -87,7 +91,8 @@ Deno.serve(async (r) => {
     if (!q) return json({ error: "not_found" }, 404);
     const lang = q.language === "FR" ? "FR" : "EN";
     const gatable = !q.live_call && q.sent_at && Date.parse(q.sent_at) >= GATE_FROM;
-    const booked = gatable ? await hasBooked(q.email) : true;
+    const rv = gatable ? await review(q.email) : null;
+    const booked = gatable ? !!rv : true;
     if (u.searchParams.get("check")) return json({ booked });   // the gated page polls this until the booking lands
     if (!booked) {
       const [{ data: d0 }, { data: s0 }] = await Promise.all([
@@ -135,6 +140,7 @@ Deno.serve(async (r) => {
       pdf_url: pdf?.data?.signedUrl ?? null,
       poster_url: poster?.data?.signedUrl ?? null,
       booking_url: (lang === "FR" ? s?.booking_url_fr : s?.booking_url_en) ?? null,
+      review: rv ? { start_at: rv.start_at, upcoming: Date.parse(rv.start_at) > Date.now() } : null,   // gated leads: the page shows their booked review instead of a booking button
     });
   }
 
