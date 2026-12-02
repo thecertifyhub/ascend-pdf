@@ -227,6 +227,14 @@
       g_sub: function (r) { r = r ? r.charAt(0).toLowerCase() + r.slice(1) : r; return "A first look at what the market says" + (r ? " for " + aAn(r) : "") + ". Your full roadmap opens as soon as you book your 15-minute review."; },
       pay_l: "Pay range", per_h: "per hour", median: "median", pay_src: function (s, p) { return s + (p && s.indexOf(p) < 0 ? ", " + p : ""); },
       dem_l: "Demand", dem_ca: "openings a year in Canada", dem_us: "openings a year in the United States",
+      out_l: "Market outlook",
+      us_growth: function (g, a) { return (g > 0 ? "+" : "") + g + "% job growth over ten years" + (a != null ? ", versus " + a + "% for all occupations" : ""); },
+      ca_balance: "Federal outlook: supply and demand in balance", ca_short: "Federal outlook: employers will compete for qualified people",
+      stars: { 5: "Very good", 4: "Good", 3: "Moderate", 2: "Limited", 1: "Very limited" },
+      prov_in: function (n, r) { return n + " out of 5 stars " + r; },
+      prov_else: function (lab, r) { return "Elsewhere in Canada: " + lab.toLowerCase() + " outlook " + r; },
+      rin: { ON: "in Ontario", QC: "in Quebec", AB: "in Alberta", BC: "in British Columbia", SK: "in Saskatchewan", MB: "in Manitoba", NS: "in Nova Scotia", NB: "in New Brunswick", NL: "in Newfoundland and Labrador", PE: "in Prince Edward Island" },
+      src_jb: function (p) { return "Job Bank outlook, Government of Canada, " + p; },
       src_ca: function (p) { return "COPS, Employment and Social Development Canada, " + p; }, src_us: function (p) { return "U.S. Bureau of Labor Statistics, " + p; }, span: " to ",
       prof_l: "Your profile", exp: "Experience", tech: "Technical expertise", st: { on_track: "on track", in_progress: "in progress" },
       more: "Find out more in your roadmap.",
@@ -268,6 +276,14 @@
       g_sub: function (r) { return "Un premier aper\u00e7u de ce que dit le march\u00e9" + (r ? " pour le poste de " + r : "") + ". Votre feuille de route compl\u00e8te s'ouvre d\u00e8s que vous r\u00e9servez votre revue de 15 minutes."; },
       pay_l: "Fourchette salariale", per_h: "de l'heure", median: "m\u00e9diane", pay_src: function (s, p) { return s + (p && s.indexOf(p) < 0 ? ", " + p : ""); },
       dem_l: "Demande", dem_ca: "postes \u00e0 pourvoir par ann\u00e9e au Canada", dem_us: "postes \u00e0 pourvoir par ann\u00e9e aux \u00c9tats-Unis",
+      out_l: "Perspectives du march\u00e9",
+      us_growth: function (g, a) { return (g > 0 ? "+" : "") + String(g).replace(".", ",") + " % de croissance des emplois sur dix ans" + (a != null ? ", contre " + String(a).replace(".", ",") + " % pour l'ensemble des professions" : ""); },
+      ca_balance: "Perspectives f\u00e9d\u00e9rales : l'offre et la demande sont en \u00e9quilibre", ca_short: "Perspectives f\u00e9d\u00e9rales : les employeurs se disputeront les personnes qualifi\u00e9es",
+      stars: { 5: "Tr\u00e8s bonnes", 4: "Bonnes", 3: "Mod\u00e9r\u00e9es", 2: "Limit\u00e9es", 1: "Tr\u00e8s limit\u00e9es" },
+      prov_in: function (n, r) { return n + " \u00e9toiles sur 5 " + r; },
+      prov_else: function (lab, r) { return "Ailleurs au Canada : perspectives " + lab.toLowerCase() + " " + r; },
+      rin: { ON: "en Ontario", QC: "au Qu\u00e9bec", AB: "en Alberta", BC: "en Colombie-Britannique", SK: "en Saskatchewan", MB: "au Manitoba", NS: "en Nouvelle-\u00c9cosse", NB: "au Nouveau-Brunswick", NL: "\u00e0 Terre-Neuve-et-Labrador", PE: "\u00e0 l'\u00cele-du-Prince-\u00c9douard" },
+      src_jb: function (p) { return "Perspectives de Guichet-Emplois, gouvernement du Canada, " + p; },
       src_ca: function (p) { return "SPPC, Emploi et D\u00e9veloppement social Canada, " + p; }, src_us: function (p) { return "U.S. Bureau of Labor Statistics, " + p; }, span: " \u00e0 ",
       prof_l: "Votre profil", exp: "Exp\u00e9rience", tech: "Expertise technique", st: { on_track: "sur la bonne voie", in_progress: "en cours" },
       more: "D\u00e9couvrez-en plus dans votre feuille de route.",
@@ -324,9 +340,21 @@
       cards.push(card(t.pay_l, '<div class="big">' + esc(money(tz.pay.low, cur, L) + (L === "FR" ? " \u00e0 " : " to ") + money(tz.pay.high, cur, L)) + "</div>",
         esc(t.per_h + (tz.pay.median != null ? ", " + t.median + " " + money(tz.pay.median, cur, L) : "") + " " + cur) + "<br>" + esc(t.pay_src(tz.pay.source || "", tz.pay.period || ""))));
     }
-    if (tz.demand && tz.demand.per_year) {
-      cards.push(card(t.dem_l, '<div class="big">' + esc(Number(tz.demand.per_year).toLocaleString(L === "FR" ? "fr-CA" : "en-US")) + "</div>",
-        esc(tz.demand.country === "US" ? t.dem_us : t.dem_ca) + "<br>" + esc((tz.demand.country === "US" ? t.src_us : t.src_ca)(String(tz.demand.period || "").replace("-", t.span)))));
+    var ol = tz.outlook, num = function (n) { return Number(n).toLocaleString(L === "FR" ? "fr-CA" : "en-US"); };
+    var per = function (x) { return String(x || "").replace("-", t.span); };
+    if (ol && ol.kind === "us") {
+      cards.push(card(t.out_l, '<div class="big">' + esc(num(ol.per_year)) + "</div>",
+        esc(t.dem_us) + (ol.growth != null ? "<br><b>" + esc(t.us_growth(ol.growth, ol.growth_all)) + "</b>" : "") + "<br>" + esc(t.src_us(per(ol.period)))));
+    } else if (ol && ol.kind === "ca") {
+      cards.push(card(t.out_l, '<div class="big">' + esc(num(ol.per_year)) + "</div>",
+        esc(t.dem_ca) + "<br><b>" + esc(ol.balance ? t.ca_balance : t.ca_short) + "</b><br>" + esc(t.src_ca(per(ol.period)))));
+    } else if (ol && ol.kind === "prov" && ol.stars) {
+      cards.push(card(t.out_l, '<div class="big">' + esc(t.stars[ol.stars] || "") + "</div>",
+        esc(t.prov_in(ol.stars, t.rin[ol.geo] || ol.geo)) + (ol.elsewhere ? "<br><b>" + esc(t.prov_else(t.stars[ol.elsewhere.stars], t.rin[ol.elsewhere.geo] || ol.elsewhere.geo)) + "</b>" : "")
+        + "<br>" + esc(t.src_jb(per(ol.period)))));
+    } else if (tz.demand && tz.demand.per_year) {
+      cards.push(card(t.dem_l, '<div class="big">' + esc(num(tz.demand.per_year)) + "</div>",
+        esc(tz.demand.country === "US" ? t.dem_us : t.dem_ca) + "<br>" + esc((tz.demand.country === "US" ? t.src_us : t.src_ca)(per(tz.demand.period)))));
     }
     var st = tz.status || {}, rows = [];
     if (st.experience) rows.push(esc(t.exp) + ' <span class="st ' + esc(st.experience) + '">' + esc(t.st[st.experience] || "") + "</span>");
@@ -343,7 +371,7 @@
       // name and email filled in with Zoho's defaultParams ("First Name:x;Last Name:y;Email:z", each value URL-encoded)
       var pf = d.prefill || {}, kv = [];
       function put(k, v) { v = String(v || "").replace(/[;:]/g, " ").trim(); if (v) kv.push(k + ":" + encodeURIComponent(v)); }
-      put("First Name", pf.first); put("Last Name", pf.last); put("Email", pf.email || new URLSearchParams(bu[1] || "").get("Email"));
+      put("First Name", pf.first); put("Last Name", pf.last); put("Email", pf.email || new URLSearchParams(bu[1] || "").get("Email")); put("Contact Number", pf.phone);
       var embed = bu[0].replace(/\/[^\/]*$/, "") + "/portal-embed#/" + sid + (kv.length ? "?defaultParams=" + encodeURIComponent(kv.join(";")) : "");
       var sc = document.createElement("script");
       sc.src = "https://bookings.nimbuspop.com/assets/embed.js";
@@ -391,7 +419,7 @@
       t0 = Date.now(); draw(4, 1);
       tick = setInterval(function () {
         var s = (Date.now() - t0) / 1000, p = Math.min(92, Math.round(4 + 88 * (1 - Math.exp(-s / 28))));
-        draw(p, s < 40 ? 1 : 2);
+        draw(p, s < 10 ? 1 : 2);
       }, 500);
     }
     function booked() { showUnlock(); every = 2000; started = Date.now(); clearTimeout(timer); check(); }

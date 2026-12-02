@@ -27,6 +27,17 @@ async function review(email: string) {
   return up[0] ?? data[0];
 }
 
+// phone for the calendar form: +country code needed (Zoho picks the flag from it). Unclear local numbers are left out.
+function phoneE164(p: unknown) {
+  const raw = String(p ?? "").trim(), d = raw.replace(/\D/g, "");
+  if (/^\+/.test(raw) && d.length >= 8) return "+" + d;
+  if (/^00/.test(raw) && d.length >= 10) return "+" + d.slice(2);
+  if (d.length === 10) return "+1" + d;
+  if (d.length === 11 && d[0] === "1") return "+" + d;
+  return "";
+}
+const starsOf = (o: any) => { const m = String(o?.conclusion ?? "").match(/\((\d) of 5\)/); return m ? Number(m[1]) : 0; };
+
 async function byToken(t: string) {
   if (!/^[A-Za-z0-9-]{20,64}$/.test(t ?? "")) return null;
   const { data } = await sb.from("roadmap_requests")
@@ -114,10 +125,20 @@ Deno.serve(async (r) => {
         first_name: String(q.first_name ?? "").trim().split(/\s+/)[0], lang,
         role: String(doc.script_vars?.target_role ?? doc.target?.target_role_label ?? q.target_role ?? "").trim(),
         booking_url,
-        prefill: { first: String(q.first_name ?? "").trim(), last: String(q.last_name ?? "").trim(), email: String(q.email ?? "").trim() },   // fills the embedded calendar's form
+        prefill: { first: String(q.first_name ?? "").trim(), last: String(q.last_name ?? "").trim(), email: String(q.email ?? "").trim(), phone: phoneE164(q.phone) },   // fills the embedded calendar's form
         teaser: {
           pay: tg ? { low: tg.low, high: tg.high, median: tg.median, currency: tg.currency, period: tg.period, source: tg.source } : null,
           demand,
+          // market outlook, the same data as the roadmap's demand slide: US projections, else the federal (COPS) outlook, else Job Bank provincial ratings
+          outlook: dm.us?.openings ? { kind: "us", per_year: Math.round(Number(dm.us.openings)), growth: dm.us.growth_pct ?? null, growth_all: dm.us.growth_all_pct ?? null, period: dm.us.period ?? null }
+            : dm.national?.openings ? { kind: "ca", per_year: Math.round(Number(dm.national.openings) / 10 / 10) * 10, balance: /balance/i.test(String(dm.national.conclusion ?? "")),
+                                        conclusion: dm.national.conclusion ?? null, period: dm.national.period ?? null }
+            : (dm.provincial ?? []).length ? (() => {
+                const p0 = dm.provincial[0], best = [...(dm.elsewhere ?? [])].sort((a: any, b: any) => starsOf(b) - starsOf(a))[0];
+                return { kind: "prov", stars: starsOf(p0), geo: p0.geography, period: p0.period ?? null,
+                         elsewhere: best && starsOf(best) > starsOf(p0) ? { stars: starsOf(best), geo: best.geography } : null };
+              })()
+            : null,
           status: { experience: doc.requirements?.experience ?? null, expertise: doc.requirements?.expertise ?? null },
         },
       });
