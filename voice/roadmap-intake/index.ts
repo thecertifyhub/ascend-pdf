@@ -62,13 +62,13 @@ async function contact(text: string) {
     try {
       const r = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({ model, max_tokens: 200,
+        body: JSON.stringify({ model, max_tokens: 2000,   // room for the model's own thinking before the answer
           system: "You read the top of a resume and return only JSON: {\"first_name\":\"\",\"last_name\":\"\",\"email\":\"\",\"phone\":\"\"}. Use the resume owner's details exactly as written, with normal capitalization (Jean-Pierre, not JEAN-PIERRE). Empty string when absent. No other text.",
           messages: [{ role: "user", content: text.slice(0, 2500) }] }),
       });
       const j = await r.json();
       if (!r.ok) { errs.push(`${model}: ${String(j?.error?.message ?? r.status).slice(0, 120)}`); continue; }
-      const m = String(j?.content?.[0]?.text ?? "").match(/\{[\s\S]*\}/);
+      const m = (j?.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("").match(/\{[\s\S]*\}/);   // skip a thinking block
       if (m) {
         const c = JSON.parse(m[0]);
         out.first_name = clean(c.first_name, 60); out.last_name = clean(c.last_name, 60);
