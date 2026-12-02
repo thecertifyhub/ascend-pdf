@@ -306,10 +306,14 @@
   function txt(id, v) { var e = $(id); if (e) e.textContent = v; }
   var qs = new URLSearchParams(location.search);
   var token = qs.get("id") || "";
+  // Christian's browsers: open any roadmap link once with &me=on (or &me=off to undo); his visits are then not recorded
+  var ME = false;
+  try { if (qs.get("me") === "on") localStorage.setItem("ascend_me", "1"); if (qs.get("me") === "off") localStorage.removeItem("ascend_me"); ME = localStorage.getItem("ascend_me") === "1"; } catch (e) {}
+  var MEQ = ME ? "&me=1" : "";
   var guess = (navigator.language || "").toLowerCase().indexOf("fr") === 0 ? "FR" : "EN";
 
   function send(ev) {
-    try { fetch(API, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: token, event: ev }) }); } catch (e) {}
+    try { fetch(API, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ t: token, event: ev, me: ME }) }); } catch (e) {}
   }
   function chrome(L) {
     var t = T[L];
@@ -430,7 +434,7 @@
   }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
-  fetch(API + "?t=" + encodeURIComponent(token), { headers: { "Accept": "application/json" } })
+  fetch(API + "?t=" + encodeURIComponent(token) + MEQ, { headers: { "Accept": "application/json" } })
     .then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
     .then(function (d) {
       var L = d.lang === "FR" ? "FR" : "EN", t = T[L];

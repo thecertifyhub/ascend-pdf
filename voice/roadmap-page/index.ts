@@ -105,6 +105,7 @@ Deno.serve(async (r) => {
     const rv = gatable ? await review(q.email) : null;
     const booked = gatable ? !!rv : true;
     if (u.searchParams.get("check")) return json({ booked });   // the gated page polls this until the booking lands
+    const me = u.searchParams.get("me") === "1";   // Christian's own visits (flag set on his browsers) are not recorded
     if (!booked) {
       const [{ data: d0 }, { data: s0 }] = await Promise.all([
         sb.from("roadmap_drafts").select("json_approved").eq("request_id", q.id).maybeSingle(),
@@ -119,7 +120,7 @@ Deno.serve(async (r) => {
       const base = (lang === "FR" ? s0?.booking_url_fr : s0?.booking_url_en) ?? null;
       const name = [q.first_name, q.last_name].map((x: any) => String(x ?? "").trim()).filter(Boolean).join(" ");
       const booking_url = base ? base + (base.includes("?") ? "&" : "?") + "Name=" + encodeURIComponent(name) + "&Email=" + encodeURIComponent(String(q.email ?? "").trim()) : null;
-      await sb.from("roadmap_views").insert({ request_id: q.id, event: "open" });
+      if (!me) await sb.from("roadmap_views").insert({ request_id: q.id, event: "open", detail: "gate" });   // landed on the booking calendar (gate)
       return json({
         gated: true,
         first_name: String(q.first_name ?? "").trim().split(/\s+/)[0], lang,
@@ -154,7 +155,7 @@ Deno.serve(async (r) => {
     const video = await sb.storage.from("roadmap-videos").createSignedUrl(q.video_path, LINK_S);
     const poster = th?.path ? await sb.storage.from("roadmap-decks").createSignedUrl(th.path, LINK_S) : null;   // slide 1
     const pdf = f?.path ? await sb.storage.from("roadmap-decks").createSignedUrl(f.path, LINK_S, { download: true }) : null;
-    await sb.from("roadmap_views").insert({ request_id: q.id, event: "open" });
+    if (!me) await sb.from("roadmap_views").insert({ request_id: q.id, event: "open" });
     return json({
       first_name: String(q.first_name ?? "").trim().split(/\s+/)[0],
       lang, role,
@@ -172,6 +173,7 @@ Deno.serve(async (r) => {
     if (!q) return json({ error: "not_found" }, 404);
     const ev = String(b.event ?? "");
     if (!EVENTS.has(ev)) return json({ error: "bad_event" }, 400);
+    if (b.me) return json({ ok: true, me: true });
     // one row per event per 10 minutes (a replay or a refresh does not inflate the counts); every booking click counts
     if (ev !== "book_click") {
       const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
