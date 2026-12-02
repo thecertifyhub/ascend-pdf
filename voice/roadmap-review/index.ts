@@ -156,14 +156,20 @@ Deno.serve(async (r) => {
       pillar_scores: (doc.pillars || []).map((p: any) => ({ name: p.name, score: p.score })), other_gaps: others, resume_text: String(req.resume_text || "").slice(0, 15000) });
     const r2 = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: s?.generator_model || "claude-opus-5-5", max_tokens: 1200, system, messages: [{ role: "user", content: user }] }) });
+      // forced tool call (Dec 2, 2026): the card comes back as structured fields, so a quote or line break in the French text can no longer break the parsing
+      body: JSON.stringify({ model: s?.generator_model || "claude-opus-5-5", max_tokens: 1200, system, messages: [{ role: "user", content: user }],
+        tools: [{ name: "gap_card", description: "The rewritten gap card.", input_schema: { type: "object", required: ["text", "evidence", "sentence"],
+          properties: { text: { type: "string" }, evidence: { type: "string" }, sentence: { type: "string" } } } }],
+        tool_choice: { type: "tool", name: "gap_card" } }) });
     const jj = await r2.json();
     if (!r2.ok) return json({ error: "Claude: " + (jj?.error?.message || r2.status) }, 502);
     const raw = (jj.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
     try {
-      const o = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+      const tu = (jj.content || []).find((c: any) => c.type === "tool_use");
+      const o = tu?.input ?? JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+      if (!o?.text) throw new Error("empty");
       return json({ text: String(o.text || "").replace(/\u2014/g, ","), evidence: String(o.evidence || ""), sentence: String(o.sentence || "").replace(/\u2014/g, ","), title: TITLES[lang][n] });
-    } catch { return json({ error: "Could not read the rewrite. Try again." }, 502); }
+    } catch { console.error("rewrite_gap unreadable", jj?.stop_reason, JSON.stringify(jj?.content ?? []).slice(0, 2000)); return json({ error: "Could not read the rewrite. Try again" }, 502); }
   }
 
   const changes: any[] = Array.isArray(body.changes) ? body.changes : [];
