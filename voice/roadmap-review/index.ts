@@ -41,12 +41,18 @@ Deno.serve(async (r) => {
   }
   if (r.method !== "POST") return json({ error: "POST only" }, 405);
 
-  const token = (r.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-  const { data: ud } = await sb.auth.getUser(token);
-  const email = ud?.user?.email?.toLowerCase();
-  if (!email) return json({ error: "Please sign in." }, 401);
-  const { data: adm } = await sb.from("roadmap_admins").select("email").eq("email", email).maybeSingle();
-  if (!adm) return json({ error: "This account is not a roadmap admin." }, 403);
+  // server-side checks (pg_net) authenticate with the engine secret instead of a sign-in
+  const eng = r.headers.get("x-engine-secret");
+  const engOk = !!eng && eng === (await sb.from("pr_settings").select("engine_secret").eq("id", 1).single()).data?.engine_secret;
+  let email = engOk ? "engine" : "";
+  if (!engOk) {
+    const token = (r.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+    const { data: ud } = await sb.auth.getUser(token);
+    email = ud?.user?.email?.toLowerCase() ?? "";
+    if (!email) return json({ error: "Please sign in." }, 401);
+    const { data: adm } = await sb.from("roadmap_admins").select("email").eq("email", email).maybeSingle();
+    if (!adm) return json({ error: "This account is not a roadmap admin." }, 403);
+  }
 
   const body = await r.json().catch(() => ({}));
   const a = body.action;
@@ -157,7 +163,7 @@ Deno.serve(async (r) => {
     const r2 = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       // forced tool call (Dec 2, 2026): the card comes back as structured fields, so a quote or line break in the French text can no longer break the parsing
-      body: JSON.stringify({ model: s?.generator_model || "claude-opus-5-5", max_tokens: 1200, system, messages: [{ role: "user", content: user }],
+      body: JSON.stringify({ model: s?.generator_model || "claude-opus-5-5", max_tokens: 8000, system, messages: [{ role: "user", content: user }],
         tools: [{ name: "gap_card", description: "The rewritten gap card.", input_schema: { type: "object", required: ["text", "evidence", "sentence"],
           properties: { text: { type: "string" }, evidence: { type: "string" }, sentence: { type: "string" } } } }],
         tool_choice: { type: "auto" } }) });   // this model refuses a forced tool; the system prompt asks for the tool, and plain JSON is still accepted below
