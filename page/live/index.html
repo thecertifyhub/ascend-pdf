@@ -65,7 +65,8 @@
   .pillar { display:grid; grid-template-columns:230px 1fr 130px; gap:16px; align-items:center; padding:14px 0; border-top:1px solid var(--line); cursor:pointer; }
   .pillar:first-child { border-top:0; }
   .pname { font-weight:600; font-size:15.5px; }
-  .bar { height:10px; border-radius:5px; background:var(--sand); position:relative; overflow:hidden; }
+  .bar { height:10px; border-radius:5px; background:var(--sand); position:relative; }
+  .bar i { position:absolute; left:80%; top:-6px; bottom:-6px; width:3px; margin-left:-1.5px; border-radius:2px; background:var(--ok); }   /* 8/10: the level where a pillar is on track */
   .bar b { position:absolute; left:0; top:0; bottom:0; border-radius:5px; }
   .pstat { font-size:13px; font-weight:700; text-align:right; }
   .pnote { grid-column:1 / -1; font-size:14.5px; color:var(--body); display:none; padding-top:2px; }
@@ -116,7 +117,8 @@
   .hcard h3 { font-family:var(--display); font-size:22px; font-weight:600; margin-bottom:6px; }
   .hcard p { color:var(--body); font-size:15px; }
   .hcard .go { display:inline-block; margin-top:12px; color:var(--green); font-weight:700; font-size:14.5px; }
-  .tab.home-tab { flex:none; }
+  .tab.home-tab { padding-right:18px; margin-right:6px; border-right:1px solid rgba(255,255,255,.12); }
+  .tab.home-tab svg { width:22px; height:22px; flex:none; }
   .req { width:100%; border-collapse:separate; border-spacing:0 10px; margin-top:6px; }
   .req th { text-align:left; font-size:11.5px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--body); padding:0 14px; }
   .req td { background:var(--white); border-top:1px solid var(--line); border-bottom:1px solid var(--line); padding:16px 14px; font-size:14.5px; color:var(--body); vertical-align:middle; }
@@ -553,7 +555,7 @@
     var col = { green: "var(--ok)", yellow: "var(--amber)", red: "var(--red)" };
     $("pillars").innerHTML = (D.pillars || []).map(function (p) {
       var s = Math.max(0, Math.min(10, Number(p.score) || 0));
-      return '<div class="pillar"><span class="pname">' + esc(p.name) + '</span><span class="bar"><b style="width:' + s * 10 + "%;background:" + (col[p.status] || "var(--green)") + '"></b></span>' +
+      return '<div class="pillar"><span class="pname">' + esc(p.name) + '</span><span class="bar"><b style="width:' + s * 10 + "%;background:" + (col[p.status] || "var(--green)") + '"></b><i></i></span>' +
         '<span class="pstat" style="color:' + (col[p.status] || "var(--green)") + '">' + s + "/10 &middot; " + esc(L.st[p.status] || "") + '</span><span class="pnote">' + esc(p.note) + "</span></div>";
     }).join("");
     Array.prototype.forEach.call(document.querySelectorAll(".pillar"), function (el) { el.addEventListener("click", function () { el.classList.toggle("open"); }); });
@@ -630,8 +632,9 @@
       return '<button class="hcard" type="button" data-i="' + (i + 1) + '"><span class="num">' + (i + 1) + "</span><h3>" + esc(tabsLabels[id]) + "</h3><p>" + esc(cardTxt[id]) + '</p><span class="go">' + esc(L.view) + " &rarr;</span></button>";
     }).join("");
     Array.prototype.forEach.call($("home").children, function (b) { b.addEventListener("click", function () { go(Number(b.getAttribute("data-i"))); }); });
-    $("tabs").style.gridTemplateColumns = "repeat(" + (shown.length - 1) + ",1fr)";
-    $("tabs").innerHTML = shown.slice(1).map(function (id, i) { return '<button class="tab" type="button" data-i="' + (i + 1) + '"><span class="n">' + (i + 1) + "</span>" + esc(tabsLabels[id]) + "</button>"; }).join("");
+    $("tabs").style.gridTemplateColumns = "auto repeat(" + (shown.length - 1) + ",1fr)";
+    // the overview button stays in the sticky bar, so it is reachable from anywhere on the page
+    $("tabs").innerHTML = '<button class="tab home-tab" type="button" data-i="0" title="' + esc(L.home) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>' + esc(L.home) + "</button>" + shown.slice(1).map(function (id, i) { return '<button class="tab" type="button" data-i="' + (i + 1) + '"><span class="n">' + (i + 1) + "</span>" + esc(tabsLabels[id]) + "</button>"; }).join("");
     Array.prototype.forEach.call($("tabs").children, function (b) { b.addEventListener("click", function () { go(Number(b.getAttribute("data-i"))); }); });
     $("prev").addEventListener("click", function () { go(cur - 1); });
     $("next").addEventListener("click", function () { go(cur + 1 >= shown.length ? 0 : cur + 1); });
@@ -642,7 +645,7 @@
   function go(i) {
     cur = Math.max(0, Math.min(shown.length - 1, i));
     ["s0", "s1", "s2", "s3", "s4", "s5", "s6"].forEach(function (id) { $(id).hidden = shown[cur] !== id; });
-    Array.prototype.forEach.call($("tabs").children, function (b, k) { b.classList.toggle("on", k + 1 === cur); });
+    Array.prototype.forEach.call($("tabs").children, function (b, k) { b.classList.toggle("on", k === cur); });
     $("prev").textContent = cur === 1 ? L.home : L.prev; $("prev").style.visibility = cur ? "visible" : "hidden";
     $("next").textContent = cur === shown.length - 1 ? L.home : L.next;
     window.scrollTo({ top: 0, behavior: "smooth" });
