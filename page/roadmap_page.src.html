@@ -390,6 +390,8 @@
     $("locked").addEventListener("click", function () {
       send("thumb_click");   // tried to watch: the warmest signal before a booking
       var lk = $("lock"); lk.scrollIntoView({ behavior: "smooth", block: "start" });
+      // some browsers drop a smooth scroll while the calendar loads: finish the move if it stopped short
+      setTimeout(function () { if (Math.abs(lk.getBoundingClientRect().top) > 60) lk.scrollIntoView({ block: "start" }); }, 900);
       lk.classList.remove("glow"); void lk.offsetWidth; lk.classList.add("glow");
       clearTimeout(glowT); glowT = setTimeout(function () { lk.classList.remove("glow"); }, 2500);
     });
