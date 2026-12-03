@@ -12,7 +12,7 @@
 // slides are recorded once per language and template version and reused. The result is a manifest per lead: for every
 // deck slide (1 to 17), a signed URL of its clip, its length and its reveal times, read by the build service.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { personalTexts, standardTexts, markers, plan, AF_S15, type Lang, type SlideText } from "https://raw.githubusercontent.com/thecertifyhub/ascend-pdf/03083443335b4f3863dc26b45b114b4d3d7abe54/voice/roadmap-voice/fill.ts";
+import { personalTexts, standardTexts, markers, plan, AF_S15, type Lang, type SlideText } from "./fill.ts";   // relative: always the fill.ts of the same commit as this file
 import { frameList, slice, FRAME_S } from "./mp3.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
