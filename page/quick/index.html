@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Quick charge | Ascend</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<style>
+:root{--green:#245741;--green-d:#1B4332;--gold:#C9A84C;--ink:#1A2420;--muted:#5B6862;--line:#DDE3DF;--bg:#F7F6F1;--card:#fff;--err:#B3261E;--ok:#2D6A4F}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+body{font:16px/1.5 Manrope,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--green);color:#fff;padding:16px 20px}
+header h1{font:600 22px Fraunces,Georgia,serif}
+header p{font-size:13px;opacity:.85}
+main{max-width:560px;margin:0 auto;padding:18px 16px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:0 6px 20px rgba(27,67,50,.06)}
+h2{font:600 18px Fraunces,Georgia,serif;color:var(--green-d);margin-bottom:12px}
+label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:12px 0 5px}
+input,select{width:100%;font:16px Manrope,sans-serif;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input:focus,select:focus{outline:2px solid var(--green);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:47px}
+.seg button{border:0;background:#fff;font:700 14px Manrope,sans-serif;color:var(--muted);padding:0 14px;cursor:pointer}
+.seg button.on{background:var(--green);color:#fff}
+.amt{font-size:22px;font-weight:800}
+.go{width:100%;margin-top:18px;min-height:52px;border:0;border-radius:12px;background:var(--green);color:#fff;font:800 16px Manrope,sans-serif;cursor:pointer}
+.go:disabled{opacity:.5}
+.msg{margin-top:12px;font-size:14px;font-weight:600}
+.msg.err{color:var(--err)}
+.result{display:none;border:2px solid var(--green);background:#EEF6F1}
+.result.show{display:block}
+.link{font-size:13px;word-break:break-all;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0}
+.text{font-size:14px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0;white-space:pre-wrap}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 16px;border:1px solid var(--green);border-radius:10px;background:#fff;color:var(--green);font:700 14px Manrope,sans-serif;cursor:pointer}
+.btn.fill{background:var(--green);color:#fff}
+.hist li{list-style:none;border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:14px}
+.hist li:first-child{border-top:0}
+.hist .who{font-weight:700}
+.hist .sub{color:var(--muted);font-size:12.5px;grid-column:1/-1}
+.tag{font-size:12px;font-weight:800;padding:3px 8px;border-radius:999px;white-space:nowrap;justify-self:end}
+.tag.paid{background:#D8F3DC;color:var(--green-d)}.tag.open{background:#FFF3CD;color:#7A5B00}
+.tag.expired,.tag.cancelled{background:#EEE;color:#666}
+.small{font-size:12.5px;color:var(--muted)}
+.linkbtn{background:none;border:0;color:var(--green);font:700 13px Manrope,sans-serif;cursor:pointer;padding:4px 0;text-decoration:underline}
+#setup{display:none}
+</style>
+</head>
+<body>
+<header><h1>Quick charge</h1><p>A payment link for any amount, ready to send during the call.</p></header>
+<main>
+
+<section class="card" id="setup">
+  <h2>Connect this device</h2>
+  <p class="small">Paste your Quick charge key once. It stays saved on this device only.</p>
+  <label for="k">Key</label>
+  <input id="k" autocomplete="off" spellcheck="false">
+  <button class="go" id="saveKey">Save key</button>
+  <div class="msg err" id="kmsg"></div>
+</section>
+
+<section class="card" id="form">
+  <h2>New payment link</h2>
+  <label for="email">Client email</label>
+  <input id="email" type="email" inputmode="email" autocomplete="off">
+  <label for="name">Client name</label>
+  <input id="name" autocomplete="off">
+  <div class="row">
+    <div><label for="amount">Amount</label><input id="amount" class="amt" type="number" inputmode="decimal" min="1" step="0.01"></div>
+    <div class="seg" id="cur"><button data-v="CAD" class="on">CAD</button><button data-v="USD">USD</button></div>
+  </div>
+  <label for="product">For</label>
+  <select id="product">
+    <option value="CMRP">CMRP</option>
+    <option value="CMRP_SP">CMRP self-paced</option>
+    <option value="CAMA">CAMA</option>
+    <option value="PMP">PMP</option>
+    <option value="PS">P&amp;S | CMMS</option>
+    <option value="B_CMRP_PMP">Bundle CMRP + PMP</option>
+    <option value="B_CMRP_CAMA">Bundle CMRP + CAMA</option>
+    <option value="B_CAMA_PMP">Bundle CAMA + PMP</option>
+    <option value="B3">Bundle CMRP + CAMA + PMP</option>
+    <option value="DFY">Resume &amp; LinkedIn rewrite</option>
+    <option value="OTHER">Other</option>
+  </select>
+  <label>Client language</label>
+  <div class="seg" id="lang"><button data-v="EN" class="on">English</button><button data-v="FR">Français</button></div>
+  <button class="go" id="create">Create payment link</button>
+  <div class="msg err" id="msg"></div>
+</section>
+
+<section class="card result" id="result">
+  <h2>Link ready</h2>
+  <p class="small" id="rsum"></p>
+  <div class="link" id="rlink"></div>
+  <div class="btns"><button class="btn fill" id="copyLink">Copy link</button><button class="btn" id="copyText">Copy message</button><button class="btn" id="again">New link</button></div>
+  <div class="text" id="rtext"></div>
+  <p class="small">The link works for 24 hours. The client's card is saved for the next payments. You get an email when it is paid.</p>
+</section>
+
+<section class="card">
+  <div class="row" style="align-items:center"><h2 style="margin:0">Recent</h2><button class="linkbtn" id="refresh">Refresh</button></div>
+  <ul class="hist" id="hist"><li class="sub">Nothing yet.</li></ul>
+  <button class="linkbtn" id="forget" style="margin-top:10px">Disconnect this device</button>
+</section>
+
+</main>
+<script>
+{
+const API = "https://jbncsigalbtfwkxpgwso.supabase.co/functions/v1/quick-charge";
+const LABEL = {CMRP:"CMRP",CMRP_SP:"CMRP self-paced",CAMA:"CAMA",PMP:"PMP",PS:"P&S | CMMS",B_CMRP_PMP:"CMRP + PMP",B_CMRP_CAMA:"CMRP + CAMA",B_CAMA_PMP:"CAMA + PMP",B3:"CMRP + CAMA + PMP",DFY:"Resume & LinkedIn rewrite",OTHER:"Other"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let key = ""; try { key = localStorage.getItem("ascend_qc_key") || ""; } catch (_) {}
+let last = null;
+
+function seg(id){ const el=$(id); el.addEventListener("click", e => { const b=e.target.closest("button"); if(!b) return; e.preventDefault(); el.querySelectorAll("button").forEach(x=>x.classList.toggle("on", x===b)); }); return () => el.querySelector(".on").dataset.v; }
+const cur = seg("cur"), lang = seg("lang");
+const money = (n, c, fr) => fr ? Number(n).toLocaleString("fr-CA",{minimumFractionDigits:n%1?2:0}) + " $" + (c==="USD"?" US":"") : (c==="USD"?"US$":"$") + Number(n).toLocaleString("en-CA",{minimumFractionDigits:n%1?2:0});
+
+async function call(body){
+  const r = await fetch(API, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({...body, key})});
+  const j = await r.json().catch(() => ({error:"Unexpected reply ("+r.status+")"}));
+  if (!r.ok) throw new Error(j.error || ("Error "+r.status));
+  return j;
+}
+function showSetup(on){ $("setup").style.display = on ? "block" : "none"; $("form").style.display = on ? "none" : "block"; }
+
+$("saveKey").onclick = async () => {
+  key = $("k").value.trim(); $("kmsg").textContent = "";
+  try { await call({action:"list"}); try { localStorage.setItem("ascend_qc_key", key); } catch (_) {} showSetup(false); load(); }
+  catch (e) { $("kmsg").textContent = e.message; }
+};
+$("forget").onclick = () => { try { localStorage.removeItem("ascend_qc_key"); } catch (_) {} key = ""; showSetup(true); };
+
+$("create").onclick = async () => {
+  const d = {action:"create", email:$("email").value.trim(), name:$("name").value.trim(), amount:$("amount").value, currency:cur(), product:$("product").value, lang:lang()};
+  $("msg").textContent = "";
+  if (!d.email || !d.name || !(Number(d.amount) > 0)) { $("msg").textContent = "Fill in email, name and amount."; return; }
+  const b = $("create"); b.disabled = true; b.textContent = "Creating...";
+  try {
+    const r = await call(d);
+    last = {...d, url:r.url};
+    const fr = d.lang === "FR", first = d.name.split(" ")[0];
+    $("rsum").textContent = d.name + " | " + money(d.amount, d.currency, false) + " " + d.currency + " | " + LABEL[d.product];
+    $("rlink").textContent = r.url;
+    $("rtext").textContent = fr
+      ? "Bonjour " + first + ", voici votre lien de paiement sécurisé pour " + money(d.amount, d.currency, true) + " : " + r.url + "\nLe lien est valide 24 heures."
+      : "Hi " + first + ", here is your secure payment link for " + money(d.amount, d.currency, false) + " " + d.currency + ": " + r.url + "\nThe link is valid for 24 hours.";
+    $("result").classList.add("show"); $("form").style.display = "none";
+    $("result").scrollIntoView({behavior:"smooth", block:"start"});
+    load();
+  } catch (e) { $("msg").textContent = e.message; }
+  b.disabled = false; b.textContent = "Create payment link";
+};
+async function copy(txt, btn){ try { await navigator.clipboard.writeText(txt); const t=btn.textContent; btn.textContent="Copied"; setTimeout(()=>btn.textContent=t,1500); } catch (_) { btn.textContent="Select and copy"; } }
+$("copyLink").onclick = e => copy($("rlink").textContent, e.currentTarget);
+$("copyText").onclick = e => copy($("rtext").textContent, e.currentTarget);
+$("again").onclick = () => { $("result").classList.remove("show"); $("form").style.display = "block"; ["email","name","amount"].forEach(i => $(i).value = ""); $("email").focus(); };
+$("refresh").onclick = () => load();
+
+async function load(){
+  try {
+    const {items} = await call({action:"list"});
+    $("hist").innerHTML = items.length ? items.map(x => {
+      const when = new Date(x.paid_at || x.created_at).toLocaleString("en-CA",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+      const st = {paid:"Paid",open:"Waiting",expired:"Expired",cancelled:"Cancelled"}[x.status] || x.status;
+      return '<li><span class="who">' + esc(x.name) + '</span><span class="tag ' + esc(x.status) + '">' + st + '</span>'
+        + '<span class="sub">' + esc(money(x.amount, x.currency, false)) + " " + esc(x.currency) + " | " + esc(LABEL[x.product] || x.product) + " | " + esc(when)
+        + (x.card_last4 ? " | card " + esc(x.card_last4) : "")
+        + (x.status === "open" ? ' | <button class="linkbtn" data-copy="' + esc(x.url) + '">Copy link</button> <button class="linkbtn" data-cancel="' + esc(x.id) + '">Cancel</button>' : "")
+        + '</span></li>';
+    }).join("") : '<li class="sub">Nothing yet.</li>';
+  } catch (e) { if (/authorized/i.test(e.message)) showSetup(true); }
+}
+$("hist").addEventListener("click", async e => {
+  const c = e.target.closest("[data-copy]"), x = e.target.closest("[data-cancel]");
+  if (c) copy(c.dataset.copy, c);
+  if (x) { x.textContent = "Cancelling..."; try { await call({action:"cancel", id:x.dataset.cancel}); } catch (err) { x.textContent = err.message; } load(); }
+});
+
+showSetup(!key);
+if (key) load();
+}
+</script>
+</body>
+</html>

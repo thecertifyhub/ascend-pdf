@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Payment received | Ascend Leadership Group</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:17px/1.6 Manrope,system-ui,sans-serif;color:#1A2420;background:#F7F6F1;min-height:100vh;display:flex;flex-direction:column}
+header{background:#245741;color:#fff;padding:14px 20px;font:600 20px Fraunces,Georgia,serif}
+main{flex:1;display:flex;align-items:center;justify-content:center;padding:32px 20px}
+.card{max-width:520px;background:#fff;border:1px solid #DDE3DF;border-radius:16px;padding:32px 28px;text-align:center;box-shadow:0 8px 28px rgba(27,67,50,.08)}
+.tick{width:64px;height:64px;margin:0 auto 18px}
+h1{font:600 28px/1.2 Fraunces,Georgia,serif;color:#1B4332;margin-bottom:12px}
+p{color:#3d4a44;margin-bottom:10px}
+.small{font-size:14px;color:#5B6862;margin-top:16px}
+</style>
+</head>
+<body>
+<header>Ascend Leadership Group</header>
+<main><div class="card">
+  <svg class="tick" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#C9A84C"/><path d="M19 33l9 9 18-19" stroke="#1B4332" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h1 id="h">Payment received. Thank you.</h1>
+  <p id="p1">Your payment went through, and a receipt is on its way to your email.</p>
+  <p id="p2">We will be in touch shortly with the next steps.</p>
+  <p class="small" id="p3">Questions? Write to info@thecertifyhub.com</p>
+</div></main>
+<script>
+{
+  const fr = new URLSearchParams(location.search).get("lang") === "fr";
+  if (fr) {
+    document.documentElement.lang = "fr";
+    document.title = "Paiement reçu | Ascend Leadership Group";
+    document.getElementById("h").textContent = "Paiement reçu. Merci.";
+    document.getElementById("p1").textContent = "Votre paiement a bien été effectué, et un reçu vous a été envoyé par courriel.";
+    document.getElementById("p2").textContent = "Nous vous contacterons sous peu pour la suite.";
+    document.getElementById("p3").textContent = "Des questions ? Écrivez-nous à info@thecertifyhub.com";
+  }
+}
+</script>
+</body>
+</html>
