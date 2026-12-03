@@ -1,0 +1,221 @@
+// billing-charger: charges payment rows (p3b_installments of engagements with billing_mode = 'rows') on their due date.
+//
+// POST {"action":"run", secret}                   the daily run (pg_cron, billing_settings.charge_hour Toronto time):
+//                                                  charges every Pending row due today or earlier whose retry date has come,
+//                                                  then catches up anything not yet recorded or granted.
+// POST {"action":"charge", secret, row_id}       charges one row now (manual, e.g. a test or a client asking to pay early).
+// POST {"action":"preview", secret}               lists what the next run would charge, without charging.
+// POST Stripe webhook (stripe-signature)          invoice.paid of a charger invoice (the client paid the link himself)
+//                                                  -> the row is marked paid like a successful charge.
+// secret = pr_settings.engine_secret. Stripe key: STRIPE_SECRET_KEY.
+//
+// After a row is paid:  1) Make "Charger: record payment" (billing_settings.record_hook): Zoho invoice + payment +
+//                          payment confirmation email.  2) When every row due on or before the program start date is paid,
+//                          Make "Program access" (billing_settings.access_hook): welcome email, Thinkific, ClassMarker.
+// A failed charge: payment link emailed to the client at once, alert to Christian, automatic retries on the
+// retry_days after the due date (3 and 7), alert at suspend_after_days (10) if still unpaid.
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
+const todayTO = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+const addDays = (iso: string, n: number) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+class StripeError extends Error { constructor(msg: string, public code?: string, public status?: number) { super(msg); } }
+async function stripe(path: string, params?: Record<string, string>, idem?: string) {
+  const key = Deno.env.get("STRIPE_SECRET_KEY");
+  if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
+  const h: Record<string, string> = { Authorization: "Bearer " + key, "Content-Type": "application/x-www-form-urlencoded", "Stripe-Version": "2024-06-20" };
+  if (idem) h["Idempotency-Key"] = idem;
+  const r = await fetch("https://api.stripe.com/v1/" + path, { method: params ? "POST" : "GET", headers: h, body: params ? new URLSearchParams(params).toString() : undefined });
+  const j = await r.json();
+  if (!r.ok) throw new StripeError(j?.error?.message ?? ("Stripe " + r.status), j?.error?.decline_code ?? j?.error?.code, r.status);
+  return j;
+}
+
+const money = (n: number, cur: string, fr: boolean) => fr
+  ? Number(n).toLocaleString("fr-CA", { minimumFractionDigits: n % 1 ? 2 : 0 }) + " $" + (cur === "USD" ? " US" : "")
+  : "$" + Number(n).toLocaleString("en-CA", { minimumFractionDigits: n % 1 ? 2 : 0 }) + " " + cur;
+const frLabel = (l: string) => l.replace(/^Deposit (\d+) of (\d+)$/, "Dépôt $1 sur $2").replace(/^Installment (\d+) of (\d+)$/, "Versement $1 sur $2");
+const dateLong = (iso: string, fr: boolean) => new Date(iso + "T12:00:00Z").toLocaleDateString(fr ? "fr-CA" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+async function settings() { const { data } = await sb.from("billing_settings").select("*").eq("id", 1).single(); return data; }
+
+async function loadRow(id: string) {
+  const { data } = await sb.from("p3b_installments")
+    .select("*, e:p3b_engagements!inner(id, billing_mode, product, product_name, currency, program_start_date, access_sent_at, status, self_paced, client_id, c:p3b_clients!inner(id, email, first_name, last_name, language, stripe_customer_id, zoho_customer_id))")
+    .eq("id", id).single();
+  return data as any;
+}
+
+async function outbox(row: any, type: string, to: string, subject: string, html: string) {
+  await sb.from("cadence_outbox").insert({ engagement_id: row.engagement_id, program: "BILLING", type, to_email: to, bcc: [], lead_email: row.e.c.email,
+    subject, html, send_date: todayTO(), scheduled_for: new Date().toISOString() });
+}
+
+const wrap = (inner: string) => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:640px">' + inner + "</div>";
+const sig = (fr: boolean) => "<p>" + (fr ? "Cordialement," : "Best regards,") + "<br><br><strong>Christian Dimene | CMRP, CAMA, PMP, PSM</strong><br>"
+  + (fr ? "Stratège de carrière pour les professionnels de la maintenance et fiabilité" : "Career Strategist for Maintenance &amp; Reliability Professionals")
+  + '<br><span style="color:#245741;font-weight:bold">Ascend Leadership Group</span></p>';
+
+// ---- the client could not be charged: payment link now, retries announced ----
+function failedEmail(row: any, s: any) {
+  const c = row.e.c, fr = c.language === "FR", amt = money(Number(row.amount), row.e.currency ?? "CAD", fr);
+  const lbl = fr ? frLabel(row.label ?? "") : (row.label ?? "");
+  const btn = '<p style="margin:22px 0"><a href="' + row.hosted_invoice_url + '" style="background:#245741;color:#fff;padding:12px 26px;border-radius:6px;text-decoration:none;font-weight:bold">'
+    + (fr ? "Effectuer le paiement" : "Complete the payment") + "</a></p>";
+  const subject = fr ? "Votre paiement n'a pas pu être traité" : "Your payment could not be processed";
+  const html = wrap(fr
+    ? "<p>Bonjour " + c.first_name + ",</p><p>Nous n'avons pas pu prélever le paiement de <strong>" + amt + "</strong> (" + lbl + ") prévu le " + dateLong(row.due_date, true)
+      + " sur la carte enregistrée.</p><p>Vous pouvez le régler dès maintenant avec le bouton ci-dessous, avec la même carte ou une autre :</p>" + btn
+      + "<p>Sans action de votre part, nous tenterons à nouveau le prélèvement automatiquement dans les prochains jours. Si le paiement n'est pas régularisé dans les "
+      + s.suspend_after_days + " jours suivant la date prévue, l'accès au programme est suspendu, conformément à votre entente.</p>" + sig(true)
+    : "<p>Hi " + c.first_name + ",</p><p>We could not charge the payment of <strong>" + amt + "</strong> (" + lbl + ") due on " + dateLong(row.due_date, false)
+      + " to the card on file.</p><p>You can complete it now with the button below, using the same card or another one:</p>" + btn
+      + "<p>If no action is taken, we will retry the charge automatically over the next few days. If the payment is not completed within "
+      + s.suspend_after_days + " days of the due date, program access is suspended, as set out in your agreement.</p>" + sig(false));
+  return { subject, html };
+}
+
+async function alert(row: any, s: any, subject: string, body: string) {
+  const c = row.e.c;
+  await outbox(row, "billing_alert", s.alert_email, subject + ": " + c.first_name + " " + c.last_name,
+    wrap("<p><b>" + c.first_name + " " + c.last_name + "</b> (" + c.email + ")<br>" + (row.label ?? "") + ", " + money(Number(row.amount), row.e.currency ?? "CAD", false)
+      + ", due " + row.due_date + "</p><p>" + body + "</p>"));
+}
+
+// ---- after a payment: record it (Zoho, confirmation email), then program access when due ----
+async function afterPaid(rowId: string) {
+  const s = await settings();
+  const row = await loadRow(rowId);
+  if (!row || row.payment_status !== "Paid") return;
+  if (!row.recorded_at && s.record_hook) {
+    const r = await fetch(s.record_hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      row_id: row.id, engagement_id: row.engagement_id, label: row.label, kind: row.kind, amount: Number(row.amount), currency: row.e.currency ?? "CAD",
+      paid_at: row.paid_at, stripe_invoice_id: row.stripe_invoice_id, product_name: row.e.product_name, email: row.e.c.email,
+      first_name: row.e.c.first_name, last_name: row.e.c.last_name, language: row.e.c.language, zoho_customer_id: row.e.c.zoho_customer_id }) });
+    if (r.ok) await sb.from("p3b_installments").update({ recorded_at: new Date().toISOString() }).eq("id", row.id);
+  }
+  await maybeAccess(row.engagement_id, s);
+}
+
+async function maybeAccess(engagementId: string, s: any) {
+  if (!s.access_hook) return;
+  const { data: e } = await sb.from("p3b_engagements").select("id, program_start_date, access_sent_at, billing_mode").eq("id", engagementId).single();
+  if (!e || e.access_sent_at || e.billing_mode !== "rows" || !e.program_start_date) return;
+  const { data: rows } = await sb.from("p3b_installments").select("payment_status, due_date").eq("engagement_id", engagementId);
+  const before = (rows ?? []).filter((r: any) => r.due_date && r.due_date <= e.program_start_date);
+  if (before.length && before.some((r: any) => r.payment_status !== "Paid")) return;
+  // claim it first so two runs never send it twice
+  const { data: claimed } = await sb.from("p3b_engagements").update({ access_sent_at: new Date().toISOString() })
+    .eq("id", engagementId).is("access_sent_at", null).select("id");
+  if (!claimed?.length) return;
+  const r = await fetch(s.access_hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ engagement_id: engagementId }) });
+  if (!r.ok) await sb.from("p3b_engagements").update({ access_sent_at: null }).eq("id", engagementId);
+}
+
+// ---- charge one row ----
+async function charge(rowId: string, manual = false) {
+  const s = await settings();
+  const row = await loadRow(rowId);
+  if (!row) return { row: rowId, result: "not found" };
+  if (row.payment_status !== "Pending") return { row: rowId, result: "not pending (" + row.payment_status + ")" };
+  if (row.e.billing_mode !== "rows" || row.e.status !== "active") return { row: rowId, result: "engagement not billed by rows / not active" };
+  const c = row.e.c, cur = String(row.e.currency ?? "CAD").toLowerCase();
+  if (!c.stripe_customer_id) return { row: rowId, result: "no Stripe customer" };
+  const attempt = row.attempts + 1;
+  let inv: any = null;
+  try {
+    if (row.stripe_invoice_id) inv = await stripe("invoices/" + row.stripe_invoice_id);
+    if (!inv || ["void", "uncollectible"].includes(inv.status)) {
+      const desc = (row.label ?? "Payment") + " | " + (row.e.product_name ?? "");
+      inv = await stripe("invoices", {
+        customer: c.stripe_customer_id, collection_method: "charge_automatically", auto_advance: "false", currency: cur,
+        pending_invoice_items_behavior: "exclude", description: desc,
+        "metadata[source]": "charger", "metadata[row_id]": row.id, "metadata[engagement_id]": row.engagement_id,
+      }, "inv-" + row.id);
+      await stripe("invoiceitems", { customer: c.stripe_customer_id, invoice: inv.id, currency: cur,
+        amount: String(Math.round(Number(row.amount) * 100)), description: desc, "metadata[row_id]": row.id }, "ii-" + row.id);
+      inv = await stripe("invoices/" + inv.id + "/finalize", { auto_advance: "false" }, "fin-" + row.id);
+      await sb.from("p3b_installments").update({ stripe_invoice_id: inv.id, hosted_invoice_url: inv.hosted_invoice_url }).eq("id", row.id);
+      row.hosted_invoice_url = inv.hosted_invoice_url;
+    }
+    if (inv.status !== "paid") inv = await stripe("invoices/" + inv.id + "/pay", {}, "pay-" + row.id + "-" + attempt);
+    await sb.from("p3b_installments").update({ payment_status: "Paid", paid_at: new Date().toISOString(), attempts: attempt, last_attempt_at: new Date().toISOString(),
+      last_error: null, next_attempt_on: null, stripe_invoice_id: inv.id, hosted_invoice_url: inv.hosted_invoice_url }).eq("id", row.id).eq("payment_status", "Pending");
+    await afterPaid(row.id);
+    return { row: rowId, result: "paid", invoice: inv.id };
+  } catch (e) {
+    const err = e as StripeError;
+    if (!(err instanceof StripeError) || !inv) {   // could not even build the invoice: alert only, try again next run
+      await sb.from("p3b_installments").update({ last_error: String(err.message), last_attempt_at: new Date().toISOString() }).eq("id", row.id);
+      await alert(row, s, "Charger error", "The invoice could not be created: " + err.message + ". Nothing was charged. The next run tries again.");
+      return { row: rowId, result: "error", error: err.message };
+    }
+    const firstFail = !row.failed_at;
+    const next = s.retry_days.map((d: number) => addDays(row.due_date, d)).find((d: string) => d > todayTO()) ?? null;
+    await sb.from("p3b_installments").update({ attempts: attempt, last_attempt_at: new Date().toISOString(), last_error: err.message,
+      failed_at: row.failed_at ?? new Date().toISOString(), next_attempt_on: next, stripe_invoice_id: inv.id, hosted_invoice_url: inv.hosted_invoice_url }).eq("id", row.id);
+    row.hosted_invoice_url = inv.hosted_invoice_url;
+    if (firstFail) { const m = failedEmail(row, s); await outbox(row, "billing_failed", c.email, m.subject, m.html); }
+    await alert(row, s, manual ? "Manual charge failed" : "Charge failed",
+      "Stripe: " + err.message + ".<br>" + (firstFail ? "The client was emailed a payment link." : "Retry " + (attempt - 1) + " failed.")
+      + (next ? " Next automatic retry: " + next + "." : " No automatic retry left.") + '<br><a href="' + inv.hosted_invoice_url + '">Payment link</a>');
+    return { row: rowId, result: "failed", error: err.message, next_attempt_on: next };
+  }
+}
+
+async function dueRows() {
+  const today = todayTO();
+  const { data } = await sb.from("p3b_installments")
+    .select("id, due_date, next_attempt_on, attempts, failed_at, e:p3b_engagements!inner(billing_mode, status)")
+    .eq("payment_status", "Pending").lte("due_date", today).eq("e.billing_mode", "rows").eq("e.status", "active").order("due_date");
+  return (data ?? []).filter((r: any) => !r.failed_at || (r.next_attempt_on && r.next_attempt_on <= today));
+}
+
+async function run() {
+  const s = await settings();
+  if (!s.enabled) return { skipped: "charger disabled" };
+  const out: any[] = [];
+  for (const r of await dueRows()) out.push(await charge(r.id));
+  // catch-up: paid rows not yet recorded, access not yet granted
+  const { data: unrec } = await sb.from("p3b_installments").select("id, e:p3b_engagements!inner(billing_mode)")
+    .eq("payment_status", "Paid").is("recorded_at", null).eq("e.billing_mode", "rows").limit(50);
+  for (const r of unrec ?? []) await afterPaid(r.id);
+  // grace period over: alert once
+  const { data: late } = await sb.from("p3b_installments").select("id, due_date, e:p3b_engagements!inner(billing_mode)")
+    .eq("payment_status", "Pending").not("failed_at", "is", null).eq("e.billing_mode", "rows")
+    .eq("due_date", addDays(todayTO(), -s.suspend_after_days));
+  for (const r of late ?? []) { const row = await loadRow(r.id); await alert(row, s, "Grace period over", "Still unpaid " + s.suspend_after_days + " days after the due date. Per the agreement, the account is now to be suspended."); }
+  return { charged: out };
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  const raw = await req.text();
+  try {
+    if (req.headers.get("stripe-signature")) {
+      const sent = JSON.parse(raw);
+      if (!/^evt_/.test(sent?.id ?? "")) return new Response("bad event", { status: 400 });
+      const ev = await stripe("events/" + sent.id);     // authentic copy, read with our key
+      const inv = ev.data?.object;
+      if (ev.type === "invoice.paid" && inv?.metadata?.source === "charger" && inv.metadata.row_id) {
+        const { data: upd } = await sb.from("p3b_installments").update({ payment_status: "Paid", paid_at: new Date().toISOString(), next_attempt_on: null, last_error: null })
+          .eq("id", inv.metadata.row_id).eq("payment_status", "Pending").select("id");
+        if (upd?.length) await afterPaid(inv.metadata.row_id);
+      }
+      return new Response("ok");
+    }
+    const b = JSON.parse(raw || "{}");
+    const { data: ps } = await sb.from("pr_settings").select("engine_secret").eq("id", 1).single();
+    if (!b.secret || b.secret !== ps?.engine_secret) return json({ error: "unauthorized" }, 401);
+    if (b.action === "run") return json(await run());
+    if (b.action === "charge" && b.row_id) return json(await charge(b.row_id, true));
+    if (b.action === "preview") return json({ due: await dueRows() });
+    if (b.action === "after_paid" && b.row_id) { await afterPaid(b.row_id); return json({ ok: true }); }
+    return json({ error: "unknown action" }, 400);
+  } catch (e) {
+    console.error(e);
+    return json({ error: String((e as Error)?.message ?? e) }, 500);
+  }
+});
