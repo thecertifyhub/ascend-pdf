@@ -7,7 +7,8 @@
 // POST (Stripe webhook, header stripe-signature) checkout.session.completed / .expired
 //      -> marks the row paid (card saved as the customer's default) or expired, and emails Christian.
 //
-// Secrets: STRIPE_SECRET_KEY (restricted key "Ascend billing engine"), STRIPE_WEBHOOK_SECRET_QC.
+// Secret: STRIPE_SECRET_KEY (restricted key "Ascend billing engine"). Webhook events are not trusted as sent:
+// the event is re-read from Stripe by its id with our own key, so no webhook signing secret is needed.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -108,17 +109,6 @@ async function create(b: any) {
 }
 
 // ---- Stripe webhook ----
-async function verify(raw: string, header: string | null, secret: string) {
-  if (!header) return false;
-  const parts = Object.fromEntries(header.split(",").map((p) => p.split("=") as [string, string]));
-  const t = parts["t"]; const sigs = header.split(",").filter((p) => p.startsWith("v1=")).map((p) => p.slice(3));
-  if (!t || !sigs.length || Math.abs(Date.now() / 1000 - Number(t)) > 600) return false;
-  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(t + "." + raw)));
-  const hex = [...mac].map((x) => x.toString(16).padStart(2, "0")).join("");
-  return sigs.includes(hex);
-}
-
 const money = (n: number, cur: string) => n.toLocaleString("en-CA", { minimumFractionDigits: n % 1 ? 2 : 0 }) + " $ " + cur;
 
 async function onCompleted(s: any) {
@@ -154,8 +144,9 @@ Deno.serve(async (req) => {
   try {
     const sig = req.headers.get("stripe-signature");
     if (sig) {
-      if (!(await verify(raw, sig, Deno.env.get("STRIPE_WEBHOOK_SECRET_QC") ?? ""))) return new Response("bad signature", { status: 400 });
-      const ev = JSON.parse(raw);
+      const sent = JSON.parse(raw);
+      if (!/^evt_/.test(sent?.id ?? "")) return new Response("bad event", { status: 400 });
+      const ev = await stripe("events/" + sent.id);   // authentic copy, read with our key
       const s = ev.data?.object;
       if (s?.metadata?.source !== "quick_charge") return new Response("ignored");
       if (ev.type === "checkout.session.completed") await onCompleted(s);
