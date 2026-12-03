@@ -162,9 +162,9 @@ async function run(id: string) {
     const chosen = fam || null;
     let rows = chosen ? regs.map((r) => ({ region: r, current: w(cur, r), target: w(chosen.occupation_code, r) })).filter((x) => x.target) : [];
     // No row for the target in the lead's province or state: fall back to the national figure (CA or US).
-    // Only when a Canadian or US region was chosen: a target outside Canada and the US keeps no rows (Dec 3, 2026),
-    // so the market slides are dropped instead of showing Canadian pay to a lead targeting Africa.
-    if (chosen && !rows.length && regs.length && !regs.includes(mktCountry)) {
+    // A target outside Canada and the US also lands here and gets the Canadian national figures (Christian, Dec 3, 2026):
+    // for a lead living in Africa they are presented as an international benchmark (benchmark flag below).
+    if (chosen && !rows.length && !regs.includes(mktCountry)) {
       const t = w(chosen.occupation_code, mktCountry);
       if (t) { regs.splice(0, regs.length, mktCountry); rows = [{ region: mktCountry, current: w(cur, mktCountry), target: t }]; }
     }
@@ -179,8 +179,8 @@ async function run(id: string) {
       else why = gaps.some((g) => g <= 0) ? "pays_no_more" : "small_gap";
     } else if (rows.length) why = "no_current_wage";
     if (variant === "range") rows = rows.map((x) => ({ ...x, current: null }));
-    // Lead living outside Canada and the US (Africa price) who targets Canada or the US: the figures are an
-    // international benchmark, and the narration says so before the market slide (Dec 3, 2026).
+    // Lead living in Africa (Africa price): the Canadian or US figures are an international benchmark, and the
+    // narration says so at the start of the market slide (Dec 3, 2026).
     const benchmark = rows.length > 0 && req.region === "AF";
     return { benchmark, regions: regs, current_code: cur, current_country: out.current_country || null, abroad, current_family: curFam?.family || null,
       country: mktCountry, stated_family: fam?.family || null, wage_family: chosen?.family || null, target_code: chosen?.occupation_code || null, variant, range_reason: why || null, rows };
