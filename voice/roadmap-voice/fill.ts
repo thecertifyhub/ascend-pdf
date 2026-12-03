@@ -177,6 +177,18 @@ export function personalTexts(doc: any, req: any, T: Templates, lang: Lang): Sli
 
   // 3 market
   const rows = m.rows ?? [];
+  // Dec 3, 2026: a lead living in Africa who targets Canada or the US hears first that these are Canadian (or US) figures, as a benchmark
+  const bench = !m.benchmark ? "" : lang === "FR"
+    ? (rows[0]?.target?.currency === "USD"
+        ? "Il n'existe pas aujourd'hui de données publiques fiables sur les salaires de ce poste dans votre pays. À titre de repère international, voici ce que le marché américain paie pour ce rôle, selon les données du gouvernement des États-Unis. "
+        : "Il n'existe pas aujourd'hui de données publiques fiables sur les salaires de ce poste dans votre pays. À titre de repère international, voici ce que le marché canadien paie pour ce rôle, selon les données du gouvernement du Canada. ")
+    : (rows[0]?.target?.currency === "USD"
+        ? "There is no reliable public pay data for this role in your country today. As an international benchmark, here is what the US market pays for it, based on US government data. "
+        : "There is no reliable public pay data for this role in your country today. As an international benchmark, here is what the Canadian market pays for it, based on Government of Canada data. ");
+  // the benchmark sentence goes right after the opening "Now, the market."
+  const withBench = (t: string) => !bench ? t
+    : /^(\[\[1\]\](?:Now, the market\.|Parlons maintenant du marché\.) )/.test(t)
+      ? t.replace(/^(\[\[1\]\](?:Now, the market\.|Parlons maintenant du marché\.) )/, "$1" + bench) : bench + t;
   if (!drop.includes(3)) {
     const r0 = rows[0], rin = (r: any) => (lang === "EN" ? REGION.EN[r.region] ?? r.region : FR_REGION_IN[r.region] ?? r.region);
     const top = rows.reduce((b: any, r: any) => ((r.target?.high ?? 0) > (b?.target?.high ?? 0) ? r : b), null);
@@ -194,18 +206,18 @@ export function personalTexts(doc: any, req: any, T: Templates, lang: Lang): Sli
           region2: REGION[lang][rows[1].region] ?? rows[1].region, Region2_in: ucFirst(rin(rows[1])),
           wage_now_2: money(Math.round(rows[1].current.median), lang), wage_target_2: wordsMoneyShort(Math.round(rows[1].target.median), lang) });
       }
-      out.push({ slide: 3, text: fill(T.s03_gap, { ...v, region1: REGION[lang][r0.region] ?? r0.region, Region1_in: ucFirst(rin(r0)),
+      out.push({ slide: 3, text: withBench(fill(T.s03_gap, { ...v, region1: REGION[lang][r0.region] ?? r0.region, Region1_in: ucFirst(rin(r0)),
         wage_now_1: money(Math.round(r0.current.median), lang), wage_target_1: wordsMoneyShort(Math.round(r0.target.median), lang),
-        region2_sentence: r2, annual_gap: k, top_sentence: topv ? fill(T.s03_gap_top, { top_of_range: topv }) : "" }) });
+        region2_sentence: r2, annual_gap: k, top_sentence: topv ? fill(T.s03_gap_top, { top_of_range: topv }) : "" })) });
     } else {
       const wr = FAMILY[lang][wfam];
-      out.push({ slide: 3, text: fill(T.s03_range, { ...v, region1: REGION[lang][r0.region] ?? r0.region, Region1_in: ucFirst(rin(r0)),
+      out.push({ slide: 3, text: withBench(fill(T.s03_range, { ...v, region1: REGION[lang][r0.region] ?? r0.region, Region1_in: ucFirst(rin(r0)),
         a_wage_role: aAn(wr), d_wage_role: "d'un " + wr,
         wage_target_1: money(r0.target.median, lang, true), period: period(r0.target.period, lang),
         // US rows come from the BLS, Canadian rows from Job Bank
         data_src: r0.target.currency === "USD" ? "U.S. Bureau of Labor Statistics" : "Job Bank",
         de_src: r0.target.currency === "USD" ? "du Bureau of Labor Statistics américain" : "de Guichet-Emplois",
-        top_sentence: topv ? fill(T.s03_range_top, { top_of_range: topv }) : "" }) });
+        top_sentence: topv ? fill(T.s03_range_top, { top_of_range: topv }) : "" })) });
     }
   }
   // 4 outlook
