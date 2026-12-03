@@ -26,16 +26,20 @@ REGION = {
 OCC_SHORT = {
     "EN": {"72410": "Automotive tech", "72400": "Industrial mechanic", "72020": "Maintenance supervisor",
            "70012": "Maintenance manager", "21301": "Engineer", "72201": "Industrial electrician",
-           "22310": "Electrical technician", "22301": "Mechanical technician"},
+           "22310": "Electrical technician", "22301": "Mechanical technician",
+           "72100": "Machinist", "90010": "Manufacturing manager", "00015": "Senior operations executive"},
     "FR": {"72410": "Technicien automobile", "72400": "Mécanicien industriel", "72020": "Superviseur de maintenance",
            "70012": "Gestionnaire de maintenance", "21301": "Ingénieur", "72201": "Électricien industriel",
-           "22310": "Technicien en génie électrique", "22301": "Technicien en génie mécanique"},
+           "22310": "Technicien en génie électrique", "22301": "Technicien en génie mécanique",
+           "72100": "Machiniste", "90010": "Directeur de production", "00015": "Cadre supérieur des opérations"},
 }
 FAMILY = {
     "EN": {"specialist": "Maintenance Specialist", "supervisor": "Maintenance Supervisor", "planner": "Maintenance Planner",
-           "reliability_engineer": "Reliability Engineer", "manager": "Maintenance Manager", "asset_management": "Asset Management Specialist"},
+           "reliability_engineer": "Reliability Engineer", "manager": "Maintenance Manager", "asset_management": "Asset Management Specialist",
+           "senior_manager": "Senior Operations Executive"},
     "FR": {"specialist": "Spécialiste en maintenance", "supervisor": "Superviseur de maintenance", "planner": "Planificateur de maintenance",
-           "reliability_engineer": "Ingénieur fiabilité", "manager": "Gestionnaire de maintenance", "asset_management": "Spécialiste en gestion des actifs"},
+           "reliability_engineer": "Ingénieur fiabilité", "manager": "Gestionnaire de maintenance", "asset_management": "Spécialiste en gestion des actifs",
+           "senior_manager": "Cadre supérieur des opérations"},
 }
 # What employers ask for, per role family: (technical expertise, experience)
 ASK = {

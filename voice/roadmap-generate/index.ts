@@ -159,7 +159,12 @@ async function run(id: string) {
     const cur: string | null = abroad ? null : (out.current_occupation_code || null);
     const w = (code: string | null, r: string) => code ? ((wages || []).find((x: any) => x.occupation_code === code && x.region === r) || null) : null;
     const curFam = byFam(out?.today?.current_family);
-    const chosen = fam || null;
+    // Dec 3, 2026: a vice-president / C-level target sits above the role ladder. The ladder family stays "manager",
+    // but the wage row is the senior-manager occupation (NOC 00015) when the wage table has it.
+    const tgtLabel = String(out?.target?.target_role_label || req.target_title || "");
+    const EXEC = /\b(vp|v\.p\.|svp|evp|vice[- ]?pr[eé]sident(e)?|chief\b|president|pr[eé]sident(e)?|ceo|coo|cto|cfo)\b/i;
+    const execRow = EXEC.test(tgtLabel) && (wages || []).some((x: any) => x.occupation_code === "00015");
+    const chosen = execRow ? { ...(fam || {}), family: "senior_manager", occupation_code: "00015" } : (fam || null);
     let rows = chosen ? regs.map((r) => ({ region: r, current: w(cur, r), target: w(chosen.occupation_code, r) })).filter((x) => x.target) : [];
     // No row for the target in the lead's province or state: fall back to the national figure (CA or US).
     // A target outside Canada and the US also lands here and gets the Canadian national figures (Christian, Dec 3, 2026):

@@ -89,9 +89,9 @@ const FR_REGION_IN: Record<string, string> = { CA: "au Canada", ON: "en Ontario"
   BC: "en Colombie-Britannique", SK: "en Saskatchewan", MB: "au Manitoba", US: "aux États-Unis" };
 export const FAMILY: Record<Lang, Record<string, string>> = {
   EN: { specialist: "maintenance specialist", supervisor: "maintenance supervisor", planner: "maintenance planner",
-    reliability_engineer: "reliability engineer", manager: "maintenance manager", asset_management: "asset management specialist" },
+    reliability_engineer: "reliability engineer", manager: "maintenance manager", asset_management: "asset management specialist", senior_manager: "senior operations executive" },
   FR: { specialist: "spécialiste en maintenance", supervisor: "superviseur de maintenance", planner: "planificateur de maintenance",
-    reliability_engineer: "ingénieur fiabilité", manager: "gestionnaire de maintenance", asset_management: "spécialiste en gestion des actifs" },
+    reliability_engineer: "ingénieur fiabilité", manager: "gestionnaire de maintenance", asset_management: "spécialiste en gestion des actifs", senior_manager: "cadre supérieur des opérations" },
 };
 const PILLARS: Record<Lang, string[]> = {
   EN: ["business and management", "manufacturing process reliability", "equipment reliability", "organization and leadership", "work management"],
