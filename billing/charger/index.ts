@@ -9,9 +9,10 @@
 //                                                  -> the row is marked paid like a successful charge.
 // secret = pr_settings.engine_secret. Stripe key: STRIPE_SECRET_KEY.
 //
-// After a row is paid:  1) Make "Charger: record payment" (billing_settings.record_hook): Zoho invoice + payment +
-//                          payment confirmation email.  2) When every row due on or before the program start date is paid,
-//                          Make "Program access" (billing_settings.access_hook): welcome email, Thinkific, ClassMarker.
+// After a row is paid:  1) payment confirmation email (outbox, client's language).  2) Make "Charger: record payment"
+//                          (billing_settings.record_hook): Zoho invoice + payment.  3) When every row due on or before the
+//                          program start date is paid: program_access_fire (welcome email + portal login), then Make
+//                          "Program access" (billing_settings.access_hook): Thinkific + ClassMarker for the CMRP platform.
 // A failed charge: payment link emailed to the client at once, alert to Christian, automatic retries on the
 // retry_days after the due date (3 and 7), alert at suspend_after_days (10) if still unpaid.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -84,34 +85,70 @@ async function alert(row: any, s: any, subject: string, body: string) {
       + ", due " + row.due_date + "</p><p>" + body + "</p>"));
 }
 
-// ---- after a payment: record it (Zoho, confirmation email), then program access when due ----
-async function afterPaid(rowId: string) {
+// ---- after a payment: confirmation email, Zoho (Make), then program access when due ----
+async function chargeIdFor(row: any) {
+  try {
+    if (row.stripe_invoice_id) { const inv = await stripe("invoices/" + row.stripe_invoice_id); return { charge: inv.charge ?? null, url: inv.hosted_invoice_url ?? null }; }
+    if (row.quick_charge_id) {
+      const { data: q } = await sb.from("quick_charges").select("payment_intent").eq("id", row.quick_charge_id).single();
+      if (q?.payment_intent) { const pi = await stripe("payment_intents/" + q.payment_intent); return { charge: pi.latest_charge ?? null, url: null }; }
+    }
+  } catch (_) { /* recorded later by the catch-up */ }
+  return { charge: null, url: null };
+}
+
+function paidEmail(row: any, receipt: string | null) {
+  const c = row.e.c, fr = c.language === "FR", amt = money(Number(row.amount), row.e.currency ?? "CAD", fr);
+  const lbl = fr ? frLabel(row.label ?? "") : (row.label ?? "");
+  const btn = receipt ? '<p style="margin:22px 0"><a href="' + receipt + '" style="background:#245741;color:#fff;padding:12px 26px;border-radius:6px;text-decoration:none;font-weight:bold">'
+    + (fr ? "Télécharger le reçu" : "Download receipt") + "</a></p>" : "";
+  return {
+    subject: fr ? "Confirmation de paiement" : "Payment confirmation",
+    html: wrap(fr
+      ? "<p>Bonjour " + c.first_name + ",</p><p>Nous confirmons la réception de votre paiement de <strong>" + amt + "</strong> (" + lbl + ").</p>" + btn
+        + "<p>Merci de votre confiance.</p>" + sig(true)
+      : "<p>Hi " + c.first_name + ",</p><p>We confirm that we have received your payment of <strong>" + amt + "</strong> (" + lbl + ").</p>" + btn
+        + "<p>Thank you for your trust.</p>" + sig(false)),
+  };
+}
+
+async function afterPaid(rowId: string, sendEmail = true) {
   const s = await settings();
   const row = await loadRow(rowId);
   if (!row || row.payment_status !== "Paid") return;
-  if (!row.recorded_at && s.record_hook) {
-    const r = await fetch(s.record_hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-      row_id: row.id, engagement_id: row.engagement_id, label: row.label, kind: row.kind, amount: Number(row.amount), currency: row.e.currency ?? "CAD",
-      paid_at: row.paid_at, stripe_invoice_id: row.stripe_invoice_id, product_name: row.e.product_name, email: row.e.c.email,
-      first_name: row.e.c.first_name, last_name: row.e.c.last_name, language: row.e.c.language, zoho_customer_id: row.e.c.zoho_customer_id }) });
-    if (r.ok) await sb.from("p3b_installments").update({ recorded_at: new Date().toISOString() }).eq("id", row.id);
+  if (!row.recorded_at) {
+    const { charge, url } = await chargeIdFor(row);
+    if (sendEmail && !row.notified_at) {
+      const m = paidEmail(row, url ?? row.hosted_invoice_url);
+      await outbox(row, "billing_paid", row.e.c.email, m.subject, m.html);
+      await sb.from("p3b_installments").update({ notified_at: new Date().toISOString() }).eq("id", row.id);
+    }
+    if (s.record_hook && charge) {
+      const r = await fetch(s.record_hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        row_id: row.id, engagement_id: row.engagement_id, label: row.label, kind: row.kind, amount: Number(row.amount), currency: row.e.currency ?? "CAD",
+        paid_at: row.paid_at, charge_id: charge, stripe_invoice_id: row.stripe_invoice_id, product_name: row.e.product_name,
+        email: row.e.c.email, first_name: row.e.c.first_name, last_name: row.e.c.last_name, language: row.e.c.language,
+        zoho_customer_id: row.e.c.zoho_customer_id }) });
+      if (r.ok) await sb.from("p3b_installments").update({ recorded_at: new Date().toISOString() }).eq("id", row.id);
+    }
   }
   await maybeAccess(row.engagement_id, s);
 }
 
 async function maybeAccess(engagementId: string, s: any) {
-  if (!s.access_hook) return;
   const { data: e } = await sb.from("p3b_engagements").select("id, program_start_date, access_sent_at, billing_mode").eq("id", engagementId).single();
   if (!e || e.access_sent_at || e.billing_mode !== "rows" || !e.program_start_date) return;
   const { data: rows } = await sb.from("p3b_installments").select("payment_status, due_date").eq("engagement_id", engagementId);
   const before = (rows ?? []).filter((r: any) => r.due_date && r.due_date <= e.program_start_date);
-  if (before.length && before.some((r: any) => r.payment_status !== "Paid")) return;
+  if (!before.length || before.some((r: any) => r.payment_status !== "Paid")) return;
+  if (!s.access_hook) return;                       // the Make platform step must exist before anything is sent
   // claim it first so two runs never send it twice
   const { data: claimed } = await sb.from("p3b_engagements").update({ access_sent_at: new Date().toISOString() })
     .eq("id", engagementId).is("access_sent_at", null).select("id");
   if (!claimed?.length) return;
-  const r = await fetch(s.access_hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ engagement_id: engagementId }) });
-  if (!r.ok) await sb.from("p3b_engagements").update({ access_sent_at: null }).eq("id", engagementId);
+  const { data: d, error } = await sb.rpc("program_access_fire", { p_id: engagementId });   // welcome email + portal login
+  if (error) { await sb.from("p3b_engagements").update({ access_sent_at: null }).eq("id", engagementId); throw new Error(error.message); }
+  if (d?.gets_cmrp_platform) await fetch(s.access_hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
 }
 
 // ---- charge one row ----
@@ -181,7 +218,7 @@ async function run() {
   // catch-up: paid rows not yet recorded, access not yet granted
   const { data: unrec } = await sb.from("p3b_installments").select("id, e:p3b_engagements!inner(billing_mode)")
     .eq("payment_status", "Paid").is("recorded_at", null).eq("e.billing_mode", "rows").limit(50);
-  for (const r of unrec ?? []) await afterPaid(r.id);
+  for (const r of unrec ?? []) await afterPaid(r.id, false);
   // grace period over: alert once
   const { data: late } = await sb.from("p3b_installments").select("id, due_date, e:p3b_engagements!inner(billing_mode)")
     .eq("payment_status", "Pending").not("failed_at", "is", null).eq("e.billing_mode", "rows")
