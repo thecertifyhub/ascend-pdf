@@ -102,6 +102,7 @@ async function run(id: string) {
     sb.from("market_outlook").select("*"),
     sb.from("roadmap_prices").select("*"),
   ]);
+  const { data: titles } = await sb.from("title_wages").select("*");
   const model = settings?.generator_model || "claude-opus-5-5";
   const lang = req.language === "FR" ? "FR" : "EN";
   const text = await resumeText(req, model);
@@ -123,10 +124,11 @@ async function run(id: string) {
     },
     role_families: (roles || []).map((r: any) => ({ family: r.family, rung: r.rung, label: lang === "FR" ? r.label_fr : r.label_en, profile: r.dimension_profile })),
     available_occupations: occupations,
+    available_job_titles: [...new Map((titles || []).map((t: any) => [t.title_key, t.title_en])).entries()].map(([key, title]) => ({ key, title })),
     available_market_regions: regionsAvailable,
     resume_text: text,
   };
-  const extra = `\n\n## Extra output keys (code uses them to pick market rows)\n- current_occupation_code: the code from available_occupations for the person's CURRENT job at their real level (trade or technician code unless an engineering degree or licence is in the resume). It must be the same occupation, not a related one: a design or engineering technician is not a tradesperson, an electrical technician is not an industrial electrician. If no listed code is the same occupation, return null with a flag (code "no_current_occupation"). Classify the current job the way Statistics Canada NOC 2021 would: by duties and level, not by title words. An engineering graduate working as a maintenance, repair, reliability or plant engineer is in the engineering code of their discipline (mechanical 21301, electrical 21310). An industrial, manufacturing, production, process, methods or planning engineer is 21321. A team lead or supervisor who directs production workers is in the matching production supervisor code when it is listed; one who directs maintenance tradespeople is 72020. A plant, operations or production manager in manufacturing is 90010.\n- in_role: true if the person still holds their most recent job today (no end date, or "Present"/"Current"/"Aujourd'hui"); false if that job has a past end date or the resume or note says they are between jobs. When false, today.current_title and today.employer describe the most recent job and add a flag (code "not_in_role").\n- current_country: two-letter country code of where the person works (or last worked).\n- market_regions: 1 or 2 codes from available_market_regions matching the target location (and a second region only if the form or note names one). "CA" means Canada national. "US" means United States national (use it for any target location in the US; there are no US state rows). Empty if the target location is outside Canada and the US (flag "no_market_data").\npillars[].name is always the English pillar name exactly as listed (it is a key, not shown). Write all lead-facing text in ${lang === "FR" ? "French" : "English"}.`;
+  const extra = `\n\n## Extra output keys (code uses them to pick market rows)\n- current_occupation_code: the code from available_occupations for the person's CURRENT job at their real level (trade or technician code unless an engineering degree or licence is in the resume). It must be the same occupation, not a related one: a design or engineering technician is not a tradesperson, an electrical technician is not an industrial electrician. If no listed code is the same occupation, return null with a flag (code "no_current_occupation"). Classify the current job the way Statistics Canada NOC 2021 would: by duties and level, not by title words. An engineering graduate working as a maintenance, repair, reliability or plant engineer is in the engineering code of their discipline (mechanical 21301, electrical 21310). An industrial, manufacturing, production, process, methods or planning engineer is 21321. A team lead or supervisor who directs production workers is in the matching production supervisor code when it is listed; one who directs maintenance tradespeople is 72020. A plant, operations or production manager in manufacturing is 90010.\n- current_title_key: the key from available_job_titles whose title is the SAME job as the person's CURRENT job (same title and same kind of work, e.g. an operations manager in manufacturing is "operations_manager"), or null when none is the same job. Never pick a higher or lower job.\n- in_role: true if the person still holds their most recent job today (no end date, or "Present"/"Current"/"Aujourd'hui"); false if that job has a past end date or the resume or note says they are between jobs. When false, today.current_title and today.employer describe the most recent job and add a flag (code "not_in_role").\n- current_country: two-letter country code of where the person works (or last worked).\n- market_regions: 1 or 2 codes from available_market_regions matching the target location (and a second region only if the form or note names one). "CA" means Canada national. "US" means United States national (use it for any target location in the US; there are no US state rows). Empty if the target location is outside Canada and the US (flag "no_market_data").\npillars[].name is always the English pillar name exactly as listed (it is a key, not shown). Write all lead-facing text in ${lang === "FR" ? "French" : "English"}.`;
   const system = rules!.rules_text + extra;
 
   const byFam = (f: string) => (roles || []).find((r: any) => r.family === f);
@@ -184,11 +186,30 @@ async function run(id: string) {
       else why = gaps.some((g) => g <= 0) ? "pays_no_more" : "small_gap";
     } else if (rows.length) why = "no_current_wage";
     if (variant === "range") rows = rows.map((x) => ({ ...x, current: null }));
+    // Dec 3, 2026: when the government occupation data cannot show a gap (same occupation, target paying no more,
+    // small gap, or no code for today's job), use job-title salaries (Indeed Canada) for BOTH sides, Canada national.
+    // Never mixes sources inside one gap. Only when the title data shows at least MIN_GAP_YEAR.
+    let dataSource = "government";
+    let titleKeys: any = null;
+    const TITLE_OF: Record<string, string> = { planner: "maintenance_planner", supervisor: "maintenance_supervisor", manager: "maintenance_manager",
+      reliability_engineer: "reliability_engineer", senior_manager: "vp_operations" };
+    if (variant === "range" && !abroad && mktCountry === "CA" && rows.length && ["same_occupation", "pays_no_more", "small_gap", "no_current_match", "no_current_wage"].includes(why)) {
+      const tw = (k: string | null) => k ? (titles || []).find((t: any) => t.title_key === k && t.region === "CA") || null : null;
+      const tc = tw(out.current_title_key || null), tt = tw(TITLE_OF[chosen?.family || ""] || null);
+      if (tc && tt && tc.title_key !== tt.title_key && Number(tt.annual) - Number(tc.annual) >= MIN_GAP_YEAR) {
+        const toRow = (t: any) => ({ occupation_code: t.title_key, occupation_title: t.title_en, title_fr: t.title_fr, region: "CA", currency: "CAD",
+          median: Math.round(Number(t.annual) / HOURS_YEAR * 100) / 100, annual: Number(t.annual), low: null, high: null,
+          period: String(t.updated || "").slice(0, 4), source: t.source, source_url: t.source_url, sample_n: t.sample_n, retrieved_at: t.retrieved_at });
+        rows = [{ region: "CA", current: toRow(tc), target: toRow(tt) }];
+        regs.splice(0, regs.length, "CA");
+        variant = "gap"; dataSource = "job_titles"; titleKeys = { current: tc.title_key, target: tt.title_key, government_reason: why }; why = "";
+      }
+    }
     // Lead living in Africa (Africa price): the Canadian or US figures are an international benchmark, and the
     // narration says so at the start of the market slide (Dec 3, 2026).
     const benchmark = rows.length > 0 && req.region === "AF";
     return { benchmark, regions: regs, current_code: cur, current_country: out.current_country || null, abroad, current_family: curFam?.family || null,
-      country: mktCountry, stated_family: fam?.family || null, wage_family: chosen?.family || null, target_code: chosen?.occupation_code || null, variant, range_reason: why || null, rows };
+      country: mktCountry, stated_family: fam?.family || null, wage_family: chosen?.family || null, target_code: chosen?.occupation_code || null, variant, range_reason: why || null, data_source: dataSource, title_keys: titleKeys, rows };
   };
   const marketNumbers = (wages || []).flatMap((w: any) => [w.median, w.low, w.high].map(String))
     .concat((outlook || []).flatMap((o: any) => [o.openings, o.seekers, o.retirement_openings].filter(Boolean).map(String)))

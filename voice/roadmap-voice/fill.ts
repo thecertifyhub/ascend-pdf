@@ -194,7 +194,12 @@ export function personalTexts(doc: any, req: any, T: Templates, lang: Lang): Sli
     const top = rows.reduce((b: any, r: any) => ((r.target?.high ?? 0) > (b?.target?.high ?? 0) ? r : b), null);
     const where = rows.length > 1 ? (lang === "EN" ? " in " + (REGION.EN[top?.region] ?? top?.region) : " " + (FR_REGION_IN[top?.region] ?? "")) : "";
     const topv = top?.target?.high ? (money(top.target.high, lang, true) + where).trim() : "";
-    if (gap) {
+    if (gap && m.data_source === "job_titles" && T.s03_gap_title) {
+      // Dec 3, 2026: job-title salaries (Indeed Canada), annual averages, one Canada row
+      const kw = (a: number) => `${words(Math.round(a / 1000), lang)} ${lang === "EN" ? "thousand dollars" : "mille dollars"}`;
+      const ca = Number(r0.current.annual ?? r0.current.median * 2080), ta = Number(r0.target.annual ?? r0.target.median * 2080);
+      out.push({ slide: 3, text: withBench(fill(T.s03_gap_title, { ...v, wage_now_1: kw(ca), wage_target_1: kw(ta), annual_gap: kw(ta - ca) })) });
+    } else if (gap) {
       // Nov 28: medians are spoken as a rounded benchmark ("roles like yours ... about X dollars an hour"), not as the lead's own pay
       const ks = rows.filter((r: any) => r.current).map((r: any) => Math.round((r.target.median - r.current.median) * 2080 / 1000)).sort((a: number, b: number) => a - b);
       const k = ks[0] === ks[ks.length - 1] ? `${words(ks[0], lang)} ${lang === "EN" ? "thousand dollars" : "mille dollars"}`
