@@ -91,7 +91,7 @@ TXT = {
         "demand_nat": "{openings} openings\nexpected in Canada for this occupation, {period}.",
         "demand_prov": "{rating}\nJob Bank outlook {rin}, {period}.",
         "source": "Median hourly wages, Job Bank (Government of Canada), {periods}. {occs}. Retrieved {retrieved}.",
-        "source_titles": "Average salaries reported on Indeed Canada for the job titles {cur} and {tgt}, shown as hourly equivalents (2,080 hours a year). Retrieved {retrieved}.",
+        "source_titles": "Average salaries reported by professionals in Canada ({cur}: {cn} salaries; {tgt}: {tn} salaries), shown as hourly equivalents (2,080 hours a year). Indeed Canada, retrieved {retrieved}.",
         "source_us": "Median hourly wages in US dollars, U.S. Bureau of Labor Statistics (OEWS), May {periods}. {occs}. Retrieved {retrieved}.",
         "d0_text": "job openings a year in Canada in this field, on average ({period} projection)",
         "d4_title": "A role the market needs every year",
@@ -180,7 +180,7 @@ TXT = {
         "demand_nat": "{openings} postes\nà pourvoir prévus au Canada pour cette profession, {period}.",
         "demand_prov": "{rating}\nPerspectives de Guichet-Emplois {rin}, {period}.",
         "source": "Salaires horaires médians, Guichet-Emplois (gouvernement du Canada), {periods}. {occs}. Consulté le {retrieved}.",
-        "source_titles": "Salaires moyens déclarés sur Indeed Canada pour les titres de poste {cur} et {tgt}, en équivalent horaire (2 080 heures par année). Consulté le {retrieved}.",
+        "source_titles": "Salaires moyens déclarés par des professionnels au Canada ({cur} : {cn} salaires; {tgt} : {tn} salaires), en équivalent horaire (2 080 heures par année). Indeed Canada, consulté le {retrieved}.",
         "source_us": "Salaires horaires médians en dollars américains, U.S. Bureau of Labor Statistics (OEWS), mai {periods}. {occs}. Consulté le {retrieved}.",
         "d0_text": "postes à pourvoir par année au Canada dans ce domaine, en moyenne (projection {period})",
         "d4_title": "Un poste dont le marché a besoin chaque année",
@@ -525,8 +525,15 @@ def build(job):
             occs = "; ".join(f"{OCC_SHORT[lang].get(c, c)}: NOC {c}" for c in [cur_code if gap else None, tgt_code] if c)
         if titles:
             r0t = rows[0]
-            set_lines(s3["source_text"], T["source_titles"].format(cur=r0t["current"].get("occupation_title", ""), tgt=r0t["target"].get("occupation_title", ""),
-                                                                    retrieved=fmt_date(today, lang)))
+            def _n(x):
+                v = int(x.get("sample_n") or 0)
+                if v >= 1000:
+                    t = f"{v:,}".replace(",", "\u00a0" if lang == "FR" else ",")
+                    return ("environ " if lang == "FR" else "about ") + t
+                return str(v)
+            tl2 = lambda x: ((x.get("title_fr") if lang == "FR" else x.get("occupation_title")) or "").lower()
+            set_lines(s3["source_text"], T["source_titles"].format(cur=tl2(r0t["current"]), tgt=tl2(r0t["target"]),
+                                                                    cn=_n(r0t["current"]), tn=_n(r0t["target"]), retrieved=fmt_date(today, lang)))
         else:
             set_lines(s3["source_text"], T["source_us" if us else "source"].format(periods=", ".join(periods), occs=occs, retrieved=fmt_date(today, lang)))
 
