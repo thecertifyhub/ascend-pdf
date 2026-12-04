@@ -5,6 +5,7 @@
 //                                                  then catches up anything not yet recorded or granted.
 // POST {"action":"charge", secret, row_id}       charges one row now (manual, e.g. a test or a client asking to pay early).
 // POST {"action":"preview", secret}               lists what the next run would charge, without charging.
+// POST {"action":"sync_cards", secret}            links Stripe customers and saved cards to rows engagements (also part of run).
 // POST Stripe webhook (stripe-signature)          invoice.paid of a charger invoice (the client paid the link himself)
 //                                                  -> the row is marked paid like a successful charge.
 // secret = pr_settings.engine_secret. Stripe key: STRIPE_SECRET_KEY.
@@ -210,10 +211,54 @@ async function dueRows() {
   return (data ?? []).filter((r: any) => !r.failed_at || (r.next_attempt_on && r.next_attempt_on <= today));
 }
 
+// Card on file (Dec 4, 2026): deposits paid through the registration-page links (card saved by Stripe) are
+// linked here, so no Make change is needed. For every active rows engagement: find the client's Stripe customer
+// by email if missing, make the newest saved card the customer's default for invoices if none is set, and copy
+// the card brand / last 4 onto the engagement for the reminders and the day -21 email.
+async function syncCards() {
+  const { data } = await sb.from("p3b_engagements")
+    .select("id, card_last4, c:p3b_clients!inner(id, email, stripe_customer_id)").eq("billing_mode", "rows").eq("status", "active");
+  const done: any[] = [];
+  for (const e of (data ?? []) as any[]) {
+    try {
+      let cus = e.c.stripe_customer_id as string | null;
+      if (!cus) {
+        const q = "email:'" + String(e.c.email ?? "").trim().toLowerCase().replace(/'/g, "\\'") + "'";
+        const r = await stripe("customers/search?query=" + encodeURIComponent(q) + "&limit=10");
+        const withCard: any[] = [];
+        for (const c of (r.data ?? []).sort((a: any, b: any) => b.created - a.created)) {
+          const pm = await stripe("payment_methods?type=card&limit=1&customer=" + c.id);
+          if (pm.data?.length) withCard.push(c);
+        }
+        cus = withCard[0]?.id ?? null;
+        if (!cus) continue;
+        await sb.from("p3b_clients").update({ stripe_customer_id: cus }).eq("id", e.c.id);
+      }
+      const cu = await stripe("customers/" + cus);
+      let pmId: string | null = typeof cu.invoice_settings?.default_payment_method === "string" ? cu.invoice_settings.default_payment_method : cu.invoice_settings?.default_payment_method?.id ?? null;
+      let pm: any = null;
+      if (!pmId) {
+        const l = await stripe("payment_methods?type=card&limit=1&customer=" + cus);
+        pm = l.data?.[0] ?? null;
+        if (!pm) continue;
+        await stripe("customers/" + cus, { "invoice_settings[default_payment_method]": pm.id }, "dpm-" + cus + "-" + pm.id);
+        pmId = pm.id;
+      }
+      if (!e.card_last4) {
+        pm = pm ?? await stripe("payment_methods/" + pmId);
+        if (pm?.card?.last4) await sb.from("p3b_engagements").update({ card_brand: pm.card.brand, card_last4: pm.card.last4 }).eq("id", e.id);
+      }
+      done.push({ engagement: e.id, customer: cus });
+    } catch (err) { done.push({ engagement: e.id, error: String((err as Error)?.message ?? err) }); }
+  }
+  return done;
+}
+
 async function run() {
   const s = await settings();
   if (!s.enabled) return { skipped: "charger disabled" };
   const out: any[] = [];
+  const cards = await syncCards();
   for (const r of await dueRows()) out.push(await charge(r.id));
   // catch-up: paid rows not yet recorded, access not yet granted
   const { data: unrec } = await sb.from("p3b_installments").select("id, e:p3b_engagements!inner(billing_mode)")
@@ -224,7 +269,7 @@ async function run() {
     .eq("payment_status", "Pending").not("failed_at", "is", null).eq("e.billing_mode", "rows")
     .eq("due_date", addDays(todayTO(), -s.suspend_after_days));
   for (const r of late ?? []) { const row = await loadRow(r.id); await alert(row, s, "Grace period over", "Still unpaid " + s.suspend_after_days + " days after the due date. Per the agreement, the account is now to be suspended."); }
-  return { charged: out };
+  return { cards, charged: out };
 }
 
 Deno.serve(async (req) => {
@@ -248,6 +293,7 @@ Deno.serve(async (req) => {
     if (!b.secret || b.secret !== ps?.engine_secret) return json({ error: "unauthorized" }, 401);
     if (b.action === "run") return json(await run());
     if (b.action === "charge" && b.row_id) return json(await charge(b.row_id, true));
+    if (b.action === "sync_cards") return json({ cards: await syncCards() });
     if (b.action === "preview") return json({ due: await dueRows() });
     if (b.action === "after_paid" && b.row_id) { await afterPaid(b.row_id); return json({ ok: true }); }
     return json({ error: "unknown action" }, 400);
