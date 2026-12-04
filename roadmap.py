@@ -636,13 +636,13 @@ def build(job):
     pr = doc.get("prices") or {"currency": "CAD", "self_paced": 1350, "guided": 3900, "two_certs": 7000, "discount": 500, "region": "CA"}
     disc = pr.get("discount", 500)
     SUB = T["live"]["sub"] if job.get("live") else T["sub"]
-    long_title = len(T["invest_title"].format(role=role_in)) > 60
+    long_title = len(T["invest_title"].format(role=role_in)) > 52   # longer titles wrap onto the price tags
     set_lines(s15["title"], T["invest_title_short"] if long_title else T["invest_title"].format(role=role_in))
     two = bool(job.get("live"))
     if two:
         # Call roadmaps (Dec 1, 2026; Africa included Dec 4): no self-paced on the call; guided and two certifications, centred.
         LT = T["live"]
-        set_lines(s15["title"], LT["title2_short"] if len(LT["title2"].format(role=role_in)) > 60 else LT["title2"].format(role=role_in))
+        set_lines(s15["title"], LT["title2_short"] if len(LT["title2"].format(role=role_in)) > 52 else LT["title2"].format(role=role_in))
         set_lines(s15["tier1_text"], LT["guided_text"])
         c0, c1 = s15["tier0_card"], s15["tier1_card"]
         gap = c1.left - (c0.left + c0.width)
