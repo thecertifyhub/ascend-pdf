@@ -124,6 +124,22 @@ async function onCompleted(s: any) {
     status: "paid", paid_at: new Date().toISOString(), payment_intent: pi.id, payment_method: pm?.id ?? null,
     card_brand: pm?.card?.brand ?? null, card_last4: pm?.card?.last4 ?? null,
   }).eq("id", id);
+  // Pay link of a scheduled payment row (save-card?r=...): the row is paid, the card becomes the client's card on file.
+  const rowId = /^row:([0-9a-f-]{36})$/.exec(row.note ?? "")?.[1];
+  if (rowId) {
+    const { data: inst } = await sb.from("p3b_installments").select("id, engagement_id, client_id, payment_status").eq("id", rowId).single();
+    if (inst && inst.payment_status !== "Paid") {
+      await sb.from("p3b_installments").update({ payment_status: "Paid", paid_at: new Date().toISOString(), quick_charge_id: id,
+        last_error: null, next_attempt_on: null }).eq("id", rowId);
+      await sb.from("quick_charges").update({ engagement_id: inst.engagement_id }).eq("id", id);
+      if (s.customer) await sb.from("p3b_clients").update({ stripe_customer_id: s.customer }).eq("id", inst.client_id).is("stripe_customer_id", null);
+      if (pm?.card) await sb.from("p3b_engagements").update({ card_brand: pm.card.brand, card_last4: pm.card.last4 }).eq("id", inst.engagement_id);
+      const { data: ps } = await sb.from("pr_settings").select("engine_secret").eq("id", 1).single();
+      await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/billing-charger", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "after_paid", secret: ps?.engine_secret, row_id: rowId }) });
+    }
+    return;
+  }
   await sb.from("cadence_outbox").insert({
     program: "BILLING", type: "quick_charge_paid", to_email: "info@thecertifyhub.com", bcc: [],
     lead_email: row.email,

@@ -25,11 +25,55 @@ async function stripe(path: string, params?: Record<string, string>) {
   return j;
 }
 
+// GET ?r=<p3b_installments.id>: pay one scheduled payment by card. The card is saved for the following payments.
+// Each click opens a fresh Stripe page (through a quick_charges row noted "row:<id>"); the quick-charge webhook marks the row paid.
+async function payRow(rid: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(rid)) return text("This link is not valid. Please contact info@thecertifyhub.com.");
+  const { data: r } = await sb.from("p3b_installments")
+    .select("id, amount, label, payment_status, e:p3b_engagements!inner(id, currency, product_name, c:p3b_clients!inner(id, email, first_name, last_name, language, stripe_customer_id))")
+    .eq("id", rid).maybeSingle();
+  if (!r) return text("This link is not valid. Please contact info@thecertifyhub.com.");
+  const e: any = r.e, c: any = e.c, fr = (c.language ?? "EN") === "FR";
+  if (r.payment_status === "Paid") return new Response(null, { status: 303, headers: { Location: "https://ascendleadershipgroup.ca/payment-received/?lang=" + (fr ? "fr" : "en") } });
+  let cus = c.stripe_customer_id as string | null;
+  if (!cus) {
+    const found = await stripe("customers?" + new URLSearchParams({ email: String(c.email).trim().toLowerCase(), limit: "1" }).toString());
+    cus = found.data?.[0]?.id ?? (await stripe("customers", { email: String(c.email).trim().toLowerCase(), name: [c.first_name, c.last_name].filter(Boolean).join(" ") })).id;
+    await sb.from("p3b_clients").update({ stripe_customer_id: cus }).eq("id", c.id);
+  }
+  const cur = String(e.currency ?? "CAD");
+  const name = [c.first_name, c.last_name].filter(Boolean).join(" ");
+  const { data: q, error } = await sb.from("quick_charges").insert({ email: String(c.email).toLowerCase(), name, amount: r.amount, currency: cur,
+    product: "OTHER", lang: fr ? "FR" : "EN", stripe_customer: cus, note: "row:" + r.id, engagement_id: e.id }).select("id").single();
+  if (error) throw new Error(error.message);
+  const label = (r.label ?? "Payment") + " | " + (e.product_name ?? "Ascend Leadership Group");
+  const s = await stripe("checkout/sessions", {
+    mode: "payment", customer: cus!,
+    "line_items[0][quantity]": "1",
+    "line_items[0][price_data][currency]": cur.toLowerCase(),
+    "line_items[0][price_data][unit_amount]": String(Math.round(Number(r.amount) * 100)),
+    "line_items[0][price_data][product_data][name]": label,
+    "payment_method_types[0]": "card",
+    "payment_intent_data[setup_future_usage]": "off_session",
+    "payment_intent_data[description]": label + " | " + name,
+    "payment_intent_data[metadata][quick_id]": q.id,
+    "payment_intent_data[metadata][source]": "quick_charge",
+    "metadata[quick_id]": q.id, "metadata[source]": "quick_charge",
+    locale: fr ? "fr-CA" : "en",
+    expires_at: String(Math.floor(Date.now() / 1000) + 24 * 3600 - 60),
+    success_url: "https://ascendleadershipgroup.ca/payment-received/?lang=" + (fr ? "fr" : "en"),
+  });
+  await sb.from("quick_charges").update({ session_id: s.id, url: s.url, expires_at: new Date(s.expires_at * 1000).toISOString() }).eq("id", q.id);
+  return new Response(null, { status: 303, headers: { Location: s.url } });
+}
+
 const text = (msg: string, status = 400) => new Response(msg, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
 Deno.serve(async (req) => {
   try {
     const u = new URL(req.url);
+    const rid = u.searchParams.get("r") ?? "";
+    if (rid) return await payRow(rid);
     const id = u.searchParams.get("c") ?? "";
     if (!/^[0-9a-f-]{36}$/i.test(id)) return text("This link is not valid. Please contact info@thecertifyhub.com.");
     const { data: c } = await sb.from("p3b_clients")

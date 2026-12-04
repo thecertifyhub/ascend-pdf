@@ -171,8 +171,15 @@ async function charge(rowId: string, manual = false) {
     // No card saved yet (Dec 4, 2026): alert Christian once per row, with the client's save-card link to resend.
     if (row.last_error !== "no card on file") {
       await sb.from("p3b_installments").update({ last_error: "no card on file", last_attempt_at: new Date().toISOString() }).eq("id", row.id);
-      const link = "https://jbncsigalbtfwkxpgwso.supabase.co/functions/v1/save-card?c=" + c.id;
-      await alert(row, s, "Payment due, no card on file", "Nothing was charged: this client has not saved a card yet. Send them their save-card link; the payment is charged on the next morning run after the card is saved.<br><a href=\"" + link + "\">" + link + "</a>");
+      const link = "https://jbncsigalbtfwkxpgwso.supabase.co/functions/v1/save-card?r=" + row.id;
+      const fr = c.language === "FR", amt = money(Number(row.amount), row.e.currency ?? "CAD", fr), lbl = fr ? frLabel(row.label ?? "") : (row.label ?? "");
+      const btn = '<p style="margin:22px 0"><a href="' + link + '" style="background:#245741;color:#fff;padding:12px 26px;border-radius:6px;text-decoration:none;font-weight:bold">' + (fr ? "Payer en toute sécurité" : "Pay securely") + "</a></p>";
+      await outbox(row, "billing_due_link", c.email, fr ? "Votre paiement est dû aujourd'hui" : "Your payment is due today", wrap(fr
+        ? "<p>Bonjour " + c.first_name + ",</p><p>Conformément à votre entente de service, votre paiement de <strong>" + amt + "</strong> (" + lbl + ") est dû aujourd'hui. Vous pouvez le régler en toute sécurité par carte avec le lien ci-dessous.</p>" + btn
+          + "<p>Votre carte sera enregistrée de façon sécurisée par Stripe pour vos prochains paiements, qui seront ensuite prélevés automatiquement à leurs dates.</p>" + sig(true)
+        : "<p>Hi " + c.first_name + ",</p><p>As per your service agreement, your payment of <strong>" + amt + "</strong> (" + lbl + ") is due today. You can pay it securely by card using the link below.</p>" + btn
+          + "<p>Your card will be saved securely by Stripe for your next payments, which will then be charged automatically on their dates.</p>" + sig(false)));
+      await alert(row, s, "Payment due, no card on file", "Nothing was charged: this client has no card on file. They were emailed a secure payment link for this payment (paying it saves their card for the next ones).<br><a href=\"" + link + "\">" + link + "</a>");
     }
     return { row: rowId, result: "no card on file" };
   }
