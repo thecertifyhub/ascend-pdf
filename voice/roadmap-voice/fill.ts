@@ -194,7 +194,14 @@ export function personalTexts(doc: any, req: any, T: Templates, lang: Lang): Sli
     const top = rows.reduce((b: any, r: any) => ((r.target?.high ?? 0) > (b?.target?.high ?? 0) ? r : b), null);
     const where = rows.length > 1 ? (lang === "EN" ? " in " + (REGION.EN[top?.region] ?? top?.region) : " " + (FR_REGION_IN[top?.region] ?? "")) : "";
     const topv = top?.target?.high ? (money(top.target.high, lang, true) + where).trim() : "";
-    if (gap && m.data_source === "job_titles" && T.s03_gap_title) {
+    if (gap && m.data_source === "job_postings" && T.s03_gap_postings) {
+      // Dec 3, 2026: industrial job postings (posted salary ranges), median of the midpoints
+      const kw = (a: number) => `${words(Math.round(a / 1000), lang)} ${lang === "EN" ? "thousand dollars" : "mille dollars"}`;
+      const ca = Number(r0.current.annual), ta = Number(r0.target.annual);
+      out.push({ slide: 3, text: withBench(fill(T.s03_gap_postings, { ...v, region1: REGION[lang][r0.region] ?? r0.region, Region1_in: ucFirst(rin(r0)),
+        wage_now_1: kw(ca), wage_target_1: kw(ta), annual_gap: kw(ta - ca),
+        target_job: String((lang === "FR" ? r0.target.title_fr : r0.target.occupation_title) || "").toLowerCase() })) });
+    } else if (gap && m.data_source === "job_titles" && T.s03_gap_title) {
       // Dec 3, 2026: job-title salaries (Indeed Canada), annual averages, one Canada row
       const kw = (a: number) => `${words(Math.round(a / 1000), lang)} ${lang === "EN" ? "thousand dollars" : "mille dollars"}`;
       const ca = Number(r0.current.annual ?? r0.current.median * 2080), ta = Number(r0.target.annual ?? r0.target.median * 2080);

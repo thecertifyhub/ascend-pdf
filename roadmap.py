@@ -91,6 +91,7 @@ TXT = {
         "demand_nat": "{openings} openings\nexpected in Canada for this occupation, {period}.",
         "demand_prov": "{rating}\nJob Bank outlook {rin}, {period}.",
         "source": "Median hourly wages, Job Bank (Government of Canada), {periods}. {occs}. Retrieved {retrieved}.",
+        "source_postings": "Median of the midpoints of the salary ranges posted in {cn} {cur} and {tn} {tgt} job postings by industrial employers {rin} (manufacturing, processing, mining), past 6 months. Job boards Indeed and ZipRecruiter, compiled {when}.",
         "source_titles": "Average salaries reported by professionals in Canada ({cur}: {cn} salaries; {tgt}: {tn} salaries), shown as hourly equivalents (2,080 hours a year). Indeed Canada, retrieved {retrieved}.",
         "source_us": "Median hourly wages in US dollars, U.S. Bureau of Labor Statistics (OEWS), May {periods}. {occs}. Retrieved {retrieved}.",
         "d0_text": "job openings a year in Canada in this field, on average ({period} projection)",
@@ -180,6 +181,7 @@ TXT = {
         "demand_nat": "{openings} postes\nà pourvoir prévus au Canada pour cette profession, {period}.",
         "demand_prov": "{rating}\nPerspectives de Guichet-Emplois {rin}, {period}.",
         "source": "Salaires horaires médians, Guichet-Emplois (gouvernement du Canada), {periods}. {occs}. Consulté le {retrieved}.",
+        "source_postings": "Médiane des points milieux des fourchettes salariales affichées dans {cn} offres de {cur} et {tn} offres de {tgt} d'employeurs industriels {rin} (fabrication, transformation, mines), 6 derniers mois. Sites d'emploi Indeed et ZipRecruiter, compilé le {when}.",
         "source_titles": "Salaires moyens déclarés par des professionnels au Canada ({cur} : {cn} salaires; {tgt} : {tn} salaires), en équivalent horaire (2 080 heures par année). Indeed Canada, consulté le {retrieved}.",
         "source_us": "Salaires horaires médians en dollars américains, U.S. Bureau of Labor Statistics (OEWS), mai {periods}. {occs}. Consulté le {retrieved}.",
         "d0_text": "postes à pourvoir par année au Canada dans ce domaine, en moyenne (projection {period})",
@@ -465,7 +467,7 @@ def build(job):
         tgt_code = m.get("target_code")
         cur_code = m.get("current_code")
         set_lines(s3["title"], T["m_title_gap"] if gap else T["m_title_range"])
-        titles = m.get("data_source") == "job_titles"
+        titles = m.get("data_source") in ("job_titles", "job_postings")
         if titles:   # Dec 3, 2026: job-title salaries (Indeed Canada); labels come from the rows
             r0t = rows[0]
             tl = lambda x: (x.get("title_fr") if lang == "FR" else x.get("occupation_title")) or ""
@@ -523,7 +525,13 @@ def build(job):
             occs = "; ".join(soc[c] for c in [cur_code if gap else None, tgt_code] if c and c in soc)
         else:
             occs = "; ".join(f"{OCC_SHORT[lang].get(c, c)}: NOC {c}" for c in [cur_code if gap else None, tgt_code] if c)
-        if titles:
+        if titles and m.get("data_source") == "job_postings":
+            r0t = rows[0]
+            tl3 = lambda x: ((x.get("title_fr") if lang == "FR" else x.get("occupation_title")) or "").lower()
+            w = (r0t["target"].get("window") or {})
+            set_lines(s3["source_text"], T["source_postings"].format(cn=r0t["current"].get("sample_n"), cur=tl3(r0t["current"]), tn=r0t["target"].get("sample_n"), tgt=tl3(r0t["target"]),
+                                                                      rin=REGION_IN[lang].get(r0t["region"], r0t["region"]), when=fmt_date(today, lang)))
+        elif titles:
             r0t = rows[0]
             def _n(x):
                 v = int(x.get("sample_n") or 0)

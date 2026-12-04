@@ -103,6 +103,8 @@ async function run(id: string) {
     sb.from("roadmap_prices").select("*"),
   ]);
   const { data: titles } = await sb.from("title_wages").select("*");
+  const since = new Date(Date.now() - 183 * 864e5).toISOString().slice(0, 10);
+  const { data: postings } = await sb.from("market_postings").select("role_key,province,annual_mid,collected_on").eq("active", true).gte("collected_on", since);
   const model = settings?.generator_model || "claude-opus-5-5";
   const lang = req.language === "FR" ? "FR" : "EN";
   const text = await resumeText(req, model);
@@ -196,7 +198,33 @@ async function run(id: string) {
     if (variant === "range" && !abroad && mktCountry === "CA" && rows.length && ["same_occupation", "pays_no_more", "small_gap", "no_current_match", "no_current_wage"].includes(why)) {
       const tw = (k: string | null) => k ? (titles || []).find((t: any) => t.title_key === k && t.region === "CA") || null : null;
       const tc = tw(out.current_title_key || null), tt = tw(TITLE_OF[chosen?.family || ""] || null);
-      if (tc && tt && tc.title_key !== tt.title_key && Number(tt.annual) - Number(tc.annual) >= MIN_GAP_YEAR) {
+      // 1) industrial job postings (posted salary ranges), the lead's province first, then all of Canada; at least 10 postings per role
+      const MIN_POSTINGS = 10;
+      const pst = (role: string, prov: string | null) => {
+        const xs = (postings || []).filter((p: any) => p.role_key === role && (!prov || p.province === prov)).map((p: any) => Number(p.annual_mid)).sort((a: number, b: number) => a - b);
+        const ds = (postings || []).filter((p: any) => p.role_key === role && (!prov || p.province === prov)).map((p: any) => String(p.collected_on)).sort();
+        if (!xs.length) return null;
+        const mid = xs.length % 2 ? xs[(xs.length - 1) / 2] : (xs[xs.length / 2 - 1] + xs[xs.length / 2]) / 2;
+        return { n: xs.length, annual: mid, from: ds[0], to: ds[ds.length - 1] };
+      };
+      const prov0 = regs.find((r) => r !== "CA" && r !== "US") || null;
+      let posted: any = null;
+      if (tc && tt && tc.title_key !== tt.title_key) {
+        for (const pv of [prov0, null]) {
+          if (pv === undefined) continue;
+          const a = pst(tc.title_key, pv), b = pst(tt.title_key, pv);
+          if (a && b && a.n >= MIN_POSTINGS && b.n >= MIN_POSTINGS) { posted = { a, b, region: pv || "CA" }; break; }
+          if (!prov0) break;
+        }
+      }
+      if (posted && posted.b.annual - posted.a.annual >= MIN_GAP_YEAR) {
+        const pRow = (t: any, st: any) => ({ occupation_code: t.title_key, occupation_title: t.title_en, title_fr: t.title_fr, region: posted.region, currency: "CAD",
+          median: Math.round(st.annual / HOURS_YEAR * 100) / 100, annual: st.annual, low: null, high: null, period: String(st.to).slice(0, 4),
+          sample_n: st.n, window: { from: st.from, to: st.to }, source: "Industrial job postings (Indeed, ZipRecruiter)" });
+        rows = [{ region: posted.region, current: pRow(tc, posted.a), target: pRow(tt, posted.b) }];
+        regs.splice(0, regs.length, posted.region);
+        variant = "gap"; dataSource = "job_postings"; titleKeys = { current: tc.title_key, target: tt.title_key, government_reason: why }; why = "";
+      } else if (tc && tt && tc.title_key !== tt.title_key && Number(tt.annual) - Number(tc.annual) >= MIN_GAP_YEAR) {
         const toRow = (t: any) => ({ occupation_code: t.title_key, occupation_title: t.title_en, title_fr: t.title_fr, region: "CA", currency: "CAD",
           median: Math.round(Number(t.annual) / HOURS_YEAR * 100) / 100, annual: Number(t.annual), low: null, high: null,
           period: String(t.updated || "").slice(0, 4), source: t.source, source_url: t.source_url, sample_n: t.sample_n, retrieved_at: t.retrieved_at });
