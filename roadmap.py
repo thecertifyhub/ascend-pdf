@@ -638,9 +638,9 @@ def build(job):
     SUB = T["live"]["sub"] if job.get("live") else T["sub"]
     long_title = len(T["invest_title"].format(role=role_in)) > 60
     set_lines(s15["title"], T["invest_title_short"] if long_title else T["invest_title"].format(role=role_in))
-    two = bool(job.get("live")) and pr.get("region") != "AF"
+    two = bool(job.get("live"))
     if two:
-        # Call roadmaps, CA/US (Dec 1, 2026): no self-paced on the call; guided and two certifications, centred.
+        # Call roadmaps (Dec 1, 2026; Africa included Dec 4): no self-paced on the call; guided and two certifications, centred.
         LT = T["live"]
         set_lines(s15["title"], LT["title2_short"] if len(LT["title2"].format(role=role_in)) > 60 else LT["title2"].format(role=role_in))
         set_lines(s15["tier1_text"], LT["guided_text"])
@@ -653,7 +653,7 @@ def build(job):
             elif k.startswith(("tier1_", "tier2_")):
                 sh.left = sh.left + dx
     af = pr.get("region") == "AF"
-    if af:
+    if af and not two:
         # Africa ladder (Nov 28): self-paced, self-paced + weekly group coaching, full guided program.
         # The debrief discount applies to the full program only; the two lower tiers show one fixed price.
         A = T["af"]

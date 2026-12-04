@@ -590,12 +590,11 @@
         '<div class="was">' + (fixed ? esc(L.fixed) : "<s>" + money(list, pc) + "</s> " + esc(L.withd)) + "</div>" +
         "<ul>" + desc.map(function (d) { return "<li>" + esc(d) + "</li>"; }).join("") + "</ul></div>";
     }
-    var tiers = af
-      ? tier(L.sp, 0, pr.self_paced, L.spD, false, true) + tier(L.gc, 0, pr.group_coaching, L.gcD, true, true) + tier(L.gd, pr.guided + dis, pr.guided, L.gdD, false, false)
-      : tier(L.gd, pr.guided + dis, pr.guided, L.gdD, true) + tier(L.tc, pr.two_certs + dis, pr.two_certs, L.tcD, false);   // no self-paced on the call (CA/US)
+    // no self-paced on the call, Africa included (Dec 4, 2026): guided and two certifications
+    var tiers = tier(L.gd, pr.guided + dis, pr.guided, L.gdD, true) + tier(L.tc, pr.two_certs + dis, pr.two_certs, L.tcD, false);
     $("tiers").innerHTML = tiers;
-    $("tiers").className = af ? "grid3" : "grid2";
-    if (!af) $("s6p").textContent = L.s6p2;
+    $("tiers").className = "grid2";
+    $("s6p").textContent = L.s6p2;
     if (pr.corporate) {
       $("seg").hidden = false;
       $("seg").innerHTML = '<button type="button" class="on" data-v="i">' + esc(L.indiv) + '</button><button type="button" data-v="c">' + esc(L.corpT) + "</button>";
