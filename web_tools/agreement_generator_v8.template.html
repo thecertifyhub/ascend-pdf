@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ascend Service Agreement Generator v8</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --green:#2D6A4F;--green-deep:#1f4d39;--green-light:#52B788;--green-pale:#D8F3DC;
+  --gold:#C9A84C;--gold-pale:#FFF8E7;
+  --bg:#F5F4F0;--text:#1A1A1A;--text-muted:#6B6B6B;--border:#E8E4DC;
+  --red:#B91C1C;--red-pale:#FFF0F0;--blue:#3B82F6;
+  --shadow:0 4px 16px rgba(0,0,0,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);line-height:1.5;padding:30px}
+.app{max-width:1100px;margin:0 auto}
+.app-header{margin-bottom:28px}
+.app-header h1{font-family:'Cormorant Garamond',serif;font-size:34px;font-weight:600;color:var(--green);margin-bottom:6px}
+.tagline{color:var(--text-muted);font-size:14px}
+.panel{background:white;border:1px solid var(--border);border-radius:14px;padding:24px;margin-bottom:18px;box-shadow:var(--shadow)}
+.panel h2{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:600;color:var(--green);margin-bottom:14px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:14px}
+label{display:block;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text-muted);margin-bottom:6px}
+input[type=text],input[type=email],input[type=date],input[type=number],select{
+  width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;
+  font-family:inherit;font-size:14px;background:white;color:var(--text);transition:border-color .15s
+}
+input:focus,select:focus{outline:none;border-color:var(--green)}
+input:read-only{background:#F3F2EE;color:var(--text-muted)}
+button{
+  padding:12px 26px;border:none;border-radius:9px;background:var(--green);color:white;
+  font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:opacity .15s
+}
+button:hover{opacity:.9}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btn-secondary{background:var(--gold)}
+.btn-tertiary{background:var(--blue)}
+.btn-approve{background:var(--green-deep)}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.helper{font-size:12px;color:var(--text-muted);margin-top:5px;line-height:1.45}
+.summary{background:var(--gold-pale);border:1px solid #E5D9B0;border-radius:10px;padding:14px 16px;margin-top:14px;font-size:13px;line-height:1.7}
+.summary-label{font-weight:600;color:var(--gold);text-transform:uppercase;font-size:11px;letter-spacing:.05em;margin-bottom:6px;display:block}
+.summary-row{display:flex;justify-content:space-between;padding:4px 0}
+.summary-row strong{color:var(--text)}
+.status{margin-top:14px;padding:12px 16px;border-radius:8px;font-size:13px;display:none}
+.status.show{display:block}
+.status.error{background:var(--red-pale);color:var(--red);border:1px solid #FCA5A5}
+.status.ok{background:var(--green-pale);color:var(--green-deep);border:1px solid #B9D9C5}
+.status.info{background:#EFF6FF;color:#1E40AF;border:1px solid #BFDBFE}
+.preview-frame{width:100%;height:760px;border:1px solid var(--border);border-radius:12px;background:white;display:none}
+.preview-frame.show{display:block}
+.pill{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:var(--green-pale);color:var(--green-deep);margin-left:8px}
+.hidden{display:none!important}
+.inst-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+.inst-table th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);padding:6px 8px;border-bottom:1px solid var(--border)}
+.inst-table td{padding:5px 8px;border-bottom:1px solid var(--border);vertical-align:middle}
+
+<style>
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:12px}
+.row3{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:10px}
+.mini{font-size:10px;color:var(--text-muted)}
+.sched{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+.sched th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);padding:6px;border-bottom:1px solid var(--border)}
+.sched td{padding:4px 6px;border-bottom:1px solid var(--border);vertical-align:middle}
+.sched input,.sched select{padding:6px 8px;font-size:13px}
+.sched tr.paid td{background:#F1F8F3}
+.sched input.locked{border-color:var(--gold);background:var(--gold-pale)}
+.sched .acts{white-space:nowrap}
+button.ghost{background:white;color:var(--green);border:1px solid var(--green);padding:5px 9px;font-size:12px;margin-left:4px}
+.guard{margin-top:10px;padding:10px 14px;border-radius:8px;font-size:13px}
+.guard.good{background:var(--green-pale);color:var(--green-deep)}
+.guard.bad{background:var(--red-pale);color:var(--red)}
+.note{font-size:12.5px;color:var(--green-deep);margin-top:6px}
+#lookupOut{display:none;margin-top:10px;padding:12px 14px;background:#FAFAF7;border:1px solid var(--border);border-radius:8px;font-size:13px;line-height:1.8}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.preview-frame{width:100%;height:1100px;border:1px solid var(--border);border-radius:10px;margin-top:18px;display:none;background:white}
+.preview-frame.show{display:block}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="app-header">
+  <h1>Ascend Service Agreement Generator <span class="pill">v8</span></h1>
+  <div class="tagline">Programs and bundles assembled automatically. Every payment is a row charged on its date to the card on file. Preview, print to PDF for Zoho Sign, then save the deal.</div>
+</header>
+
+<div class="panel">
+  <h2>Deal</h2>
+  <div class="row">
+    <div><label>Deal type</label>
+      <select id="dealType">
+        <option value="program">Coaching program or bundle (CMRP, CAMA, PMP, P&amp;S | CMMS)</option>
+        <option value="selfpaced">CMRP self-paced</option>
+        <option value="dfy">Done-for-you resume &amp; LinkedIn rewrite</option>
+      </select></div>
+    <div><label>Region (sets prices and plan)</label>
+      <select id="region"><option value="CA">Canada (CAD)</option><option value="US">United States (USD)</option><option value="AF">Africa (USD)</option></select></div>
+    <div><label>Currency</label><input type="text" id="currencyShow" readonly></div>
+  </div>
+  <div id="programsPanel">
+    <div class="row3"><div><label>Program 1 (carries the payments)</label><select id="prog1"></select></div><div><label>Start date (Monday)</label><input type="date" id="start1"></div></div>
+    <div class="row3" id="prog2wrap"><div><label>Program 2 (bundle)</label><select id="prog2"></select></div><div><label>Start date</label><input type="date" id="start2"></div></div>
+    <div class="row3" id="prog3wrap"><div><label>Program 3 (bundle)</label><select id="prog3"></select></div><div><label>Start date</label><input type="date" id="start3"></div></div>
+    <div class="note" id="bundleNote"></div>
+  </div>
+  <div id="spStartWrap" style="display:none"><div class="row"><div><label>Start date (Monday)</label><input type="date" id="startSP"></div></div></div>
+</div>
+
+<div class="panel">
+  <h2>Client</h2>
+  <div class="row">
+    <div><label>Client email</label><input type="email" id="email" placeholder="client@example.com"></div>
+    <div style="align-self:end"><button type="button" id="lookupBtn">Look up client &amp; Quick charges</button></div>
+  </div>
+  <div class="row">
+    <div><label>First name</label><input type="text" id="firstName"></div>
+    <div><label>Last name</label><input type="text" id="lastName"></div>
+    <div><label>Phone</label><input type="text" id="phone"></div>
+    <div><label>Language (system emails)</label><select id="language"><option value="EN">English</option><option value="FR">Fran&ccedil;ais</option></select></div>
+    <div><label>Effective date</label><input type="date" id="effDate"></div>
+  </div>
+  <div id="lookupOut"></div>
+</div>
+
+<div class="panel">
+  <h2>Payment schedule</h2>
+  <div class="row">
+    <div><label>Total</label><input type="number" id="total" step="1"></div>
+    <div><label>Deposit total</label><input type="number" id="depTotal" step="1"></div>
+    <div><label>Deposit in how many parts</label><input type="number" id="depParts" min="1" step="1"></div>
+    <div><label>Installments</label><input type="number" id="instCount" min="0" step="1"></div>
+    <div><label>Frequency</label><select id="freq"><option value="biweekly">Every 2 weeks</option><option value="monthly">Monthly</option><option value="weekly">Weekly</option></select></div>
+  </div>
+  <div class="actions">
+    <button type="button" class="ghost" id="resetBtn">Reset to the standard plan</button>
+    <button type="button" class="ghost" id="rebuildBtn">Rebuild rows from the fields above</button>
+    <button type="button" class="ghost" id="addRowBtn">Add a row</button>
+  </div>
+  <table class="sched">
+    <thead><tr><th>#</th><th>Label</th><th>Type</th><th>Due date</th><th>Amount</th><th>Paid</th><th></th></tr></thead>
+    <tbody id="schedRows"></tbody>
+    <tfoot><tr><td></td><td colspan="3" style="text-align:right;font-weight:600">Sum of rows</td><td id="schedSum" style="font-weight:600"></td><td colspan="2"></td></tr></tfoot>
+  </table>
+  <div class="guard" id="guard"></div>
+  <div class="note">Editing an amount locks that row (gold) and re-splits the other rows of the same type. Editing a date changes only that row; "Fill from here" recalculates every following date at the chosen frequency. Tick Paid for a payment already received outside Quick charge.</div>
+</div>
+
+<div class="panel">
+  <div class="actions">
+    <button type="button" id="genBtn">Generate preview</button>
+    <button type="button" id="printBtn" style="display:none">Print / Save as PDF</button>
+    <button type="button" id="openBtn" class="ghost" style="display:none">Open in new tab</button>
+    <button type="button" id="saveBtn" style="display:none">Save the deal</button>
+  </div>
+  <div class="status" id="status"></div>
+</div>
+
+<iframe id="preview" class="preview-frame" title="Service Agreement Preview"></iframe>
+</div>
+<script>
+// ============================================================
+// Ascend Service Agreement Generator v8 (payment rows)
+// ============================================================
+var SUPA = 'https://jbncsigalbtfwkxpgwso.supabase.co/rest/v1';
+// Private key for the generator functions. Keep this file private (do not share or upload it).
+var GENERATOR_KEY = '__GENERATOR_KEY__';
+var ANON = '__ANON__';
+
+var $ = function(id){ return document.getElementById(id); };
+
+// ------------------------------------------------------------
+// PROGRAMS: everything that changes from one program to another
+// ------------------------------------------------------------
+var PROGRAMS = {
+  CMRP: {
+    code:'CMRP', short:'CMRP', cert:true,
+    brand:'Maintenance & Reliability Career Accelerator',
+    full:'Maintenance & Reliability Career Accelerator, CMRP Preparation Program',
+    product_name:'Maintenance & Reliability Career Accelerator | CMRP Preparation',
+    title:'CMRP Certification<br>Preparation Program',
+    weeks:8, window:12, sessions:6, minSessions:5,
+    exam:'CMRP exam', body:'the Society for Maintenance & Reliability Professionals (SMRP)', bodyShort:'SMRP',
+    domains:'the five CMRP pillars', field:'Maintenance & Reliability',
+    guarantee:'pass',
+    sims:'All 11 mock exams must be completed, at minimum 5 in practice mode and 5 in test mode, before the Client sits the CMRP exam. The Client must achieve a minimum average score of 80% across all test-mode mock exams.',
+    projects:'All four mini-projects and weekly assignments must be submitted and reviewed prior to the mock exam phase.',
+    scope:['Access to structured learning modules aligned with the five CMRP pillars','Applied assignments and mini-projects','Knowledge reinforcement quizzes','Mock exam simulations (multiple attempts)','Structured one-on-one coaching sessions','Performance-based preparation guidance','A 90-day post-exam roadmap framework'],
+    strengthens:['Technical reliability competence','Work management discipline','Failure analysis thinking','Process performance awareness','Leadership and business understanding','Exam pattern recognition'],
+    finalPhases:['Mock exam simulation (Batch 1 and Batch 2)','Weak-area correction','Final exam strategy','Post-exam execution roadmap']
+  },
+  CAMA: {
+    code:'CAMA', short:'CAMA', cert:true,
+    brand:'Physical Asset Management Mastery',
+    full:'Physical Asset Management Mastery, CAMA Preparation Program',
+    product_name:'Physical Asset Management Mastery | CAMA Preparation',
+    title:'CAMA Certification<br>Preparation Program',
+    weeks:8, window:12, sessions:6, minSessions:5,
+    exam:'CAMA exam', body:'WPiAM or its authorized assessment body', bodyShort:'WPiAM',
+    domains:'the CAMA body of knowledge domains', field:'physical asset management',
+    guarantee:'resit', simCount:8,
+    sims:'All 8 exam simulators must be completed before the Client sits the CAMA exam, with a minimum average score of 80% across the 8 simulators.',
+    projects:'All mini-projects and weekly assignments must be submitted and reviewed prior to the exam simulator phase.',
+    scope:['Access to structured learning modules aligned with the CAMA body of knowledge domains','Applied assignments and mini-projects','Knowledge reinforcement quizzes','8 exam simulators (multiple attempts)','Structured one-on-one coaching sessions','Performance-based preparation guidance'],
+    strengthens:['Physical asset management competence','Asset lifecycle and strategy discipline','Risk and decision-making thinking','Asset performance awareness','Leadership and business understanding','Exam pattern recognition'],
+    finalPhases:['Exam simulation','Weak-area correction','Final exam strategy']
+  },
+  PMP: {
+    code:'PMP', short:'PMP', cert:true,
+    brand:'Project Management Professional',
+    full:'PMP Preparation Program',
+    product_name:'PMP Preparation Program',
+    title:'PMP Certification<br>Preparation Program',
+    weeks:12, window:16, sessions:10, minSessions:8,
+    exam:'PMP exam', body:'the Project Management Institute (PMI)', bodyShort:'PMI',
+    domains:'the PMP Examination Content Outline', field:'project management',
+    guarantee:'resit', simCount:8,
+    sims:'All 8 exam simulators must be completed before the Client sits the PMP exam, with a minimum average score of 80% across the 8 simulators.',
+    projects:'All weekly assignments and all Project Incubator cases must be submitted and graded prior to the exam simulator phase.',
+    scope:['Seven (7) weeks of structured learning modules aligned with the PMP Examination Content Outline','The Project Incubator: a simulated project manager inbox with cases drawn from real projects, where the Client makes and justifies decisions that are graded (mandatory)','Five (5) weeks of exam preparation','8 exam simulators (multiple attempts)','Ten (10) one-on-one coaching sessions','Performance-based preparation guidance'],
+    strengthens:['Project planning and delivery competence','Stakeholder and team leadership','Risk, scope and change decision-making','Predictive, agile and hybrid approaches','Business environment awareness','Exam pattern recognition'],
+    finalPhases:['Exam simulation','Weak-area correction','Final exam strategy']
+  },
+  PS_CMMS: {
+    code:'PS_CMMS', short:'P&S | CMMS', cert:false,
+    brand:'Planning & Scheduling with CMMS',
+    full:'Planning & Scheduling with CMMS, Mentorship Program',
+    product_name:'Planning & Scheduling with CMMS | Mentorship Program',
+    title:'Planning &amp; Scheduling<br>with CMMS',
+    weeks:6, window:8,
+    field:'maintenance planning and scheduling',
+    guarantee:'none',
+    scope:['Building the business case for planning and scheduling','Advanced maintenance planning and scheduling practice','Measuring planning and scheduling effectiveness','Wrench time analysis','Hands-on work in a CMMS (Maximo)','Weekly one-on-one mentorship sessions','A certificate of completion issued by Ascend Leadership Group'],
+    strengthens:['Work planning discipline','Scheduling and coordination','Backlog and resource management','Performance measurement','CMMS fluency','Business case thinking'],
+    finalPhases:['Applied planning and scheduling project','Effectiveness review','Completion assessment']
+  }
+};
+var ORDER = ['CMRP','CAMA','PMP','PS_CMMS'];
+
+// Default prices by region. Everything stays editable in the schedule.
+var PRICES = {
+  CA:{cur:'CAD', one:3900, two:7000, three:10000, dep1:200, dep2:1500, dep3:2000, selfpaced:1850, dfy:750},
+  US:{cur:'USD', one:3300, two:5800, three:8250, dep1:200, dep2:1100, dep3:1400, selfpaced:1850, dfy:750},
+  AF:{cur:'USD', one:2800, two:5800, three:8250, dep1:0,   dep2:1100, dep3:1400, selfpaced:500,  dfy:750}
+};
+
+// ------------------------------------------------------------
+// HELPERS
+// ------------------------------------------------------------
+function esc(s){ if(s===null||s===undefined) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function num(v){ var n=parseFloat(v); return isNaN(n)?0:n; }
+function r2(n){ return Math.round(Number(n)*100)/100; }
+function money(n,cur){ var c=Math.round(Number(n)*100)%100!==0; return '$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:c?2:0,maximumFractionDigits:2})+' '+cur; }
+function longDate(iso){ if(!iso) return ''; var d=new Date(iso+'T12:00:00'); return d.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}); }
+function addDays(iso,n){ if(!iso) return ''; var d=new Date(iso+'T12:00:00'); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
+function addMonths(iso,n){ if(!iso) return ''; var p=iso.split('-'), y=+p[0], m=+p[1]-1+n, day=+p[2];
+  var ty=y+Math.floor(m/12), tm=((m%12)+12)%12, last=new Date(ty,tm+1,0).getDate();
+  return ty+'-'+('0'+(tm+1)).slice(-2)+'-'+('0'+Math.min(day,last)).slice(-2); }
+function step(iso,freq,k){ return freq==='monthly'?addMonths(iso,k):addDays(iso,(freq==='weekly'?7:14)*k); }
+var WORDS=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen'];
+function nw(n){ return (n>=0&&n<WORDS.length)?WORDS[n]+' ('+n+')':String(n); }
+function today(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function setStatus(msg,type){ var s=$('status'); s.className='status show '+type; s.innerHTML=msg; }
+function rpc(name,body){
+  return fetch(SUPA+'/rpc/'+name,{method:'POST',headers:{'apikey':ANON,'Authorization':'Bearer '+ANON,'Content-Type':'application/json'},body:JSON.stringify(body)})
+   .then(function(r){ return r.text().then(function(t){ var j=null; try{ j=JSON.parse(t);}catch(e){} if(!r.ok) throw new Error((j&&(j.message||j.hint))||t); return j; }); });
+}
+
+// ------------------------------------------------------------
+// DEAL STATE
+// ------------------------------------------------------------
+var rows = [];          // {label, kind, due, amount, paid, qc, paid_at, locked}
+var quickCharges = [];  // from lookup
+
+function dealType(){ return $('dealType').value; }           // program | selfpaced | dfy
+function region(){ return $('region').value; }
+function cur(){ return PRICES[region()].cur; }
+function selectedPrograms(){
+  if(dealType()!=='program') return [];
+  var out=[];
+  for(var i=1;i<=3;i++){ var c=$('prog'+i).value; if(c && out.map(function(p){return p.code;}).indexOf(c)<0) out.push({code:c, start:$('start'+i).value}); }
+  return out;
+}
+function firstStart(){ var p=selectedPrograms(); if(p.length) return p[0].start; return dealType()==='selfpaced'?$('startSP').value:''; }
+
+function refreshForm(){
+  var t=dealType();
+  $('programsPanel').style.display = t==='program'?'block':'none';
+  $('spStartWrap').style.display = t==='selfpaced'?'block':'none';
+  $('prog2wrap').style.display = $('prog1').value ? 'grid':'none';
+  $('prog3wrap').style.display = ($('prog1').value && $('prog2').value) ? 'grid':'none';
+  if(!$('prog2').value){ $('prog3').value=''; }
+  var p=selectedPrograms();
+  $('bundleNote').textContent = p.length>1 ? (p.length+' programs: '+p.map(function(x){return PROGRAMS[x.code].short;}).join(' + ')+'. The done-for-you resume and LinkedIn rewrite is included. The first program carries every payment; the others are delivery only.') : '';
+  $('currencyShow').value = cur();
+}
+
+// Defaults for the chosen deal: total, deposit, number of installments, frequency
+function defaults(){
+  var P=PRICES[region()], t=dealType(), n=selectedPrograms().length;
+  if(t==='dfy') return {total:P.dfy, dep:0, depParts:1, count:2, freq:'monthly'};
+  if(t==='selfpaced') return {total:P.selfpaced, dep:region()==='AF'?0:200, depParts:1, count:region()==='AF'?3:6, freq:region()==='AF'?'monthly':'biweekly'};
+  if(n>=3) return {total:P.three, dep:P.dep3, depParts:1, count:9, freq:'monthly'};
+  if(n===2) return {total:P.two, dep:P.dep2, depParts:1, count:9, freq:'monthly'};
+  if(region()==='AF') return {total:P.one, dep:0, depParts:1, count:5, freq:'monthly'};
+  return {total:P.one, dep:P.dep1, depParts:1, count:6, freq:'biweekly'};
+}
+function applyDefaults(){
+  var d=defaults();
+  $('total').value=d.total; $('depTotal').value=d.dep; $('depParts').value=d.depParts; $('instCount').value=d.count; $('freq').value=d.freq;
+  buildSchedule();
+}
+
+// First installment date: bundles one month after the start, single programs 3 days before the start,
+// DFY on the effective date.
+function firstInstDate(){
+  var t=dealType(), s=firstStart(), eff=$('effDate').value||today(), n=selectedPrograms().length;
+  if(t==='dfy') return eff;
+  if(!s) return '';
+  if(n>=2) return addMonths(s,1);
+  return addDays(s,-3);
+}
+
+function buildSchedule(){
+  var total=num($('total').value), dep=num($('depTotal').value), parts=Math.max(1,parseInt($('depParts').value,10)||1),
+      count=Math.max(0,parseInt($('instCount').value,10)||0), freq=$('freq').value, eff=$('effDate').value||today();
+  rows=[];
+  if(dep>0){ for(var i=0;i<parts;i++) rows.push({kind:'deposit', due:addDays(eff,14*i), amount:0, paid:false, qc:null, locked:false}); }
+  var f=firstInstDate();
+  for(var k=0;k<count;k++) rows.push({kind:'installment', due:f?step(f,freq,k):'', amount:0, paid:false, qc:null, locked:false});
+  resplit(); relabel(); renderRows();
+}
+function relabel(){
+  var dn=rows.filter(function(r){return r.kind==='deposit';}).length, inn=rows.filter(function(r){return r.kind==='installment';}).length, di=0, ii=0;
+  rows.forEach(function(r){ if(r.kind==='deposit'){ di++; r.label = dn>1?('Deposit '+di+' of '+dn):'Deposit'; } else { ii++; r.label = inn>1?('Installment '+ii+' of '+inn):'Payment in full'; } });
+}
+// Even split inside each group (deposit, installments); edited rows keep their amount, rounding lands on the last free row.
+function resplit(){
+  var total=num($('total').value), dep=num($('depTotal').value);
+  [['deposit',dep],['installment',r2(total-dep)]].forEach(function(g){
+    var grp=rows.filter(function(r){return r.kind===g[0];}); if(!grp.length) return;
+    var fixed=grp.filter(function(r){return r.locked||r.paid;}), free=grp.filter(function(r){return !(r.locked||r.paid);});
+    var left=r2(g[1]-fixed.reduce(function(s,r){return s+num(r.amount);},0)); if(!free.length) return;
+    var each=Math.floor(left/free.length);
+    free.forEach(function(r,i){ r.amount = i===free.length-1 ? r2(left-each*(free.length-1)) : each; });
+  });
+}
+function renderRows(){
+  var c=cur(), html='';
+  rows.forEach(function(r,i){
+    html+='<tr class="'+(r.paid?'paid':'')+'"><td>'+(i+1)+'</td>'+
+      '<td><input type="text" value="'+esc(r.label)+'" data-i="'+i+'" data-f="label"></td>'+
+      '<td><select data-i="'+i+'" data-f="kind"><option value="deposit"'+(r.kind==='deposit'?' selected':'')+'>Deposit</option><option value="installment"'+(r.kind==='installment'?' selected':'')+'>Installment</option></select></td>'+
+      '<td><input type="date" value="'+esc(r.due)+'" data-i="'+i+'" data-f="due"></td>'+
+      '<td><input type="number" step="0.01" value="'+r.amount+'" data-i="'+i+'" data-f="amount" class="'+(r.locked?'locked':'')+'"></td>'+
+      '<td style="text-align:center"><input type="checkbox" data-i="'+i+'" data-f="paid"'+(r.paid?' checked':'')+(r.qc?' disabled':'')+'>'+(r.qc?'<div class="mini">Quick charge</div>':'')+'</td>'+
+      '<td class="acts"><button type="button" class="ghost" data-i="'+i+'" data-a="fill" title="Recalculate every following date from this row, at the chosen frequency">Fill from here</button>'+
+      '<button type="button" class="ghost" data-i="'+i+'" data-a="del" title="Remove this row">&times;</button></td></tr>';
+  });
+  $('schedRows').innerHTML=html;
+  var sum=r2(rows.reduce(function(s,r){return s+num(r.amount);},0)), total=num($('total').value);
+  $('schedSum').textContent=money(sum,c);
+  var g=$('guard');
+  if(Math.abs(sum-total)>0.005){ g.className='guard bad'; g.textContent='The rows add up to '+money(sum,c)+', the total is '+money(total,c)+'. Difference: '+money(r2(total-sum),c)+'.'; }
+  else { g.className='guard good'; g.textContent='Balanced: the rows add up to the total.'; }
+}
+function onRowEdit(e){
+  var t=e.target, i=+t.getAttribute('data-i'), f=t.getAttribute('data-f'); if(isNaN(i)||!f) return;
+  var r=rows[i];
+  if(f==='amount'){ r.amount=r2(num(t.value)); r.locked=true; resplit(); }
+  else if(f==='paid'){ r.paid=t.checked; if(r.paid && !r.paid_at) r.paid_at=today(); resplit(); }
+  else if(f==='kind'){ r.kind=t.value; relabel(); resplit(); }
+  else if(f==='due'){ r.due=t.value; }
+  else if(f==='label'){ r.label=t.value; return; }
+  renderRows();
+}
+function onRowAction(e){
+  var b=e.target.closest('button'); if(!b) return; var i=+b.getAttribute('data-i'), a=b.getAttribute('data-a');
+  if(a==='del'){ rows.splice(i,1); relabel(); resplit(); renderRows(); }
+  if(a==='fill'){ var base=rows[i].due, freq=$('freq').value; if(!base) return; var k=1;
+    for(var j=i+1;j<rows.length;j++){ if(rows[j].paid) continue; rows[j].due=step(base,freq,k++); } renderRows(); }
+}
+function addRow(){
+  var last=rows.length?rows[rows.length-1]:null;
+  rows.push({kind:'installment', due:last&&last.due?step(last.due,$('freq').value,1):'', amount:0, paid:false, qc:null, locked:false});
+  relabel(); resplit(); renderRows();
+}
+
+// ------------------------------------------------------------
+// LOOKUP: existing person, engagements, paid Quick charges
+// ------------------------------------------------------------
+function lookup(){
+  var email=$('email').value.trim(); if(!email){ setStatus('Enter the client email first.','error'); return; }
+  setStatus('Looking up '+esc(email)+'...','info');
+  rpc('agreement_lookup',{p_key:GENERATOR_KEY,p_email:email}).then(function(res){
+    var out=[];
+    if(res.client){
+      out.push('<b>Existing client:</b> '+esc((res.client.first_name||'')+' '+(res.client.last_name||''))+', '+esc(res.client.language||'')+', '+esc(res.client.currency||'')+(res.client.has_stripe_customer?', Stripe customer on file':', no Stripe customer yet'));
+      if(!$('firstName').value) $('firstName').value=res.client.first_name||'';
+      if(!$('lastName').value) $('lastName').value=res.client.last_name||'';
+      if(!$('phone').value) $('phone').value=res.client.phone||'';
+      if(res.client.language) $('language').value=res.client.language;
+    } else out.push('<b>New client.</b> The client record is created when you save the deal.');
+    (res.engagements||[]).forEach(function(e){ out.push('Engagement: '+esc(e.product)+' ('+esc(e.product_name||'')+'), '+esc(e.billing_mode)+(e.subscription?' '+esc(e.subscription):'')+(e.start?', start '+esc(e.start):'')+(e.paid_rows?', '+e.paid_rows+' payment(s) already recorded (kept)':'')); });
+    quickCharges=res.quick_charges||[];
+    quickCharges.forEach(function(q,i){ out.push('Quick charge paid: <b>'+money(q.amount,q.currency)+'</b> on '+esc(String(q.paid_at).slice(0,10))+(q.card?' ('+esc(q.card)+')':'')+' <button type="button" class="ghost" onclick="useQC('+i+')">Use as deposit payment</button>'); });
+    if(!quickCharges.length) out.push('No Quick charge payment waiting for a deal.');
+    $('lookupOut').innerHTML=out.join('<br>'); $('lookupOut').style.display='block';
+    setStatus('Lookup done.','ok');
+  }).catch(function(e){ setStatus('Lookup error: '+esc(e.message),'error'); });
+}
+function useQC(i){
+  var q=quickCharges[i]; if(!q) return;
+  if(rows.some(function(r){return r.qc===q.id;})) return;
+  var r=rows.find(function(x){return x.kind==='deposit' && !x.paid;});
+  if(!r){ r={kind:'deposit'}; rows.unshift(r); }
+  r.amount=r2(q.amount); r.paid=true; r.qc=q.id; r.paid_at=String(q.paid_at).slice(0,10); r.due=r.paid_at; r.locked=true;
+  // the deposit total grows if this payment is larger than what was planned
+  var depSum=rows.filter(function(x){return x.kind==='deposit';}).reduce(function(s,x){return s+(x.paid||x.locked?num(x.amount):0);},0);
+  if(depSum>num($('depTotal').value)) $('depTotal').value=depSum;
+  relabel(); resplit(); renderRows();
+}
+
+// ------------------------------------------------------------
+// AGREEMENT DOCUMENT
+// ------------------------------------------------------------
+var DOC_CSS = "<style>\n:root{\n  --green:#2D6A4F;--green-deep:#1f4d39;--green-light:#52B788;--green-pale:#D8F3DC;\n  --gold:#C9A84C;--gold-pale:#FFF8E7;\n  --bg:#F5F4F0;--text:#1A1A1A;--text-muted:#6B6B6B;--border:#E8E4DC;\n}\n*{box-sizing:border-box;margin:0;padding:0}\nhtml,body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;line-height:1.65;font-size:14px}\n.page{max-width:8.5in;margin:0 auto;background:white;padding:0;box-shadow:0 8px 24px rgba(0,0,0,.06)}\n.cover{min-height:10in;padding:0.9in 0.85in;display:flex;flex-direction:column;page-break-after:always;position:relative;background:white}\n.cover-topbar{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--text-muted);letter-spacing:.05em;padding-bottom:14px;border-bottom:1px solid var(--border);margin-bottom:0.5in}\n.cover-topbar .brand{font-weight:600;color:var(--green)}\n.cover-eyebrow{font-size:11px;letter-spacing:.32em;color:var(--gold);font-weight:700;text-transform:uppercase;margin-bottom:14px}\n.cover-title{font-family:'Cormorant Garamond',serif;font-size:46px;font-weight:600;color:var(--green);line-height:1.1;letter-spacing:.01em;margin-bottom:18px}\n.cover-subtitle{font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:500;color:var(--text);line-height:1.3;margin-bottom:8px}\n.cover-tagline{font-size:14px;color:var(--text-muted);margin-bottom:0.6in}\n.cover-rule{width:90px;height:3px;background:var(--gold);margin:0.4in 0}\n.cover-meta{display:grid;grid-template-columns:1fr 1fr;gap:0.5in;margin-top:auto;padding-top:0.4in}\n.cover-meta-block .label{font-size:10px;letter-spacing:.18em;color:var(--gold);font-weight:700;text-transform:uppercase;margin-bottom:10px}\n.cover-meta-block .name{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:600;color:var(--green);line-height:1.25;margin-bottom:4px}\n.cover-meta-block .role{font-size:13px;color:var(--text);line-height:1.5}\n.cover-meta-block .creds{font-size:12px;color:var(--text-muted);margin-top:2px}\n.body-section{padding:0.7in 0.85in;position:relative}\n.body-section + .body-section{border-top:1px solid transparent}\n.body-section.page-break{page-break-before:always}\n.section-eyebrow{font-size:10px;letter-spacing:.2em;color:var(--gold);font-weight:700;text-transform:uppercase;margin-bottom:8px}\n.section-title{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:600;color:var(--green);line-height:1.2;margin-bottom:6px}\n.section-divider{width:60px;height:2px;background:var(--gold);margin-bottom:18px;margin-top:8px}\n.intro-block{background:var(--gold-pale);border-left:3px solid var(--gold);padding:18px 22px;border-radius:6px;margin-bottom:24px;font-size:13.5px}\n.party-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:18px 0 28px 0}\n.party-card{background:white;border:1px solid var(--border);border-radius:8px;padding:18px 20px}\n.party-card .label{font-size:10px;letter-spacing:.18em;color:var(--gold);font-weight:700;text-transform:uppercase;margin-bottom:8px}\n.party-card .value{font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:600;color:var(--green);line-height:1.3}\n.party-card .sub{font-size:13px;color:var(--text);margin-top:4px}\n.dates-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:32px}\n.date-card{background:var(--green-pale);border:1px solid #B9D9C5;border-radius:8px;padding:16px 18px}\n.date-card .label{font-size:10px;letter-spacing:.18em;color:var(--green-deep);font-weight:700;text-transform:uppercase;margin-bottom:6px}\n.date-card .value{font-family:'Cormorant Garamond',serif;font-size:18px;font-weight:600;color:var(--green-deep);line-height:1.3}\nh2.section-h{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:600;color:var(--green);margin:28px 0 8px 0;page-break-after:avoid}\nh2.section-h:first-child{margin-top:0}\n.h-rule{width:40px;height:2px;background:var(--gold);margin-bottom:14px}\n.section-body p{margin-bottom:10px}\n.section-body strong{color:var(--text);font-weight:600}\n.section-body ul{margin:8px 0 14px 22px;padding:0}\n.section-body li{margin-bottom:6px;line-height:1.6}\n.fee-block{background:white;border:1.5px solid var(--green);border-radius:10px;padding:22px 26px;margin:18px 0}\n.fee-block .total-row{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--border);padding-bottom:14px;margin-bottom:14px}\n.fee-block .total-label{font-size:13px;letter-spacing:.05em;color:var(--text-muted);text-transform:uppercase;font-weight:600}\n.fee-block .total-value{font-family:'Cormorant Garamond',serif;font-size:30px;color:var(--green);font-weight:600}\n.fee-block .install-row{display:flex;justify-content:space-between;font-size:13.5px;line-height:1.6}\n.fee-block .install-row + .install-row{margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}\n.fee-block .install-row strong{color:var(--green-deep)}\n.guarantee-block{background:var(--green-pale);border-left:4px solid var(--green);padding:20px 24px;border-radius:6px;margin:18px 0;font-size:13.5px}\n.guarantee-block .label{font-size:10px;letter-spacing:.2em;color:var(--green-deep);font-weight:700;text-transform:uppercase;margin-bottom:8px}\n.guarantee-block p{margin-bottom:10px}\n.guarantee-block p:last-child{margin-bottom:0}\n.signature-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:18px}\n.sig-card{border:1px solid var(--border);border-radius:8px;padding:18px 20px;background:#FAFAF7}\n.sig-card .label{font-size:10px;letter-spacing:.18em;color:var(--gold);font-weight:700;text-transform:uppercase;margin-bottom:14px}\n.sig-card .party-name{font-family:'Cormorant Garamond',serif;font-size:16px;font-weight:600;color:var(--green);margin-bottom:14px}\n.sig-line{display:block;font-size:12px;color:var(--text-muted);border-bottom:1px solid var(--text-muted);padding:14px 0 4px 0;margin-bottom:6px}\n.sig-line strong{color:var(--text);font-weight:600;font-size:12px;letter-spacing:.05em;text-transform:uppercase}\n.doc-footer{border-top:1px solid var(--border);padding:14px 0.85in;font-size:10px;color:var(--text-muted);display:flex;justify-content:space-between;letter-spacing:.04em}\n.doc-footer .left{font-weight:600;color:var(--green)}\n.protocol-cover{min-height:6in;padding:1.4in 0.85in 1.2in 0.85in;page-break-before:always;page-break-after:always;text-align:center;background:white;display:flex;flex-direction:column;justify-content:center;align-items:center}\n.protocol-cover .eyebrow{font-size:11px;letter-spacing:.32em;color:var(--gold);font-weight:700;text-transform:uppercase;margin-bottom:18px}\n.protocol-cover .title{font-family:'Cormorant Garamond',serif;font-size:42px;font-weight:600;color:var(--green);line-height:1.15;margin-bottom:14px;letter-spacing:.01em}\n.protocol-cover .subtitle{font-family:'DM Sans',sans-serif;font-size:14px;color:var(--text-muted);margin-bottom:0.4in}\n.protocol-cover .rule{width:80px;height:3px;background:var(--gold)}\n.protocol-cover .desc{max-width:5in;font-size:13.5px;color:var(--text);line-height:1.7;margin-top:0.3in}\n@media print{\n  html,body{background:white;font-size:10.5pt}\n  body{padding:0;margin:0}\n  .page{box-shadow:none;max-width:none;width:100%}\n  .body-section{padding:0.55in 0.6in 0.5in 0.6in}\n  .cover{padding:0.6in 0.6in;min-height:9.5in}\n  .protocol-cover{padding:1in 0.6in;min-height:5in}\n  .doc-footer{padding:8px 0.6in;font-size:8.5pt}\n  .fee-block,.guarantee-block,.intro-block,.party-card,.date-card,.sig-card,.party-grid,.dates-grid,.signature-grid{page-break-inside:avoid}\n  h2.section-h{page-break-after:avoid}\n  .section-title{page-break-after:avoid}\n  h2.section-h + .h-rule{page-break-after:avoid}\n  .h-rule{page-break-after:avoid}\n  .h-rule + .guarantee-block,.h-rule + .signature-grid,.h-rule + .fee-block{page-break-before:avoid}\n  .keep-together{page-break-inside:avoid}\n  @page{size:Letter;margin:0.7in 0.4in 0.55in 0.4in;\n    @top-right{content:\"{{PRINT_TIMESTAMP}}\";font-family:'DM Sans',sans-serif;font-size:8.5pt;color:#9A9A9A;letter-spacing:0.02em;padding-top:0.15in}\n    @top-left{content:\"\"}@top-center{content:\"\"}@bottom-left{content:\"\"}@bottom-center{content:\"\"}@bottom-right{content:\"\"}}\n  p{orphans:3;widows:3}\n}\n</style>\n";
+
+function h2(t,brk){ return '<h2 class="section-h"'+(brk?' style="page-break-before:always"':'')+'>'+t+'</h2><div class="h-rule"></div>'; }
+function ul(items){ return '<ul>'+items.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ul>'; }
+function bundleName(progs){ return progs.length+' Certs Bundle | '+progs.map(function(p){return PROGRAMS[p.code].short;}).join(' + '); }
+
+function scheduleTable(d){
+  var th='text-align:left;padding:7px 10px;border-bottom:1.5px solid #2D6A4F;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#1f4d39;';
+  var td='padding:7px 10px;border-bottom:1px solid #E8E4DC;font-size:13px;';
+  var body=d.rows.map(function(r){
+    return '<tr><td style="'+td+'">'+esc(r.label)+'</td><td style="'+td+'">'+(r.due?esc(longDate(r.due)):'')+'</td><td style="'+td+'text-align:right">'+esc(money(r.amount,d.cur))+'</td><td style="'+td+'">'+(r.paid?'Received':'Scheduled')+'</td></tr>';
+  }).join('');
+  return '<div class="keep-together" style="page-break-inside:avoid;margin:16px 0 18px 0;"><p style="margin-bottom:6px"><strong>Payment Schedule</strong></p>'+
+    '<table style="width:100%;border-collapse:collapse;"><thead><tr><th style="'+th+'">Payment</th><th style="'+th+'">Due Date</th><th style="'+th+'text-align:right">Amount</th><th style="'+th+'">Status</th></tr></thead><tbody>'+body+
+    '<tr><td style="'+td+'font-weight:600" colspan="2">Total</td><td style="'+td+'text-align:right;font-weight:600">'+esc(money(d.total,d.cur))+'</td><td style="'+td+'"></td></tr></tbody></table></div>';
+}
+
+// Payment terms shared by every agreement
+function paymentTerms(d){
+  var s='';
+  s+='<div class="fee-block"><div class="total-row"><span class="total-label">Total Investment</span><span class="total-value">'+esc(money(d.total,d.cur))+'</span></div>'+
+     '<div class="install-row"><span>Number of payments</span><strong>'+d.rows.length+'</strong></div>'+
+     '<div class="install-row"><span>Received to date</span><strong>'+esc(money(d.paidSum,d.cur))+'</strong></div></div>';
+  s+='<p>The total investment above is payable according to the payment schedule below. All amounts include applicable sales taxes and are payable in '+d.cur+'.</p>';
+  s+=scheduleTable(d);
+  s+='<p><strong>Payment method and automatic charges.</strong> The card used to pay the deposit is stored securely by Stripe, our payment processor, for the remaining payments under this Agreement. Stripe encrypts the card details; the Consultant never sees or keeps the full card number. Every payment in the schedule above, including the first installment, is charged automatically to that card on its due date. No action is required from the Client. The Client may replace this card at any time through the secure card update link provided by the Consultant; the new card is then used for all remaining payments. By signing this Agreement, the Client authorizes these automatic charges for the amounts and on the dates shown in the schedule, including any retry of a failed payment during the grace period.</p>';
+  if(d.type!=='dfy'){
+    s+='<p><strong>Program access.</strong> Course access and the first coaching session are released once every payment due on or before the program start date has been received'+(d.type==='program'?' and the onboarding session is booked':'')+'. If such a payment is still unpaid on the start date, the start date moves to the next available date.</p>';
+  }
+  s+='<p><strong>Advance reminders.</strong> A reminder is sent 3 days before each scheduled automatic charge, and again 1 day before, so the Client has notice before any charge occurs.</p>';
+  s+='<p><strong>Grace period.</strong> A 10-day grace period applies to any missed or failed payment, running from the payment due date. During this period the card on file is retried automatically, and the Client receives a secure link to complete the payment with the same card or another one. This is a single 10-day window; suspension follows if the account is not current by the end of it.</p>';
+  s+='<p><strong>Account suspension for non-payment.</strong> If the account is not current 10 days after the due date, the account is suspended. Suspension includes loss of access to Client portals and pausing of all coaching sessions until the account is brought current.</p>';
+  s+='<p><strong>Suspension and remaining payments.</strong> While an account is suspended, any remaining scheduled payments are paused and no further automatic charges are attempted. The schedule resumes once the account is brought current, and the remaining due dates shift forward by the length of the suspension.</p>';
+  s+='<p><strong>Reinstatement fee.</strong> A $50 administration fee applies to reinstate portal access once the account becomes current.</p>';
+  if(d.type==='program' && d.progs.length>1){
+    s+='<p><strong>Bundle payments.</strong> The fees cover the full bundle as one engagement. Payments follow the schedule above whatever the progress of each program, and the full bundle amount remains owed once the first program has started, including if the Client stops before completing the later programs.</p>';
+  }
+  s+='<p>Payment obligations remain binding once the program has commenced. All payments are non-refundable due to the strategic and advisory nature of the services'+(d.anyGuarantee?', except as provided under the guarantee section of this Agreement':'')+'.</p>';
+  if(d.type==='program'){
+    s+='<div class="intro-block"><strong>Corporate-funded engagements.</strong> Where the program is funded by the Client&rsquo;s employer or sponsoring organization under a purchase order, the payment terms in this section are superseded by the terms of the applicable purchase order. Payment scheduling, invoicing, and payment timing follow the purchase order rather than the automatic payment structure described above.</div>';
+  }
+  return s;
+}
+
+function cover(eyebrow,title,tagline,d){
+  return '<section class="cover"><div class="cover-topbar"><div class="brand">Ascend Leadership Group</div><div>Service Agreement</div></div>'+
+    '<div class="cover-eyebrow">'+eyebrow+'</div><div class="cover-title">'+title+'</div><div class="cover-subtitle">Service Agreement</div><div class="cover-tagline">'+tagline+'</div><div class="cover-rule"></div>'+
+    '<div class="cover-meta"><div class="cover-meta-block"><div class="label">Prepared for</div><div class="name">'+esc(d.name)+'</div><div class="role">Client</div></div>'+
+    '<div class="cover-meta-block"><div class="label">Prepared by</div><div class="name">Christian Dimene</div><div class="role">Founder &amp; Principal Consultant</div><div class="creds">CMRP, CAMA, PMP, PSM</div><div class="creds">The Certify Hub International Inc.</div></div></div></section>';
+}
+function opening(title,intro,dates,d){
+  var dg=dates.map(function(x){ return '<div class="date-card"><div class="label">'+x[0]+'</div><div class="value">'+esc(x[1])+'</div></div>'; }).join('');
+  return '<div class="section-eyebrow">Service Agreement</div><h1 class="section-title">'+title+'</h1><div class="section-divider"></div>'+
+    '<div class="intro-block">'+intro+'</div>'+
+    '<div class="party-grid"><div class="party-card"><div class="label">Consultant</div><div class="value">The Certify Hub International Inc.</div><div class="sub">Operating as Ascend Leadership Group</div></div>'+
+    '<div class="party-card"><div class="label">Client</div><div class="value">'+esc(d.name)+'</div></div></div>'+
+    '<div class="dates-grid">'+dg+'</div>';
+}
+function closingSections(n,d,termination){
+  var s='';
+  s+=h2((n++)+'. Limitation of Liability')+'<p>To the maximum extent permitted by law, the Consultant&rsquo;s total liability under this Agreement shall not exceed the total fees paid by the Client.'+(d.type==='dfy'?' The Consultant does not guarantee any specific job-search outcome, interview, or offer resulting from the repositioning work.':'')+'</p>';
+  s+=h2((n++)+'. Termination')+'<p>'+termination+'</p>';
+  s+=h2((n++)+'. Governing Law')+'<p>This Agreement shall be governed by and construed in accordance with the laws of the Province of Ontario, Canada, without regard to conflict of law principles.</p>';
+  s+=h2((n++)+'. Entire Agreement')+'<p>This Agreement constitutes the entire agreement between the parties and supersedes all prior discussions. Any modifications must be in writing and signed by both parties.</p>';
+  s+='<div class="keep-together">'+h2((n++)+'. Signatures')+
+    '<div class="signature-grid"><div class="sig-card"><div class="label">Consultant</div><div class="party-name">The Certify Hub International Inc.</div><div class="sig-line"><strong>Signature</strong></div><div class="sig-line"><strong>Name</strong></div><div class="sig-line"><strong>Title</strong></div><div class="sig-line"><strong>Date</strong></div></div>'+
+    '<div class="sig-card"><div class="label">Client</div><div class="party-name">'+esc(d.name)+'</div><div class="sig-line"><strong>Signature</strong></div><div class="sig-line"><strong>Name</strong></div><div class="sig-line"><strong>Date</strong></div></div></div></div>';
+  return s;
+}
+function footer(t){ return '<div class="doc-footer"><div class="left">Ascend Leadership Group</div><div>'+t+'</div></div>'; }
+
+// ---- Guarantee text per program ----
+function guaranteeBlock(p,label){
+  if(p.guarantee==='pass'){
+    return '<div class="guarantee-block"><div class="label">'+label+'</div><p>The Consultant offers a conditional pass guarantee under the following terms:</p>'+
+      '<p>If the Client completes all required program activities as defined in the Program Operating Protocol, including all weekly modules, assignments, quizzes, mini-projects, mock exams, and coaching sessions, and does not pass the '+p.exam+' on their first attempt, the Consultant will provide one of the following at the Client&rsquo;s choice: (a) a full refund of all fees paid to the Consultant for this program, excluding exam registration fees paid directly to '+p.bodyShort+'; or (b) continued preparation support at no additional cost until the Client passes the exam.</p>'+
+      '<p>This guarantee is void if the Client fails to meet the participation requirements defined in the Program Operating Protocol. The Client must notify the Consultant within 30 days of a failed exam result to invoke this guarantee.</p></div>';
+  }
+  if(p.guarantee==='resit'){
+    return '<div class="guarantee-block"><div class="label">'+label+'</div><p>The Consultant offers a conditional resit guarantee under the following terms:</p>'+
+      '<p>If the Client completes all required program activities as defined in the Program Operating Protocol, including all weekly modules, assignments, quizzes, '+(p.code==='PMP'?'Project Incubator cases, ':'mini-projects, ')+'the '+p.simCount+' exam simulators with a minimum average score of 80%, and the required coaching sessions, and does not pass the '+p.exam+' on their first attempt, the Consultant will coach the Client through one (1) resit at no additional coaching cost. The coached resit includes a targeted review of the weak areas shown by the exam result and renewed access to the exam simulators until the resit.</p>'+
+      '<p>The exam re-registration fee charged by '+p.body+' remains the Client&rsquo;s responsibility. The guarantee does not include a refund of fees. It is void if the Client fails to meet the participation requirements defined in the Program Operating Protocol. The Client must notify the Consultant within 30 days of a failed exam result to invoke this guarantee.</p></div>';
+  }
+  return '<div class="guarantee-block"><div class="label">'+label+'</div><p>No guarantee applies to this program. A certificate of completion is issued by Ascend Leadership Group once the Client has completed every weekly deliverable and the final applied project defined in the Program Operating Protocol.</p></div>';
+}
+
+// ---- Annex A per program ----
+function annex(p,idx,total){
+  var tag = total>1 ? 'Annex A-'+idx : 'Annex A';
+  var pre = p.cert;
+  var s='<section class="protocol-cover"><div class="eyebrow">'+tag+', Version 3.0</div><div class="title">Program Operating Protocol</div><div class="subtitle">'+esc(p.full)+'</div><div class="rule"></div>'+
+    '<div class="desc">The Program Operating Protocol that follows defines the operating structure of the '+esc(p.full)+'. Approval of this document formally initiates the engagement.</div></section>';
+  s+='<section class="body-section"><div class="section-eyebrow">'+tag+'</div><h1 class="section-title">Program Operating Protocol: '+esc(p.short)+'</h1><div class="section-divider"></div><div class="section-body">';
+  s+=h2('1. Purpose of This Document')+'<p>This document defines the operating structure of the <strong>'+esc(p.full)+'</strong>.</p>';
+  if(pre){
+    s+='<p>This engagement is a structured certification preparation and professional capability development process designed to prepare the Client to successfully pass the '+p.exam+' and strengthen applied '+p.field+' competence.</p>'+
+      '<p>'+p.short+' success is not based on memorization alone. It requires:</p>'+ul(['Conceptual clarity across '+p.domains,'Practical application ability','Pattern recognition under exam conditions','Structured preparation discipline'])+'<p>This system is designed to build those elements systematically.</p>';
+  } else {
+    s+='<p>This engagement is a structured, hands-on mentorship designed to build applied '+p.field+' capability, with practical work in a CMMS. It leads to a certificate of completion issued by Ascend Leadership Group, not to an external certification exam.</p>';
+  }
+  s+=h2('2. Nature of the Engagement')+'<p>This is a structured '+(pre?p.short+' certification preparation system':'mentorship program')+'. It is:</p>'+
+    ul(['A defined, week-by-week framework over '+nw(p.weeks)+' weeks','Competency-based and application-driven','Built around '+(pre?p.domains:'real planning and scheduling work'),'Focused on '+(pre?'exam readiness and professional strengthening':'applied capability and measurable results')])+
+    '<p>This engagement is not:</p>'+ul(['A passive training course',pre?'A shortcut exam solution':'A software training course limited to CMMS screens',pre?'An unconditional guarantee of certification: any guarantee is conditional on meeting the requirements set out in this Annex':'A certification exam preparation','A job placement service','An open-ended mentoring arrangement']);
+  s+=h2('3. Program Philosophy')+'<p>The program operates on one principle: '+(pre?p.short+' mastery':'planning and scheduling mastery')+' is built through structured repetition, applied understanding, and disciplined execution. The program strengthens:</p>'+ul(p.strengthens)+
+    '<p>The goal is not only '+(pre?'passing the exam':'completing the program')+' but emerging as a stronger '+p.field+' professional.</p>';
+  s+=h2('4. Structure of the Engagement')+'<p>The engagement runs for '+nw(p.weeks)+' weeks'+(p.code==='PMP'?': seven (7) weeks of content, including the Project Incubator, followed by five (5) weeks of exam preparation':'')+'. Each week follows a disciplined rhythm:</p>'+
+    ul(['Concept learning','Applied assignment completion',pre?'Knowledge reinforcement (quizzes)':'Hands-on CMMS practice',p.code==='PMP'?'Project Incubator decisions':(pre?'Mini-project application':'Applied project work'),'Coaching consolidation'])+
+    '<p>The final phases focus on:</p>'+ul(p.finalPhases)+'<p>Progression is deliberate. Execution is structured. Readiness is measurable.</p>';
+  if(p.code==='PMP'){
+    s+=h2('5. The Project Incubator')+'<p>The Project Incubator is a mandatory part of the program. The Client works through a simulated project manager inbox built from cases drawn from real projects. For each case, the Client decides what to do and explains why. Every decision is graded, and the feedback is used in coaching. The Incubator trains the judgment the PMP exam tests through situational questions.</p>';
+  }
+  var n = p.code==='PMP'?6:5;
+  s+=h2((n++)+'. Roles &amp; Responsibilities')+'<p><strong>The Consultant will:</strong></p>'+ul(['Provide a structured curriculum aligned to '+(pre?p.domains:'planning and scheduling best practice'),'Deliver clear learning pathways and assignments',pre?'Provide exam simulators and exam strategy guidance':'Review the applied work and give performance feedback','Conduct structured one-on-one '+(pre?'coaching':'mentorship')+' sessions','Maintain program structure and discipline'])+
+    '<p><strong>The Client agrees to:</strong></p>'+ul(['Complete all modules and assignments on schedule',pre?'Retake quizzes and exam simulators until minimum required scores are achieved':'Complete every applied deliverable','Apply corrective actions when weak areas are identified','Participate in scheduled sessions','Maintain program confidentiality'])+
+    '<p>Failure to meet these responsibilities does not extend the program duration'+(p.guarantee!=='none'?' but may affect eligibility for the guarantee as set out in this Annex':'')+'.</p>';
+  s+=h2((n++)+'. Communication Protocol')+ul(['All sessions are scheduled in advance, one at a time.','Deliverables and feedback are provided within defined timelines.','Questions should be consolidated and addressed during structured sessions or by email.','The first session is scheduled during the onboarding process, before the program start date.','At the end of each session, the Client and Consultant confirm the date and time of the next session.','If the Client has not completed the weekly activities before a scheduled session, the Client must notify the Consultant at least 24 hours in advance to reschedule.','Sessions cancelled with less than 24 hours notice or missed without notice count as attended sessions'+(p.guarantee!=='none'?' for guarantee eligibility purposes':'')+'.']);
+  s+=h2((n++)+'. Weekly Cadence')+'<p>The program operates on a fixed weekly cadence. Each week opens Monday, closes Sunday, and contains defined learning, practice, and evaluation actions. Assigned actions must be completed within the designated week. The program timeline does not automatically extend due to incomplete tasks.</p>'+
+    '<p>If the Client anticipates being unable to complete a week&rsquo;s activities due to vacation, travel, or work and family commitments, they must notify the Consultant at least 5 business days in advance. The Consultant will pause the sequence and resume it upon the Client&rsquo;s return. Unannounced pauses of more than two consecutive weeks'+(p.guarantee!=='none'?' may affect guarantee eligibility':' are not permitted')+'.</p>';
+  s+=h2((n++)+'. Confidentiality')+'<p>All professional discussions, performance data, '+(pre?'exam strategies, ':'')+'and proprietary materials shared during the program are confidential. The Consultant will not disclose Client information without written consent. The Client agrees not to distribute proprietary program materials outside the engagement.</p>';
+  if(p.guarantee==='none'){
+    s+=h2((n++)+'. Certificate of Completion')+'<p>The certificate of completion is issued once the Client has completed every weekly deliverable and the final applied project, and has attended the scheduled mentorship sessions, with no more than one session missed without notice.</p>';
+  } else {
+    var label = p.guarantee==='pass'?'Pass Guarantee':'Resit Guarantee';
+    s+=h2((n++)+'. Guarantee Eligibility Requirements')+'<p>The '+label+' is conditional on the Client meeting ALL of the following participation requirements:</p>'+
+      ul(['<strong>Module Completion:</strong> All weekly learning modules must be completed within their designated week. No more than one week of modules may remain incomplete at the end of the '+nw(p.window)+'-week coaching window.',
+          '<strong>Assignments'+(p.code==='PMP'?' and Project Incubator':' and Mini-Projects')+':</strong> '+p.projects,
+          '<strong>Exam Simulators:</strong> '+p.sims,
+          '<strong>Coaching Sessions:</strong> The Client must attend a minimum of '+p.minSessions+' out of '+p.sessions+' scheduled coaching sessions. Coaching sessions may not be skipped for more than two consecutive weeks without prior written notification to the Consultant.',
+          '<strong>Exam Timing:</strong> There is no deadline for the Client to sit the '+p.exam+'; it is recommended within '+nw(p.window)+' weeks of the program start date. The '+label+' applies to an exam sat within six (6) months of the program start date.',
+          '<strong>Notification of Failure:</strong> The Client must notify the Consultant of a failed exam result within 30 days to remain eligible for the guarantee.'])+
+      '<p><strong>Failure to meet any of the above requirements renders the '+label+' void.</strong></p>';
+  }
+  s+=h2((n++)+'. Commitment &amp; Approval')+'<p>By approving this Program Operating Protocol, the Client confirms understanding of the program structure, commitment to disciplined participation, and agreement to operate within the structured weekly model.</p>'+
+    '<div class="keep-together"><p><strong>Reviewed and Approved By</strong></p><div class="signature-grid"><div class="sig-card"><div class="label">Client Approval</div><div class="party-name">'+esc(currentDeal.name)+'</div><div class="sig-line"><strong>Name</strong></div><div class="sig-line"><strong>Date</strong></div><div class="sig-line"><strong>Signature</strong></div></div></div></div>';
+  s+='</div>'+footer(tag+', Program Operating Protocol | Confidential')+'</section>';
+  return s;
+}
+
+// ---- Program agreement (one program or a bundle) ----
+function programDoc(d){
+  var P=d.progs.map(function(x){ return PROGRAMS[x.code]; }), one=P.length===1, p0=P[0];
+  var names=P.map(function(p){return p.short;}).join(' + ');
+  var eyebrow = one ? p0.brand : (P.length+'-Certification Bundle');
+  var title = one ? p0.title : (names.replace(/&/g,'&amp;')+'<br>Certification Bundle');
+  var tagline = one ? (nw(p0.weeks).replace(/^\w/,function(c){return c.toUpperCase();})+'-Week Private '+(p0.cert?'Coaching':'Mentorship')+' Program'+(p0.guarantee==='pass'?' with Pass Guarantee':p0.guarantee==='resit'?' with Resit Guarantee':''))
+                    : (P.length+' private coaching programs delivered in sequence, with the done-for-you resume and LinkedIn rewrite included');
+  var docTitle = one ? esc(p0.full) : esc(bundleName(d.progs));
+  var dates=[['Effective Date',longDate(d.eff)]].concat(d.progs.map(function(x){ return [(one?'Program':PROGRAMS[x.code].short)+' Start Date', longDate(x.start)]; }));
+  var s='<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Service Agreement | '+esc(d.name)+' | Ascend Leadership Group</title><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">'+DOC_CSS.replace('{{PRINT_TIMESTAMP}}',esc(d.stamp))+'</head><body><div class="page">';
+  s+=cover(esc(eyebrow),title,esc(tagline),d);
+  s+='<section class="body-section">'+opening(docTitle,'This Service Agreement (&ldquo;Agreement&rdquo;) is entered into as of the Effective Date below, between the Consultant and the Client identified herein. The terms of this Agreement govern the provision of '+(one?esc(p0.full):'the '+esc(names)+' programs, delivered in sequence as one engagement')+'.',dates,d)+'<div class="section-body">';
+  var n=1;
+  // 1. Purpose
+  s+=h2((n++)+'. Purpose of Agreement')+'<p>This Agreement governs the provision of structured '+(P.some(function(p){return p.cert;})?'certification preparation and ':'')+'professional development services under '+(one?'the <strong>'+esc(p0.full)+'</strong>':'the following programs, delivered in this order: '+P.map(function(p,i){return '<strong>'+(i+1)+'. '+esc(p.full)+'</strong>';}).join('; '))+'.</p>'+
+    '<p>The purpose of this engagement is to '+P.map(function(p){ return p.cert?'prepare the Client for the '+p.exam:'build the Client&rsquo;s applied '+p.field+' capability'; }).join(', and to ')+', through structured learning, applied assignments, '+(P.some(function(p){return p.cert;})?'exam simulation, ':'')+'and guided one-on-one coaching.</p>'+
+    '<p>This Agreement does not create an employment relationship, partnership, or agency relationship between the parties.</p>';
+  // 2. Scope
+  s+=h2((n++)+'. Scope of Services',true);
+  P.forEach(function(p){ s+=(one?'<p>The program includes:</p>':'<p><strong>'+esc(p.full)+'</strong></p>')+ul(p.scope); });
+  if(!one) s+='<p><strong>Included with the bundle: done-for-you resume and LinkedIn rewrite</strong></p><p>The Consultant rewrites the Client&rsquo;s resume and LinkedIn profile, positioned toward the Client&rsquo;s target role, with one round of revisions. The rewrite is scheduled with the Client during the first program, once the Client has provided the current resume, access to or an export of the LinkedIn profile, and the target role(s).</p>';
+  s+='<p>Services are educational and advisory in nature. This engagement does not constitute recruiting services, employment placement services, legal advice, or financial advice'+(P.some(function(p){return p.cert;})?', or an unconditional guarantee of certification success: each guarantee is conditional on the requirements set out in the Annex for that program':'')+'. Outcomes depend on disciplined preparation and execution by the Client.</p>';
+  // 3. Duration and sequence
+  s+=h2((n++)+'. Program Duration'+(one?'':' and Sequence'));
+  P.forEach(function(p,i){
+    s+='<p>'+(one?'':'<strong>'+esc(p.short)+'.</strong> ')+'The program follows a structured weekly cadence beginning on its start date ('+esc(longDate(d.progs[i].start))+'), for a duration of '+nw(p.weeks)+' weeks. Reasonable and justifiable pauses are accepted and pause both the weekly structure and the live coaching cadence. The live coaching cadence remains available for up to '+nw(p.window)+' weeks from the program start date. Beyond that point, structured live coaching concludes, while the Client retains access to the learning portal'+(p.cert?' and exam simulators':'')+' along with email support. Learning portal access continues for twelve (12) months from the program start date'+(p.cert?'; exam simulator access continues until the Client achieves a successful result or twelve (12) months from the program start date, whichever comes first':'')+'.</p>';
+  });
+  if(!one) s+='<p><strong>Sequence.</strong> The programs are delivered one after the other in the order above. Each program after the first starts no later than three (3) months after the end of the previous program, on the start date shown in this Agreement or on another date agreed in writing within that limit.</p>';
+  s+='<p><strong>Rescheduling a start date.</strong> Before a program begins, the Client may move its start date up to two (2) times at no charge, to any available start date within three (3) months of the original start date. After two reschedules, any further change is by mutual arrangement with the Consultant. Rescheduling does not alter the fees, the payment schedule, or any other term of this Agreement.</p>';
+  // 4. Fees
+  s+=h2((n++)+'. Fees &amp; Payment Terms',true)+paymentTerms(d);
+  // 5. Client responsibilities
+  s+=h2((n++)+'. Client Responsibilities')+'<p>The Client agrees to:</p>'+ul(['Book the onboarding session before the program start date','Keep a valid card on file and make sure the funds are available on each payment date','Complete onboarding requirements promptly','Complete all assigned modules, quizzes, assignments'+(P.some(function(p){return p.cert;})?' and exam simulators':'')+', in the sequence defined in the Program Operating Protocol','Attend scheduled coaching sessions within the designated weekly window; sessions may not be skipped for more than two consecutive weeks without prior written notice','Apply corrective study actions when weaknesses are identified','Maintain confidentiality of proprietary program materials'])+
+    '<p>Readiness and outcomes depend substantially on the Client&rsquo;s participation, discipline, and execution.</p>';
+  // 6. Confidentiality
+  s+=h2((n++)+'. Confidentiality')+'<p>Both parties agree to maintain strict confidentiality of all personal and professional information exchanged during the program. This clause survives termination of the Agreement.</p>';
+  // 7. Guarantees
+  s+=h2((n++)+'. '+(one?(p0.guarantee==='pass'?'Pass Guarantee':p0.guarantee==='resit'?'Resit Guarantee':'Guarantee'):'Guarantees'));
+  P.forEach(function(p){ s+=guaranteeBlock(p, one?(p.guarantee==='pass'?'Pass Guarantee':p.guarantee==='resit'?'Resit Guarantee':'No guarantee'):(p.short+(p.guarantee==='pass'?': Pass Guarantee':p.guarantee==='resit'?': Resit Guarantee':': No guarantee'))); });
+  s+=closingSections(n,d, one?'This Agreement may be terminated by mutual written consent. Fees paid after commencement remain non-refundable.':'This Agreement may be terminated by mutual written consent. Once the first program has started, the full bundle amount remains owed as set out in Section 4, including if the Client stops before completing the later programs.');
+  s+='</div>'+footer('Service Agreement | Confidential')+'</section>';
+  P.forEach(function(p,i){ s+=annex(p,i+1,P.length); });
+  s+='</div></body></html>';
+  return s;
+}
+
+// ---- Self-paced agreement ----
+function selfPacedDoc(d){
+  var s='<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Service Agreement | '+esc(d.name)+' | Ascend Leadership Group</title><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">'+DOC_CSS.replace('{{PRINT_TIMESTAMP}}',esc(d.stamp))+'</head><body><div class="page">';
+  s+=cover('Maintenance &amp; Reliability Career Accelerator','CMRP Self-Paced<br>Preparation','Self-paced program with one coaching session',d);
+  s+='<section class="body-section">'+opening('CMRP Self-Paced Preparation','This Service Agreement (&ldquo;Agreement&rdquo;) is entered into as of the Effective Date below, between the Consultant and the Client identified herein. The terms of this Agreement govern the provision of self-paced CMRP examination preparation services.',[['Effective Date',longDate(d.eff)],['Program Start / Access Released',longDate(d.start)]],d)+'<div class="section-body">';
+  s+=h2('1. Purpose of Agreement')+'<p>This Agreement governs the provision of self-paced certification preparation services under the CMRP Self-Paced Preparation Program. The program gives the Client access to the same structure, courses, exam simulators and platform used by the Consultant&rsquo;s full-program clients, on a self-directed basis.</p><p>The purpose of this engagement is to support the Client&rsquo;s independent preparation for the CMRP examination through structured learning material, applied assignments, quizzes, mini-projects and exam simulators, together with one coaching session as described below.</p><p>This Agreement does not create an employment relationship, partnership, or agency relationship between the parties.</p>';
+  s+=h2('2. Scope of Services',true)+'<p>The program includes:</p>'+ul(['Access to the full program platform','Structured learning modules aligned with the five CMRP pillars','Courses, exercises and quizzes across every domain','Applied assignments and mini-projects','The exam simulators, as described in Section 3','Program communications by email, including week-open and week-close emails and important updates','Email support on program content, answered within 48 business hours','One (1) live, online coaching session of thirty (30) minutes, scheduled at a date of the Client&rsquo;s choosing','Access to the private Ascend Slack community'])+
+    '<p>This is a self-paced program. The Client decides when to study and how quickly to progress. The program follows a weekly email cadence as a structural guide, but unlike the complete program it is not actively monitored or managed, and it does not include pause and resume management, progress monitoring, or personalized enforcement of the weekly schedule.</p><p>For clarity, this program does not include:</p>'+
+    ul(['The pass guarantee, which remains with the complete program only','Weekly private coaching or any coaching beyond the single session described above','Personalized feedback on assignments','Priority support by phone','CMRP exam fees, which the Client pays directly to SMRP','Exam registration and booking support, available as an optional paid add-on (see Section 4)','Resume and LinkedIn analysis, and the positioning strategy session'])+
+    '<p>Services are educational and advisory in nature. This engagement does not constitute recruiting services, employment placement services, legal advice, or financial advice, and it does not guarantee certification success.</p>';
+  s+=h2('3. Program Access and Duration')+'<p>The program start date is '+esc(longDate(d.start))+'. Platform access is released on that date, provided all payments due on or before that date have been received in accordance with Section 4.</p><p>The program follows a structured weekly sequence, communicated by automated week-open and week-close emails. The Client progresses at their own rhythm and is responsible for their own time management, study consistency, and pacing.</p>'+
+    '<p><strong>Exam simulator access.</strong> Access to the exam simulators is granted upon the Client&rsquo;s request, and remains active for three (3) months from the date access is granted. It is recommended that the Client begin with the simulators after completing the activities of Week 0 through Week 4. The Client may extend simulator access beyond the three-month window for an additional fee, arranged separately.</p>'+
+    '<p><strong>Rescheduling the start date.</strong> Before platform access is released, the Client may move the start date up to two (2) times at no charge, to any available start date within three (3) months of the original start date. Rescheduling does not alter the fees, the payment schedule, or any other term of this Agreement.</p>';
+  s+=h2('4. Fees and Payment Terms',true)+paymentTerms(d)+
+    '<p><strong>Exam registration support (optional add-on).</strong> CMRP exam fees are not included, and the Client registers for and pays the exam fee directly to SMRP. If the Client would like the Consultant to facilitate exam registration and booking, this service is available for an additional fee, arranged separately.</p>'+
+    '<div class="guarantee-block"><div class="label">Upgrade Credit</div><p>If the Client later chooses to move to the complete CMRP program, the full amount paid under this Agreement is credited toward the price of the complete program. There is no deadline on this credit. The Client simply notifies the Consultant, and the amount already paid is deducted from the complete program&rsquo;s price.</p></div>';
+  s+=h2('5. The Coaching Session')+'<p>This Agreement includes one (1) live, online coaching session of thirty (30) minutes, scheduled at a date and time agreed between the Client and the Consultant. If the Client cancels with less than 24 hours notice or does not attend, the session is considered used.</p>';
+  s+=h2('6. Client Responsibilities')+'<p>The Client agrees to:</p>'+ul(['Keep a valid card on file and make sure the funds are available on each payment date','Work through the modules, quizzes, assignments, mini-projects and simulators at their own pace','Register for and pay the CMRP exam fee directly to SMRP','Maintain confidentiality of proprietary program materials, and not distribute them outside this engagement']);
+  s+=h2('7. Confidentiality')+'<p>Both parties agree to maintain confidentiality of all personal and professional information exchanged during the program. This clause survives termination of the Agreement.</p>';
+  s+=closingSections(8,d,'This Agreement may be terminated by mutual written consent. Given the reserved seat and the self-directed nature of the services, all fees paid are non-refundable.');
+  s+='</div>'+footer('Service Agreement | Confidential')+'</section></div></body></html>';
+  return s;
+}
+
+// ---- Done-for-you resume and LinkedIn agreement ----
+function dfyDoc(d){
+  var s='<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Service Agreement | '+esc(d.name)+' | Ascend Leadership Group</title><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">'+DOC_CSS.replace('{{PRINT_TIMESTAMP}}',esc(d.stamp))+'</head><body><div class="page">';
+  s+=cover('Career Positioning Service','Resume &amp; LinkedIn<br>Repositioning','Done-for-you rewrite of the resume and LinkedIn profile',d);
+  s+='<section class="body-section">'+opening('Resume &amp; LinkedIn Profile Repositioning','This Service Agreement (&ldquo;Agreement&rdquo;) is entered into as of the Effective Date below, between the Consultant and the Client identified herein. The terms of this Agreement govern the provision of resume and LinkedIn profile repositioning services as described below.',[['Effective Date',longDate(d.eff)],['Delivery Window','Within 14 business days of inputs received']],d)+'<div class="section-body">';
+  s+=h2('1. Purpose of Agreement')+'<p>This Agreement governs the provision of resume and LinkedIn profile repositioning services for the Client. The purpose of this engagement is to reposition the Client&rsquo;s resume and LinkedIn profile toward the level the Client&rsquo;s credentials and experience support, through a complete analysis and a done-for-you rewrite of both.</p><p>This Agreement does not create an employment relationship, partnership, or agency relationship between the parties.</p>';
+  s+=h2('2. Scope of Services',true)+'<p><strong>Resume</strong></p>'+ul(['Executive summary and scorecard, with an overall resume score (current and projected)','Professional summary: assessment and a fully rewritten summary, repositioned to the target level','Experience section: rewritten descriptions for all roles on the resume, each with a short rationale','Skills and competencies: full review and recommended revision','Education and certifications: review and formatting aligned to the target positioning','A finished, ready-to-use rewritten resume file'])+
+    '<p><strong>LinkedIn Profile</strong></p>'+ul(['Executive summary and scorecard, with an overall profile score (current and projected)','Headline: a finished rewritten headline, optimized for recruiter search','About section: a fully rewritten About section, ready to publish','Experience section: rewritten descriptions for the current role and up to five (5) most recent relevant roles','Skills section: full review and recommended revision','Recommendations: who to request recommendations from, with drafted request messages','Featured, activity and visual presentation guidance'])+
+    '<p>Services are advisory and creative in nature. This engagement does not constitute recruiting services, employment placement services, job-search strategy, or direct outreach services.</p>';
+  s+=h2('3. Client Inputs &amp; Timeline')+'<p>Before work begins, the Client provides the current resume file, access to or an export of the current LinkedIn profile, temporary access to the LinkedIn profile for the purpose of implementing the approved rewrite, and the target role(s) and target industry. The Consultant delivers the completed work within fourteen (14) business days of receiving all inputs.</p>';
+  s+=h2('4. Access &amp; Use of Credentials')+'<p>Where the Client provides temporary access to the LinkedIn profile, the access is used solely to implement the repositioning work described in this Agreement. The Consultant will not send messages, connection requests, or post content from the Client&rsquo;s account, and will not store, share, or retain the Client&rsquo;s credentials beyond the engagement. Upon completion, the Client resets the profile password.</p>';
+  s+=h2('5. Process &amp; Revisions')+'<p>The engagement follows six steps: analysis and written report; report review by the Client; backup of the existing LinkedIn profile; full rewrite; Client review with one (1) round of revisions; final delivery, which marks the end of the engagement. Additional revision rounds are not included.</p>';
+  s+=h2('6. Fees &amp; Payment Terms',true)+paymentTerms(d)+'<p>Payments are due on their stated dates whether or not delivery has occurred by then.</p>';
+  s+=h2('7. Confidentiality')+'<p>Both parties agree to maintain strict confidentiality of all personal and professional information exchanged during the engagement. This clause survives termination of the Agreement.</p>';
+  s+=closingSections(8,d,'This Agreement may be terminated by mutual written consent. All fees are non-refundable once work has commenced, due to the strategic and creative nature of the services.');
+  s+='</div>'+footer('Service Agreement | Confidential')+'</section></div></body></html>';
+  return s;
+}
+
+// ------------------------------------------------------------
+// GENERATE + SAVE
+// ------------------------------------------------------------
+var currentDeal=null, lastHTML='', lastBlob=null;
+
+function collect(){
+  var t=dealType(), progs=selectedPrograms(), name=($('firstName').value.trim()+' '+$('lastName').value.trim()).trim();
+  var err=[];
+  if(!name) err.push('client name'); if(!$('email').value.trim()) err.push('client email'); if(!$('effDate').value) err.push('effective date');
+  if(t==='program'){ if(!progs.length) err.push('at least one program'); progs.forEach(function(p){ if(!p.start) err.push(PROGRAMS[p.code].short+' start date'); }); }
+  if(t==='selfpaced' && !$('startSP').value) err.push('start date');
+  if(!rows.length) err.push('payment schedule');
+  rows.forEach(function(r,i){ if(!r.due) err.push('due date of row '+(i+1)); if(!(num(r.amount)>0)) err.push('amount of row '+(i+1)); });
+  var total=num($('total').value), sum=r2(rows.reduce(function(s,r){return s+num(r.amount);},0));
+  if(Math.abs(sum-total)>0.005) err.push('a balanced schedule (rows '+money(sum,cur())+' vs total '+money(total,cur())+')');
+  if(err.length) throw new Error('Missing or wrong: '+err.join(', ')+'.');
+  var P=progs.map(function(x){return PROGRAMS[x.code];});
+  var sorted=rows.slice().sort(function(a,b){ return a.due<b.due?-1:a.due>b.due?1:0; });
+  var now=new Date();
+  return { type:t, progs:progs, name:name, email:$('email').value.trim(), eff:$('effDate').value, cur:cur(), total:total,
+    start: t==='program'?progs[0].start:(t==='selfpaced'?$('startSP').value:''),
+    rows:sorted, paidSum:r2(sorted.filter(function(r){return r.paid;}).reduce(function(s,r){return s+num(r.amount);},0)),
+    anyGuarantee: t==='program' && P.some(function(p){return p.guarantee!=='none';}),
+    stamp:'Printed '+now.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+' '+now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}) };
+}
+
+function generate(){
+  try{ currentDeal=collect(); }catch(e){ setStatus(esc(e.message),'error'); return; }
+  var d=currentDeal;
+  lastHTML = d.type==='program'?programDoc(d):d.type==='selfpaced'?selfPacedDoc(d):dfyDoc(d);
+  if(lastBlob) URL.revokeObjectURL(lastBlob);
+  lastBlob=URL.createObjectURL(new Blob([lastHTML],{type:'text/html;charset=utf-8'}));
+  $('preview').src=lastBlob; $('preview').classList.add('show');
+  ['printBtn','openBtn','saveBtn'].forEach(function(id){ $(id).style.display='inline-block'; });
+  setStatus('Preview ready. Check it, then print to PDF for Zoho Sign and save the deal.','ok');
+  $('preview').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function payload(d){
+  var P=d.progs.map(function(x){return PROGRAMS[x.code];}), billing;
+  if(d.type==='program'){
+    billing={ code:P[0].code, product_name: P.length>1?bundleName(d.progs):P[0].product_name, start:d.progs[0].start, self_paced:false };
+  } else if(d.type==='selfpaced'){
+    billing={ code:'CMRP', product_name:'CMRP Self-Paced Preparation', start:d.start, self_paced:true };
+  } else {
+    billing={ code:'Resume_LinkedIn_DFY', product_name:'LinkedIn Profile & Resume Repositioning | Career Positioning Service', start:null, self_paced:false };
+  }
+  billing.total=d.total; billing.frequency=$('freq').value;
+  billing.rows=d.rows.map(function(r,i){ return { n:i+1, label:r.label, kind:r.kind, due:r.due, amount:r2(r.amount), status:r.paid?'Paid':'Pending', quick_charge_id:r.qc||null, paid_at:r.paid?(r.paid_at||today()):null }; });
+  var delivery = d.type==='program' ? d.progs.slice(1).map(function(x){ var p=PROGRAMS[x.code]; return { code:p.code, product_name:(p.cert?p.short+' Preparation Program':'Planning & Scheduling with CMMS')+' ('+bundleName(d.progs)+')', start:x.start }; }) : [];
+  return { email:d.email, first_name:$('firstName').value.trim(), last_name:$('lastName').value.trim(), phone:$('phone').value.trim(),
+           language:$('language').value, currency:d.cur, billing:billing, delivery:delivery };
+}
+
+function save(){
+  if(!currentDeal){ setStatus('Generate the preview first.','error'); return; }
+  var p=payload(currentDeal);
+  var msg='Save this deal for '+p.email+'?\n\n'+p.billing.product_name+'\n'+p.billing.rows.length+' payments, total '+money(p.billing.total,p.currency)+
+          (p.delivery.length?'\nDelivery only: '+p.delivery.map(function(x){return x.code;}).join(', '):'')+
+          '\n\nEvery scheduled payment will be charged automatically to the card on file on its date.';
+  if(!confirm(msg)) return;
+  $('saveBtn').disabled=true; setStatus('Saving the deal...','info');
+  rpc('agreement_push_v8',{p_key:GENERATOR_KEY,p_deal:p}).then(function(res){
+    setStatus('Saved. '+(res.client_created?'New client record created. ':'')+(res.engagement_created?'New engagement created. ':'Engagement updated. ')+res.rows_written+' payment row(s) written'+(res.rows_kept?', '+res.rows_kept+' already recorded payment(s) kept':'')+'.','ok');
+    $('saveBtn').disabled=false;
+  }).catch(function(e){ setStatus('Save error: '+esc(e.message),'error'); $('saveBtn').disabled=false; });
+}
+
+function printDoc(){
+  if(!lastHTML) return; var w=window.open('','_blank'); if(!w){ setStatus('Pop-up blocked. Allow pop-ups, or use Open in new tab then Ctrl/Cmd+P.','error'); return; }
+  w.document.open(); w.document.write(lastHTML); w.document.close(); setTimeout(function(){ try{ w.focus(); w.print(); }catch(e){} },800);
+}
+
+// ------------------------------------------------------------
+// WIRING
+// ------------------------------------------------------------
+document.addEventListener('DOMContentLoaded',function(){
+  $('effDate').value=today();
+  var progOpts='<option value="">(none)</option>'+ORDER.map(function(c){return '<option value="'+c+'">'+PROGRAMS[c].short+', '+PROGRAMS[c].brand.replace(/&/g,'&amp;')+'</option>';}).join('');
+  $('prog1').innerHTML=progOpts.replace('<option value="">(none)</option>',''); $('prog2').innerHTML=progOpts; $('prog3').innerHTML=progOpts;
+  ['dealType','region','prog1','prog2','prog3','start1','startSP'].forEach(function(id){ $(id).addEventListener('change',function(){ refreshForm(); applyDefaults(); }); });
+  ['start2','start3'].forEach(function(id){ $(id).addEventListener('change',refreshForm); });
+  $('effDate').addEventListener('change',buildSchedule);
+  ['total','depTotal'].forEach(function(id){ $(id).addEventListener('input',function(){ resplit(); renderRows(); }); });
+  ['depParts','instCount','freq'].forEach(function(id){ $(id).addEventListener('change',buildSchedule); });
+  $('resetBtn').addEventListener('click',applyDefaults);
+  $('rebuildBtn').addEventListener('click',buildSchedule);
+  $('addRowBtn').addEventListener('click',addRow);
+  $('schedRows').addEventListener('change',onRowEdit);
+  $('schedRows').addEventListener('click',onRowAction);
+  $('lookupBtn').addEventListener('click',lookup);
+  $('genBtn').addEventListener('click',generate);
+  $('printBtn').addEventListener('click',printDoc);
+  $('openBtn').addEventListener('click',function(){ if(lastBlob) window.open(lastBlob,'_blank'); });
+  $('saveBtn').addEventListener('click',save);
+  refreshForm(); applyDefaults();
+});
+
+</script>
+</body>
+</html>
