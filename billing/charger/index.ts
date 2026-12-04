@@ -176,9 +176,9 @@ async function charge(rowId: string, manual = false) {
       const btn = '<p style="margin:22px 0"><a href="' + link + '" style="background:#245741;color:#fff;padding:12px 26px;border-radius:6px;text-decoration:none;font-weight:bold">' + (fr ? "Payer en toute sécurité" : "Pay securely") + "</a></p>";
       await outbox(row, "billing_due_link", c.email, fr ? "Votre paiement est dû aujourd'hui" : "Your payment is due today", wrap(fr
         ? "<p>Bonjour " + c.first_name + ",</p><p>Conformément à votre entente de service, votre paiement de <strong>" + amt + "</strong> (" + lbl + ") est dû aujourd'hui. Vous pouvez le régler en toute sécurité par carte avec le lien ci-dessous.</p>" + btn
-          + "<p>Votre carte sera enregistrée de façon sécurisée par Stripe pour vos prochains paiements, qui seront ensuite prélevés automatiquement à leurs dates.</p>" + sig(true)
+          + "<p>Votre carte sera conservée de façon sécurisée par Stripe, notre processeur de paiement, et vos paiements suivants seront traités automatiquement à leurs dates prévues. Vous recevrez un rappel avant chaque prélèvement.</p>" + sig(true)
         : "<p>Hi " + c.first_name + ",</p><p>As per your service agreement, your payment of <strong>" + amt + "</strong> (" + lbl + ") is due today. You can pay it securely by card using the link below.</p>" + btn
-          + "<p>Your card will be saved securely by Stripe for your next payments, which will then be charged automatically on their dates.</p>" + sig(false)));
+          + "<p>Your card will be securely stored by Stripe, our payment processor, and your remaining payments will be processed automatically on their scheduled dates. You will receive a reminder before each charge.</p>" + sig(false)));
       await alert(row, s, "Payment due, no card on file", "Nothing was charged: this client has no card on file. They were emailed a secure payment link for this payment (paying it saves their card for the next ones).<br><a href=\"" + link + "\">" + link + "</a>");
     }
     return { row: rowId, result: "no card on file" };
