@@ -711,11 +711,12 @@ function save(){
   var p=payload(currentDeal);
   var msg='Save this deal for '+p.email+'?\n\n'+p.billing.product_name+'\n'+p.billing.rows.length+' payments, total '+money(p.billing.total,p.currency)+
           (p.delivery.length?'\nDelivery only: '+p.delivery.map(function(x){return x.code;}).join(', '):'')+
-          '\n\nEvery scheduled payment will be charged automatically to the card on file on its date.';
+          '\n\nEvery scheduled payment will be charged automatically to the card on file on its date. If the client has no card yet, you get a save-card link to send.';
   if(!confirm(msg)) return;
   $('saveBtn').disabled=true; setStatus('Saving the deal...','info');
   rpc('agreement_push_v8',{p_key:GENERATOR_KEY,p_deal:p}).then(function(res){
-    setStatus('Saved. '+(res.client_created?'New client record created. ':'')+(res.engagement_created?'New engagement created. ':'Engagement updated. ')+res.rows_written+' payment row(s) written'+(res.rows_kept?', '+res.rows_kept+' already recorded payment(s) kept':'')+'.','ok');
+    var cardLink = res.save_card_link ? '<br><br><b>Client\'s save-card link</b> (send it with the agreement if the card is not on file yet; nothing is charged when they save it, and the link never expires):<br><input type="text" readonly value="'+esc(res.save_card_link)+'" style="width:100%;margin-top:6px" onclick="this.select()"> <button type="button" class="ghost" onclick="navigator.clipboard.writeText(\''+esc(res.save_card_link)+'\');this.textContent=\'Copied\'">Copy link</button>' : '';
+    setStatus('Saved. '+(res.client_created?'New client record created. ':'')+(res.engagement_created?'New engagement created. ':'Engagement updated. ')+res.rows_written+' payment row(s) written'+(res.rows_kept?', '+res.rows_kept+' already recorded payment(s) kept':'')+'.'+cardLink,'ok');
     $('saveBtn').disabled=false;
   }).catch(function(e){ setStatus('Save error: '+esc(e.message),'error'); $('saveBtn').disabled=false; });
 }

@@ -160,7 +160,22 @@ async function charge(rowId: string, manual = false) {
   if (row.payment_status !== "Pending") return { row: rowId, result: "not pending (" + row.payment_status + ")" };
   if (row.e.billing_mode !== "rows" || row.e.status !== "active") return { row: rowId, result: "engagement not billed by rows / not active" };
   const c = row.e.c, cur = String(row.e.currency ?? "CAD").toLowerCase();
-  if (!c.stripe_customer_id) return { row: rowId, result: "no Stripe customer" };
+  let hasCard = !!c.stripe_customer_id;
+  if (hasCard) {
+    try {
+      const cu = await stripe("customers/" + c.stripe_customer_id);
+      hasCard = !!(cu.invoice_settings?.default_payment_method || cu.default_source);
+    } catch (_) { /* keep trying with the customer; Stripe reports the real problem */ }
+  }
+  if (!hasCard) {
+    // No card saved yet (Dec 4, 2026): alert Christian once per row, with the client's save-card link to resend.
+    if (row.last_error !== "no card on file") {
+      await sb.from("p3b_installments").update({ last_error: "no card on file", last_attempt_at: new Date().toISOString() }).eq("id", row.id);
+      const link = "https://jbncsigalbtfwkxpgwso.supabase.co/functions/v1/save-card?c=" + c.id;
+      await alert(row, s, "Payment due, no card on file", "Nothing was charged: this client has not saved a card yet. Send them their save-card link; the payment is charged on the next morning run after the card is saved.<br><a href=\"" + link + "\">" + link + "</a>");
+    }
+    return { row: rowId, result: "no card on file" };
+  }
   const attempt = row.attempts + 1;
   let inv: any = null;
   try {
