@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Résumé received | Ascend</title>
+<title>Call reminders | Ascend</title>
 <style>
   :root{--green:#245741;--green-pale:#e6f0eb;--ink:#1b1b1b;--muted:#666;--line:#e3e0d8;--cream:#f8f4ec;--amber:#fdb338}
   *{box-sizing:border-box}
@@ -27,11 +27,14 @@
   .badge{display:inline-block;background:var(--green-pale);color:var(--green);font-weight:bold;border-radius:999px;padding:3px 10px;font-size:12.5px}
   .muted{color:var(--muted);font-size:12.5px}
   .us{display:inline-block;background:#fff4d9;color:#7a5200;border-radius:4px;padding:1px 6px;font-size:11.5px;margin-left:4px}
+  .card{border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px}
+  .card pre{white-space:pre-wrap;font-family:Arial,Helvetica,sans-serif;font-size:14px;background:var(--cream);border-radius:6px;padding:10px;margin:8px 0}
+  .kind{display:inline-block;border-radius:4px;padding:1px 7px;font-size:11.5px;margin-right:6px;background:var(--green-pale);color:var(--green);font-weight:bold}
   @media (max-width:700px){ .hide-m{display:none} input[type=text]{min-width:0} }
 </style>
 </head>
 <body>
-<header>Ascend Leadership Group | Résumé received</header>
+<header>Ascend Leadership Group | Call reminders</header>
 <main>
   <div class="panel" id="keyPanel" style="display:none">
     <h2>Access key</h2>
@@ -40,13 +43,12 @@
   </div>
 
   <div class="panel">
-    <h2>Mark a résumé as received</h2>
-    <div class="row">
-      <input type="text" id="bk" placeholder="Booking # (for example TH-00853)" style="max-width:260px">
-      <select id="src"><option value="linkedin">Received on LinkedIn</option><option value="email">Received by email</option></select>
-      <button type="button" id="send">Send</button>
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <h2 style="margin:0">LinkedIn reminders for the next day's calls</h2>
+      <div class="row"><input type="date" id="day"><button type="button" id="gen">Generate</button></div>
     </div>
-    <div class="status" id="sendStatus"></div>
+    <div id="cards"><div class="muted">Loading...</div></div>
+    <div class="status" id="genStatus"></div>
   </div>
 
   <div class="panel">
@@ -107,9 +109,7 @@ function mark(booking,src,undo,out){
     load();
   }).catch(function(e){ if(out) out.innerHTML='<span class="err">'+esc(e.message)+'</span>'; else $('listStatus').innerHTML='<span class="err">'+esc(e.message)+'</span>'; });
 }
-$('keySave').addEventListener('click',function(){ var k=$('keyInput').value.trim(); if(!k) return; setKey(k); $('keyInput').value=''; load(); });
-$('send').addEventListener('click',function(){ var b=$('bk').value.trim(); if(!b){ $('sendStatus').innerHTML='<span class="err">Enter the booking #.</span>'; return; } mark(b.toUpperCase(),$('src').value,false,$('sendStatus')); $('bk').value=''; });
-$('bk').addEventListener('keydown',function(e){ if(e.key==='Enter') $('send').click(); });
+$('keySave').addEventListener('click',function(){ var k=$('keyInput').value.trim(); if(!k) return; setKey(k); $('keyInput').value=''; load(); gen(); });
 $('q').addEventListener('input',function(){ clearTimeout(timer); timer=setTimeout(load,300); });
 $('clear').addEventListener('click',function(){ $('q').value=''; load(); });
 $('rows').addEventListener('click',function(e){
@@ -118,6 +118,37 @@ $('rows').addEventListener('click',function(e){
   else if(t.dataset.undo) mark(t.dataset.undo,'other',true,$('listStatus'));
 });
 load();
+
+function tomorrow(){ var d=new Date(new Date().toLocaleString('en-US',{timeZone:'America/Toronto'})); d.setDate(d.getDate()+1); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+var cards=[];
+function renderCards(){
+  if(!cards.length){ $('cards').innerHTML='<div class="muted">No call that day.</div>'; return; }
+  $('cards').innerHTML=cards.map(function(c,i){
+    var kind=c.kind==='debrief'?'Debrief 15 min':'Roadmap call';
+    var res=c.kind!=='roadmap'?'':(c.resume_source?'<span class="badge">Résumé received ('+(c.resume_source==='linkedin'?'LinkedIn':c.resume_source==='email'?'Email':'other')+')</span>'
+      :'<span class="muted">No résumé yet.</span> <button type="button" class="small" data-rc="'+i+'" data-src="linkedin">Got it on LinkedIn</button> <button type="button" class="ghost small" data-rc="'+i+'" data-src="email">Got it by email</button>');
+    return '<div class="card"><div><span class="kind">'+kind+'</span><b>'+esc(c.first_name)+'</b>'+(c.us?'<span class="us">US</span>':'')+' <span class="muted">'+esc(c.lang)+'</span></div>'
+      +'<div class="muted">'+esc(c.starts_local)+' for the lead, '+esc(c.starts_toronto)+' Toronto, '+esc(c.email)+'</div>'
+      +'<pre id="dm'+i+'">'+esc(c.dm)+'</pre><div class="row"><button type="button" data-copy="'+i+'">Copy message</button> '+res+'</div></div>';
+  }).join('');
+}
+function gen(){
+  var key=getKey(); if(!key){ needKey(); return; }
+  var d=$('day').value||tomorrow();
+  rpc('simone_reminders',{p_key:key,p_day:d}).then(function(list){ cards=list; renderCards(); $('genStatus').textContent=''; })
+    .catch(function(e){ $('genStatus').innerHTML='<span class="err">'+esc(e.message)+'</span>'; });
+}
+$('day').value=tomorrow();
+$('gen').addEventListener('click',gen);
+$('cards').addEventListener('click',function(e){
+  var t=e.target;
+  if(t.dataset.copy!==undefined){ var c=cards[+t.dataset.copy]; navigator.clipboard.writeText(c.dm).then(function(){ t.textContent='Copied'; setTimeout(function(){ t.textContent='Copy message'; },1500); }); }
+  else if(t.dataset.rc!==undefined){ var c=cards[+t.dataset.rc];
+    rpc('resume_mark',{p_key:getKey(),p_booking:c.booking_id,p_source:t.dataset.src,p_undo:false}).then(function(){
+      c.resume_source=t.dataset.src; if(c.dm_if_received) c.dm=c.dm_if_received; renderCards(); load();
+    }).catch(function(e){ $('genStatus').innerHTML='<span class="err">'+esc(e.message)+'</span>'; }); }
+});
+gen();
 </script>
 </body>
 </html>
