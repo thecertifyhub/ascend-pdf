@@ -403,12 +403,25 @@ function lookup(){
       if(res.client.language) $('language').value=res.client.language;
     } else out.push('<b>New client.</b> The client record is created when you save the deal.');
     (res.engagements||[]).forEach(function(e){ out.push('Engagement: '+esc(e.product)+' ('+esc(e.product_name||'')+'), '+esc(e.billing_mode)+(e.subscription?' '+esc(e.subscription):'')+(e.start?', start '+esc(e.start):'')+(e.paid_rows?', '+e.paid_rows+' payment(s) already recorded (kept)':'')); });
+    regDeposit=res.registration_deposit||null;
+    if(regDeposit) out.push('Deposit paid at registration: <b>'+money(regDeposit.amount,regDeposit.currency)+'</b>'+(regDeposit.date?' on '+esc(String(regDeposit.date).slice(0,10)):'')+' <button type="button" class="ghost" onclick="useReg()">Use as deposit payment</button>');
     quickCharges=res.quick_charges||[];
     quickCharges.forEach(function(q,i){ out.push('Quick charge paid: <b>'+money(q.amount,q.currency)+'</b> on '+esc(String(q.paid_at).slice(0,10))+(q.card?' ('+esc(q.card)+')':'')+' <button type="button" class="ghost" onclick="useQC('+i+')">Use as deposit payment</button>'); });
     if(!quickCharges.length) out.push('No Quick charge payment waiting for a deal.');
     $('lookupOut').innerHTML=out.join('<br>'); $('lookupOut').style.display='block';
     setStatus('Lookup done.','ok');
   }).catch(function(e){ setStatus('Lookup error: '+esc(e.message),'error'); });
+}
+var regDeposit=null;
+// Deposit paid through the registration payment link (recorded at registration, already in Zoho): ticked Paid, no Quick charge attached
+function useReg(){
+  var q=regDeposit; if(!q || rows.some(function(r){return r.reg;})) return;
+  var r=rows.find(function(x){return x.kind==='deposit' && !x.paid;});
+  if(!r){ r={kind:'deposit'}; rows.unshift(r); }
+  r.amount=r2(q.amount); r.paid=true; r.reg=true; r.paid_at=q.date?String(q.date).slice(0,10):today(); r.due=r.paid_at; r.locked=true;
+  var depSum=rows.filter(function(x){return x.kind==='deposit';}).reduce(function(s,x){return s+(x.paid||x.locked?num(x.amount):0);},0);
+  if(depSum>num($('depTotal').value)) $('depTotal').value=depSum;
+  relabel(); resplit(); renderRows();
 }
 function useQC(i){
   var q=quickCharges[i]; if(!q) return;
