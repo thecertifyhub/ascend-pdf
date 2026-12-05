@@ -152,7 +152,7 @@ button.ghost{background:white;color:var(--green);border:1px solid var(--green);p
     <button type="button" id="printBtn" style="display:none">Print / Save as PDF</button>
     <button type="button" id="openBtn" class="ghost" style="display:none">Open in new tab</button>
     <button type="button" id="saveBtn" style="display:none">Save the deal</button>
-    <button type="button" id="resetBtn" class="ghost" style="margin-left:auto">New deal (reset)</button>
+    <button type="button" id="newDealBtn" class="ghost" style="margin-left:auto">New deal (reset)</button>
   </div>
   <div class="status" id="status"></div>
 </div>
@@ -746,8 +746,8 @@ document.addEventListener('DOMContentLoaded',function(){
   $('schedRows').addEventListener('click',onRowAction);
   $('lookupBtn').addEventListener('click',lookup);
   // Reset: clears every field and the preview for a new deal (second click confirms)
-  $('resetBtn').addEventListener('click',function(){
-    var bt=$('resetBtn');
+  $('newDealBtn').addEventListener('click',function(){
+    var bt=$('newDealBtn');
     if(!bt.dataset.armed){ bt.dataset.armed='1'; bt.textContent='Click again to clear everything'; setTimeout(function(){ delete bt.dataset.armed; bt.textContent='New deal (reset)'; },4000); return; }
     location.replace(location.pathname+'?new='+Date.now());
   });
