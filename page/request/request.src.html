@@ -30,6 +30,9 @@
   .eyebrow { display:inline-block; color:var(--gold); font-size:13px; font-weight:700; letter-spacing:2px; text-transform:uppercase; margin-bottom:14px; }
   h1 { font-family:var(--display); font-weight:600; font-size:46px; line-height:1.1; letter-spacing:-1px; margin-bottom:16px; text-wrap:balance; }
   .sub { font-size:19px; line-height:1.5; color:var(--cream); max-width:640px; }
+  .gets { list-style:none; margin:18px 0 0; padding:0; max-width:640px; }
+  .gets li { position:relative; padding-left:28px; margin-top:8px; font-size:17px; color:var(--white); font-weight:600; }
+  .gets li::before { content:"\2713"; position:absolute; left:0; top:0; color:var(--gold); font-weight:700; }
   .with-person { display:flex; align-items:center; gap:14px; margin-top:28px; color:var(--mist); font-size:14.5px; }
   .with-person strong { color:var(--white); display:block; font-size:15.5px; }
   .avatar { flex-shrink:0; width:56px; height:56px; border-radius:50%; overflow:hidden; background:var(--gold); border:2px solid var(--gold); }
@@ -242,17 +245,20 @@
     }
   };
   // Google Ads traffic: same form and funnel, copy tied to the CMRP promise of the ad.
+  // Google Ads traffic: same form and funnel, copy that sells the roadmap and ties it to the CMRP promise of the ad.
   var AD = {
     EN: {
-      eyebrow: "Free personalized roadmap",
+      eyebrow: "Free CMRP roadmap",
       title: "Your path to CMRP certification, built from your resume",
-      sub: "Upload your resume. Within 24 hours, see where you stand today, what the CMRP can unlock in your target role and pay, and your 8-week path to certified. Then review it with Christian in a 15-minute call.",
+      sub: "Upload your resume. Within 24 hours, you receive a personalized video roadmap built around your experience. Free.",
+      gets: ["Where you stand today for the role you want next", "The roles and pay the CMRP can open for you", "Your 8-week path to certified, step by step"],
       t_target: "The role the CMRP should help you reach. Your roadmap is built around it."
     },
     FR: {
-      eyebrow: "Feuille de route personnalisée gratuite",
+      eyebrow: "Feuille de route CMRP gratuite",
       title: "Votre parcours vers la certification CMRP, construit à partir de votre CV",
-      sub: "Téléversez votre CV. D'ici 24 heures, voyez où vous en êtes, ce que la CMRP peut vous ouvrir comme poste et comme salaire, et votre parcours de 8 semaines vers la certification. Puis passez-la en revue avec Christian lors d'un appel de 15 minutes.",
+      sub: "Téléversez votre CV. D'ici 24 heures, vous recevez une feuille de route vidéo personnalisée, construite autour de votre expérience. Gratuite.",
+      gets: ["Où vous en êtes aujourd'hui pour le poste que vous visez", "Les postes et les salaires que la CMRP peut vous ouvrir", "Votre parcours de 8 semaines vers la certification, étape par étape"],
       t_target: "Le poste que la CMRP doit vous aider à atteindre. Votre feuille de route est construite autour de lui."
     }
   };
@@ -261,8 +267,11 @@
   var L = (qs.get("lang") || "").toLowerCase() === "fr" ? "FR" : (qs.get("lang") || "").toLowerCase() === "en" ? "EN"
     : ((navigator.language || "").toLowerCase().indexOf("fr") === 0 ? "FR" : "EN");
   var upload = null, fileName = "", reading = false, sent = false;
-  if (/^(gads|google_us)$/.test((qs.get("src") || "").toLowerCase())) {
+  var isAd = /^(gads|google_us)$/.test((qs.get("src") || "").toLowerCase());
+  if (isAd) {
     ["EN", "FR"].forEach(function (k) { for (var f in AD[k]) T[k][f] = AD[k][f]; });
+    var ul = document.createElement("ul"); ul.id = "gets"; ul.className = "gets";
+    $("sub").parentNode.insertBefore(ul, $("sub").nextSibling);
   }
 
   function post(body) {
@@ -274,6 +283,7 @@
 
   function paint() {
     var t = T[L];
+    var g = $("gets"); if (g && t.gets) { g.innerHTML = ""; t.gets.forEach(function (x) { var li = document.createElement("li"); li.textContent = x; g.appendChild(li); }); }
     document.documentElement.lang = L === "FR" ? "fr" : "en";
     document.title = (L === "FR" ? "Votre feuille de route" : "Your roadmap") + " | Ascend Leadership Group";
     $("lEN").className = L === "EN" ? "on" : ""; $("lFR").className = L === "FR" ? "on" : "";
