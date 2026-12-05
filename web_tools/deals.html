@@ -157,7 +157,18 @@
     }
     return { a: a, b: b };
   }
-  function prevPeriod(p) { if (!p.a) return null; var len = daysBetween(p.a, p.b) + 1; return { a: addDays(p.a, -len), b: addDays(p.a, -1) }; }
+  function shiftMonths(iso, n) {   // same day n months earlier/later, clamped to the month's last day
+    var y = +iso.slice(0, 4), m = +iso.slice(5, 7) - 1 + n, d = +iso.slice(8, 10);
+    y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+    var last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    return y + "-" + String(m + 1).padStart(2, "0") + "-" + String(Math.min(d, last)).padStart(2, "0");
+  }
+  function prevPeriod(p) {   // month, quarter, year to date: same span of the previous month, quarter, year (as Stripe)
+    if (!p.a) return null;
+    var k = { mtd: 1, qtd: 3, ytd: 12 }[view.preset];
+    if (k) return { a: shiftMonths(p.a, -k), b: shiftMonths(p.b, -k) };
+    var len = daysBetween(p.a, p.b) + 1; return { a: addDays(p.a, -len), b: addDays(p.a, -1) };
+  }
   function inP(iso, p) { if (!p || !p.a) return true; return !!iso && iso >= p.a && iso <= p.b; }
   function periodLabel(p) { if (!p.a) return "All time"; return d8(p.a) + " to " + d8(p.b); }
 
