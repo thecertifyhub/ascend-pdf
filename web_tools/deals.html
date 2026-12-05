@@ -38,6 +38,17 @@
   .kpi.warn .v { color:var(--overdue); }
   .delta { font-weight:700; }
   .delta.up { color:var(--green); } .delta.down { color:var(--overdue); }
+  /* markets */
+  .markets { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .markets .hd { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .markets .hd b { font-size:13px; } .markets .hd span { font-size:13px; color:var(--body); }
+  .mk { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; }
+  .mk > div { border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:#faf8f3; }
+  .mk .n { font-weight:700; font-size:13.5px; }
+  .mk .row { display:flex; justify-content:space-between; gap:8px; font-size:13px; margin-top:6px; font-variant-numeric:tabular-nums; }
+  .mk .row span:first-child { color:var(--muted); }
+  .share { height:6px; background:#ece8de; border-radius:4px; overflow:hidden; margin-top:4px; }
+  .share i { display:block; height:100%; }
   /* chart */
   .chart { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px 8px; margin-bottom:16px; }
   .chart .hd { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
@@ -226,6 +237,33 @@
     });
     return s;
   }
+  var MARKETS = [["Canada", "#245741"], ["United States", "#4f7fb0"], ["Africa & international", "#c9a24a"]];
+  function marketStats(p) {
+    var m = {}; MARKETS.forEach(function (x) { m[x[0]] = { sales: 0, n: 0, collected: 0, out: 0 }; });
+    deals.forEach(function (d) {
+      if (d.status === "cancelled") return;
+      var k = m[d.market] || m["Africa & international"], sd = saleDate(d);
+      if (sd && inP(sd, p)) { k.sales += conv(d.total, d.currency); k.n++; }
+      payments(d).forEach(function (x) { if (inP(x.date, p)) k.collected += conv(x.amount, d.currency); });
+      if (inP(dealDate(d), p)) k.out += conv(d.outstanding, d.currency);
+    });
+    return m;
+  }
+  function marketsPanel(p) {
+    var m = marketStats(p), ts = 0, tc = 0;
+    MARKETS.forEach(function (x) { ts += m[x[0]].sales; tc += m[x[0]].collected; });
+    function pc(a, b) { return b ? Math.round(a / b * 100) : 0; }
+    var outside = pc(m["United States"].sales + m["Africa & international"].sales, ts), outsideC = pc(m["United States"].collected + m["Africa & international"].collected, tc);
+    return '<div class="markets"><div class="hd"><b>Markets</b><span>Outside Canada: <b>' + outside + "%</b> of sales, <b>" + outsideC + '%</b> of collected</span></div><div class="mk">' +
+      MARKETS.map(function (x) { var k = m[x[0]];
+        return '<div><div class="n">' + x[0] + "</div>" +
+          '<div class="row"><span>Sales</span><span>' + dmoney(k.sales) + " &middot; " + pc(k.sales, ts) + "%</span></div>" +
+          '<div class="share"><i style="width:' + pc(k.sales, ts) + "%;background:" + x[1] + '"></i></div>' +
+          '<div class="row"><span>Deals sold</span><span>' + k.n + "</span></div>" +
+          '<div class="row"><span>Collected</span><span>' + dmoney(k.collected) + " &middot; " + pc(k.collected, tc) + "%</span></div>" +
+          '<div class="row"><span>Outstanding</span><span>' + dmoney(k.out) + "</span></div></div>";
+      }).join("") + "</div></div>";
+  }
   function delta(now, before) {
     if (before == null) return "";
     if (!before) return now ? ' <span class="delta up">new</span>' : "";
@@ -280,9 +318,7 @@
       case "nocard": return !d.card && Number(d.outstanding) > 0 && d.status !== "cancelled";
       case "pipe": return s === "pipe";
       case "paid": return s === "paid";
-      case "usd": return d.currency === "USD";
-      case "cad": return d.currency === "CAD";
-      default: return true;
+      default: return view.chip.indexOf("m:") === 0 ? d.market === view.chip.slice(2) : true;
     }
   }
   function sorted(list) {
@@ -310,7 +346,8 @@
       ["due30", "Due in 30 days", cnt(function (d) { return d.next_due && d.next_due <= in30 && d.status !== "cancelled"; })],
       ["nocard", "No card on file", cnt(function (d) { return !d.card && Number(d.outstanding) > 0 && d.status !== "cancelled"; })],
       ["pipe", "Pipeline", cnt(function (d) { return state(d).k === "pipe"; })], ["paid", "Paid in full", cnt(function (d) { return state(d).k === "paid"; })],
-      ["cad", "CAD deals", cnt(function (d) { return d.currency === "CAD"; })], ["usd", "USD deals", cnt(function (d) { return d.currency === "USD"; })]];
+      ["m:Canada", "Canada", cnt(function (d) { return d.market === "Canada"; })], ["m:United States", "United States", cnt(function (d) { return d.market === "United States"; })],
+      ["m:Africa & international", "Africa & intl", cnt(function (d) { return d.market === "Africa & international"; })]];
     var bills = Array.from(new Set(deals.map(function (d) { return d.billing; }))).sort();
     function th(f, label, num) { return '<th data-f="' + f + '"' + (num ? ' class="num"' : "") + ">" + label + (view.sort === f ? ' <span class="arr">' + (view.dir > 0 ? "&#9650;" : "&#9660;") + "</span>" : "") + "</th>"; }
     var vs = pp ? " vs previous period" : "";
@@ -320,7 +357,7 @@
       var st = state(d), progs = (d.programs || []).map(function (x) { return x.product; }).join(" + "), other = d.currency !== view.disp;
       function cell(v) { return money(v, d.currency) + (other ? '<div class="sub">&asymp; ' + dmoney(conv(v, d.currency)) + "</div>" : ""); }
       var sd = saleDate(d);
-      return '<tr class="r" data-id="' + esc(d.id) + '"><td><b>' + esc(d.name || "-") + '</b><div class="sub">' + esc(d.email) + "</div></td>" +
+      return '<tr class="r" data-id="' + esc(d.id) + '"><td><b>' + esc(d.name || "-") + '</b><div class="sub">' + esc(d.email) + " &middot; " + esc(d.market || "") + "</div></td>" +
         "<td>" + esc(d.product_name || d.product) + '<div class="sub">' + (progs ? "Bundle with " + esc(progs) + ". " : "") + "Starts " + d8(d.start) + "</div></td>" +
         "<td>" + (sd ? d8(sd) : d8(toTO(d.created_at))) + '<div class="sub">' + (sd ? "First payment" : "Entered, no payment yet") + "</div></td>" +
         '<td class="num money">' + cell(d.total) + '</td><td class="num money">' + cell(d.paid) + '</td><td class="num money">' + cell(d.outstanding) + "</td>" +
@@ -340,7 +377,7 @@
         '<div class="kpi"><div class="l">Pipeline</div><div class="v">' + dmoney(s.pipe) + '</div><div class="s">' + s.pipeN + " deal(s) with no payment yet</div></div>" +
         '<div class="kpi"><div class="l">Outstanding</div><div class="v">' + dmoney(out) + '</div><div class="s">' + dmoney(due30) + " due in the next 30 days</div></div>" +
         (overN ? '<div class="kpi warn"><div class="l">Overdue</div><div class="v">' + dmoney(overAmt) + '</div><div class="s">' + overN + " deal(s)</div></div>" : "") +
-      "</div>" +
+      "</div>" + marketsPanel(p) +
       '<div class="chart"><div class="hd"><b>Sales and collected by month, in ' + view.disp + '</b><div class="legend"><span><i style="background:#c9b98f"></i>Sales</span><span><i style="background:#245741"></i>Collected</span></div></div>' + chart(p) + "</div>" +
       '<div class="bar"><input type="search" id="q" placeholder="Search a name, email or program" value="' + esc(view.q) + '">' +
       '<select id="bill"><option value="all">All billing</option>' + bills.map(function (b) { return "<option" + (view.billing === b ? " selected" : "") + ">" + esc(b) + "</option>"; }).join("") + "</select></div>" +
@@ -349,7 +386,7 @@
       (rows || '<tr><td colspan="8" class="empty">No deal in this period.</td></tr>') + "</tbody>" +
       (list.length ? '<tfoot><tr><td colspan="3">' + list.length + " deal(s), in " + view.disp + '</td><td class="num money">' + dmoney(tt) + '</td><td class="num money">' + dmoney(tp) + '</td><td class="num money">' + dmoney(to) + "</td><td colspan=\"2\"></td></tr></tfoot>" : "") +
       "</table></div>" +
-      '<p class="note">Sales: a deal counts in the period of its first payment, at full value. Collected: payments received in the period. Pipeline: deals entered in the period with no payment yet. Outstanding: what remains on the deals shown. The table lists the deals whose deal date falls in the period. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
+      '<p class="note">Sales: a deal counts in the period of its first payment, at full value. Collected: payments received in the period. Pipeline: deals entered in the period with no payment yet. Outstanding: what remains on the deals shown. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
 
     app.querySelectorAll("#presets button").forEach(function (b) { b.onclick = function () { view.preset = b.getAttribute("data-p");
       if (view.preset === "range" && !view.from) { view.from = todayISO().slice(0, 8) + "01"; view.to = todayISO(); } savePrefs(); render(); }; });
@@ -402,6 +439,7 @@
       '<div class="sec"><h3>Billing</h3><div class="grid2">' +
         '<div class="k">System</div><div>' + esc(d.billing) + (d.stripe_sub ? '<div class="sub">' + esc(d.stripe_sub) + "</div>" : "") + "</div>" +
         '<div class="k">Currency</div><div>' + esc(d.currency) + "</div>" +
+        '<div class="k">Market</div><div>' + esc(d.market || "-") + (d.tz ? '<div class="sub">From booking time zone ' + esc(d.tz) + "</div>" : "") + "</div>" +
         '<div class="k">Card on file</div><div>' + (d.card ? esc(d.card) : "None yet: reminders carry a pay link") + "</div>" +
         '<div class="k">Frequency</div><div>' + esc(d.frequency || "-") + "</div>" +
         '<div class="k">Next payment</div><div>' + (d.next_due ? d8(d.next_due) + ", " + money(d.next_amount, d.currency) : "None") + "</div></div></div>" +
