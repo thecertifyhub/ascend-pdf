@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Get your personalized CMRP roadmap. In one working session, see exactly where you stand against the CMRP framework, the gap to your next role, and the fastest path to certified.">
+<title>Your Personalized CMRP Roadmap | Ascend Leadership Group</title>
+<link rel="icon" type="image/jpeg" href="favicon.jpg">
+<link rel="apple-touch-icon" href="favicon.jpg">
+<!-- Google tag (gtag.js) - Loads BOTH Google Ads and GA4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=AW-16966280262"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('set', 'linker', { 'domains': ['cmrp.thecertifyhub.com', 'ascendleadershipgroup.ca'] });
+  gtag('config', 'AW-16966280262');
+  gtag('config', 'G-YRX392V369');
+
+  // Page-level event: visitor reached the roadmap intermediate page
+  gtag('event', 'roadmap_page_view', {
+    'event_category': 'engagement',
+    'event_label': 'roadmap_intermediate_page'
+  });
+
+  // Track scroll past 50% of page (signals calendar was seen)
+  var scrolledHalf = false;
+  window.addEventListener('scroll', function() {
+    if (scrolledHalf) return;
+    var scrolled = (window.scrollY + window.innerHeight) / document.body.scrollHeight;
+    if (scrolled > 0.5) {
+      scrolledHalf = true;
+      if (typeof gtag === 'function') {
+        gtag('event', 'roadmap_scroll_to_calendar', {
+          'event_category': 'engagement',
+          'transport_type': 'beacon'
+        });
+      }
+    }
+  });
+
+  // Track time on page milestones (5s, 30s, 60s)
+  [5, 30, 60].forEach(function(seconds) {
+    setTimeout(function() {
+      if (typeof gtag === 'function') {
+        gtag('event', 'roadmap_time_' + seconds + 's', {
+          'event_category': 'engagement',
+          'transport_type': 'beacon'
+        });
+      }
+    }, seconds * 1000);
+  });
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --ink:#12291F; --green:#245741; --green-deep:#1B4433;
+    --gold:#C9A84C; --paper:#EAE7DE; --paper-mute:#D9D5C8; --white:#FBFAF7;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    font-family:"Public Sans",system-ui,sans-serif;
+    color:var(--ink); background:var(--paper);
+    line-height:1.62; -webkit-font-smoothing:antialiased;
+  }
+  .container{max-width:1080px;margin:0 auto;padding:0 28px;}
+  h1,h2,h3{font-family:"Newsreader",Georgia,serif;font-weight:500;letter-spacing:-0.01em;margin:0;}
+
+  /* Eyebrow: monospace, the signature move */
+  .pre-headline,.section-label{
+    font-family:"IBM Plex Mono",monospace;
+    font-size:12px; font-weight:500; letter-spacing:0.16em;
+    text-transform:uppercase; display:inline-block;
+  }
+
+  /* HERO */
+  .hero{
+    background:var(--green-deep); color:var(--white);
+    padding:96px 0 84px; position:relative; overflow:hidden;
+  }
+  .hero::before{
+    content:''; position:absolute; top:-40%; right:-8%;
+    width:720px; height:720px;
+    background:radial-gradient(circle, rgba(201,168,76,0.10) 0%, transparent 68%);
+    pointer-events:none;
+  }
+  .hero-content{position:relative;z-index:1;max-width:780px;}
+  .hero .pre-headline{color:var(--gold);margin-bottom:22px;}
+  .hero h1{font-size:52px;line-height:1.1;letter-spacing:-0.02em;margin-bottom:24px;}
+  .hero h1 span{color:var(--gold);}
+  .hero-sub{font-size:18.5px;line-height:1.6;color:rgba(251,250,247,0.9);max-width:640px;}
+
+  /* WHAT YOU WALK AWAY WITH — on paper */
+  .what-happens{padding:90px 0 80px;background:var(--paper);}
+  .what-happens .section-label{color:var(--green);margin-bottom:16px;}
+  h2{font-size:36px;line-height:1.16;color:var(--ink);margin-bottom:22px;}
+  .lead{font-size:18px;color:#3c4d44;max-width:66ch;margin-bottom:8px;}
+
+  .rule{height:1px;background:var(--paper-mute);border:0;margin:0;}
+
+  /* OUTCOME CARDS — editorial, crisp, with mono numbers */
+  .outcomes-grid{
+    display:grid;grid-template-columns:repeat(3,1fr);
+    gap:1px;background:var(--paper-mute);
+    border:1px solid var(--paper-mute);margin-top:52px;
+  }
+  .outcome-card{
+    background:var(--white); border:0; border-radius:0;
+    padding:34px 30px; box-shadow:none;
+  }
+  .outcome-num{
+    font-family:"IBM Plex Mono",monospace;
+    font-size:13px; font-weight:500; letter-spacing:0.08em;
+    color:var(--gold); margin-bottom:18px;
+  }
+  .outcome-num::before{content:"0";}
+  .outcome-title{
+    font-family:"Newsreader",serif; font-size:21px; font-weight:500;
+    color:var(--ink); margin-bottom:12px; line-height:1.28;
+  }
+  .outcome-desc{font-size:14.5px;color:#4a5750;line-height:1.6;}
+
+  /* CALENDAR — full-bleed deep green section for rhythm */
+  .calendar-section{background:var(--green-deep);color:var(--white);padding:88px 0 96px;}
+  .calendar-header{text-align:center;max-width:720px;margin:0 auto 40px;}
+  .calendar-header .section-label{color:var(--gold);margin-bottom:16px;}
+  .calendar-header h2{color:var(--white);margin-bottom:16px;}
+  .calendar-header p{font-size:16px;color:rgba(251,250,247,0.85);max-width:600px;margin:0 auto;line-height:1.6;}
+  .calendar-wrapper{
+    background:var(--white);border-radius:12px;padding:16px;
+    border:0;box-shadow:0 20px 50px rgba(0,0,0,0.22);
+    max-width:1000px;margin:0 auto;
+  }
+  #inline-container{width:100%;min-height:640px;border-radius:8px;overflow:hidden;}
+  .calendar-section{scroll-margin-top:0;}
+  .mobile-fallback{display:none;text-align:center;margin:18px auto 0;font-size:14px;color:rgba(251,250,247,0.85);}
+  .mobile-fallback a{color:var(--gold);text-decoration:underline;font-weight:600;}
+  .hero-jump{display:none;margin-top:28px;background:var(--gold);color:var(--ink);padding:14px 28px;border-radius:6px;font-weight:600;text-decoration:none;font-size:16px;}
+  .alt-path{max-width:640px;margin:36px auto 0;text-align:center;padding:26px 24px;border:1px solid rgba(201,168,76,0.45);border-radius:10px;}
+  .alt-path h3{font-size:22px;color:var(--white);margin-bottom:8px;}
+  .alt-path p{font-size:15px;color:rgba(251,250,247,0.85);margin-bottom:18px;line-height:1.6;}
+  .alt-btn{display:inline-block;background:transparent;color:var(--gold);border:1.5px solid var(--gold);padding:12px 26px;border-radius:6px;font-weight:600;text-decoration:none;font-size:15.5px;}
+  .alt-btn:hover{background:rgba(201,168,76,0.12);}
+  .footnote{
+    text-align:center;margin:32px auto 0;font-size:13.5px;
+    color:rgba(251,250,247,0.7);max-width:640px;line-height:1.6;
+  }
+  .footnote a{color:var(--gold);text-decoration:underline;}
+
+  /* FOOTER */
+  footer.site-footer{background:#12291F;color:rgba(251,250,247,0.6);padding:48px 0 24px;}
+  .footer-grid{display:grid;grid-template-columns:2fr 1fr;gap:48px;margin-bottom:32px;}
+  .footer-brand-block{max-width:320px;}
+  .footer-brand{font-family:"Newsreader",serif;font-size:22px;font-weight:500;color:var(--white);margin-bottom:12px;}
+  .footer-brand span{color:var(--gold);}
+  .footer-legal-text{font-size:13px;color:rgba(251,250,247,0.6);line-height:1.7;}
+  .footer-legal-text a{color:rgba(251,250,247,0.6);text-decoration:none;}
+  .footer-col h4{font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:500;letter-spacing:0.14em;text-transform:uppercase;color:var(--gold);margin-bottom:14px;}
+  .footer-col a{display:block;color:rgba(251,250,247,0.8);font-size:14px;text-decoration:none;margin-bottom:10px;}
+  .footer-bottom{padding-top:24px;border-top:1px solid rgba(251,250,247,0.12);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;color:rgba(251,250,247,0.45);}
+  .footer-bottom .trademark{max-width:540px;line-height:1.5;}
+
+  @media (max-width:768px){
+    .hero{padding:60px 0 50px;}
+    .hero h1{font-size:33px;}
+    .what-happens{padding:56px 0 50px;}
+    h2{font-size:26px;}
+    .outcomes-grid{grid-template-columns:1fr;}
+    .calendar-section{padding:56px 0 64px;}
+    .calendar-wrapper{padding:8px;}
+    #inline-container{min-height:1150px;}
+    .mobile-fallback{display:block;}
+    .hero-jump{display:inline-block;}
+    .footer-grid{grid-template-columns:1fr;gap:32px;}
+    .footer-bottom{flex-direction:column;align-items:flex-start;}
+  }
+</style>
+</head>
+<body>
+
+
+<main>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="container">
+    <div class="hero-content">
+      <span class="pre-headline">Your Personalized CMRP Roadmap</span>
+      <h1>Get your personalized <span>CMRP roadmap</span>, built around your career.</h1>
+      <p class="hero-sub">In one focused 20-minute working session, we build your roadmap together: exactly where you stand against the CMRP framework, the gap between where you are and where you want to be, and the fastest path to certified. You leave with a clear plan, whether or not we work together.</p>
+      <a href="#book" class="hero-jump">Choose a time</a>
+    </div>
+  </div>
+</section>
+
+<!-- WHAT HAPPENS -->
+<section class="what-happens">
+  <div class="container">
+    <span class="section-label">What You Walk Away With</span>
+    <h2>A personalized roadmap, built around your situation.</h2>
+    <p class="lead">Ahead of the session, we review your profile and background so the time is spent on you, not on generic advice. Together we map your standing against the CMRP framework, the gap to your target role, and the most logical path forward. You leave with a clear picture, whether or not you decide to work with us.</p>
+
+    <div class="outcomes-grid">
+      <div class="outcome-card">
+        <div class="outcome-num">1</div>
+        <div class="outcome-title">Where you stand today</div>
+        <p class="outcome-desc">A personalized read of your experience and credentials against the CMRP framework, and how employers are likely to read your profile right now.</p>
+      </div>
+      <div class="outcome-card">
+        <div class="outcome-num">2</div>
+        <div class="outcome-title">The gap to where you want to be</div>
+        <p class="outcome-desc">The specific dimensions between where you are and where you want to be, whether that is a new role or deeper recognition in your current one, and how the CMRP closes them.</p>
+      </div>
+      <div class="outcome-card">
+        <div class="outcome-num">3</div>
+        <div class="outcome-title">Your path to certified</div>
+        <p class="outcome-desc">A clear, structured route from where you stand today to CMRP-certified and market-positioned, mapped to your situation, not a generic checklist.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CALENDAR SECTION -->
+<section class="calendar-section" id="book">
+  <div class="container">
+    <div class="calendar-header">
+      <span class="section-label">Book Your Session</span>
+      <h2>Choose a time and let's build your roadmap.</h2>
+      <p>The session runs 20 minutes, in English or French. After booking, we will ask for a few details and your resume so your roadmap is built specifically for you. Guided by Christian Dimene (CMRP, CAMA, PMP). Every professional who has completed the program has passed the CMRP exam.</p>
+    </div>
+
+    <div class="calendar-wrapper">
+      <div id="inline-container"></div>
+    </div>
+
+    <p class="mobile-fallback">Trouble seeing the times? <a href="https://finance-thecertifyhub.zohobookings.ca/#/11304000000585005" target="_blank" rel="noopener">Open the full booking page</a></p>
+
+    <div class="alt-path">
+      <h3>Not ready for a call?</h3>
+      <p>Get your free Personalized Roadmap first. Upload your resume and receive a short video roadmap to your next role, by email within 24 hours.</p>
+      <a id="alt-roadmap" class="alt-btn" href="https://ascendleadershipgroup.ca/roadmap-intake/">Get your free roadmap</a>
+    </div>
+
+    <p class="footnote">This is a working session to map your certification path. If it is a fit, we will talk about how the program works. If no time suits you in the next few days, reach out at <a href="mailto:info@thecertifyhub.com">info@thecertifyhub.com</a> and we will find a slot that fits.</p>
+  </div>
+</section>
+
+</main>
+
+<!-- FOOTER -->
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand-block">
+        <div class="footer-brand">Ascend <span>Leadership Group</span></div>
+        <div class="footer-legal-text">
+          Operated by The Certify Hub International Inc.<br>
+          Mississauga, Ontario, Canada<br>
+          <a href="tel:+19055169367">+1 (905) 516-9367</a><br>
+          <a href="mailto:info@thecertifyhub.com">info@thecertifyhub.com</a>
+        </div>
+      </div>
+      <div class="footer-col">
+        <h4>Legal &amp; Connect</h4>
+        <a href="/privacy/">Privacy Policy</a>
+        <a href="/terms/">Terms of Service</a>
+        <a href="https://www.linkedin.com/in/christian-dimene/" target="_blank" rel="noopener">LinkedIn</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div>&copy; 2026 The Certify Hub International Inc. All rights reserved.</div>
+      <div class="trademark">CMRP is a registered trademark of the Society for Maintenance &amp; Reliability Professionals (SMRP). Ascend Leadership Group is not affiliated with SMRP.</div>
+    </div>
+  </div>
+</footer>
+
+
+
+
+
+<script>
+  // Second path: free roadmap. A visitor who came from a Google ad (Google Ads cookie present) is tagged google_us.
+  (function () {
+    var a = document.getElementById("alt-roadmap"); if (!a) return;
+    var fromAd = /(^|; )_gcl_aw=/.test(document.cookie) || /[?&]gclid=/.test(location.search);
+    a.href = "https://ascendleadershipgroup.ca/roadmap-intake/?src=" + (fromAd ? "google_us" : "direct");
+    a.addEventListener("click", function () {
+      if (typeof gtag === "function") gtag("event", "roadmap_free_click", { event_category: "engagement", transport_type: "beacon" });
+    });
+  })();
+</script>
+<script src="https://bookings.nimbuspop.com/assets/embed.js"></script>
+<script>
+  window.onload = function() {
+    if (location.hash === "#book") { setTimeout(function(){ var b=document.getElementById("book"); if (b) b.scrollIntoView(); }, 300); }
+    if (typeof Bookings !== 'undefined' && Bookings.inlineEmbed) {
+      Bookings.inlineEmbed({
+        url: "https://finance-thecertifyhub.zohobookings.ca/portal-embed#/11304000000585005",
+        parent: "#inline-container",
+        height: (window.innerWidth < 768 ? "1150px" : "640px")
+      });
+    }
+  };
+</script>
+</body>
+</html>

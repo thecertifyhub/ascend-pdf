@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Become CMRP-certified in 8 weeks. 1-on-1 coaching with a pass guarantee, for maintenance and reliability professionals ready for their next role.">
+<title>Become CMRP-Certified in 8 Weeks | Ascend Leadership Group</title>
+
+<link rel="icon" type="image/jpeg" href="favicon.jpg">
+<link rel="apple-touch-icon" href="favicon.jpg">
+
+<!-- Google tag (gtag.js) - Loads BOTH Google Ads and GA4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=AW-16966280262"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  // Google Ads conversion tracking
+  gtag('config', 'AW-16966280262');
+
+  // GA4 analytics tracking
+  gtag('config', 'G-YRX392V369');
+</script>
+
+<!-- CTA click tracker: secondary Google Ads conversion (diagnostic only) + GA4 event -->
+<script>
+  function trackBookingClick(url) {
+    if (typeof gtag === 'function') {
+      gtag('event', 'conversion', {
+        'send_to': 'AW-16966280262/AfgoCLP_4L0cEMbIk5o_',
+        'transport_type': 'beacon'
+      });
+      gtag('event', 'roadmap_cta_click', {
+        'event_category': 'engagement',
+        'event_label': 'landing_page_cta',
+        'transport_type': 'beacon'
+      });
+    }
+    return true;
+  }
+  // Every CTA opens the free roadmap form and carries the traffic source (google_us from the ad, website otherwise).
+  document.addEventListener('DOMContentLoaded', function () {
+    var src = (new URLSearchParams(location.search).get('src') || 'website').replace(/[^a-z0-9_]/gi, '').slice(0, 30) || 'website';
+    document.querySelectorAll('a.roadmap-cta').forEach(function (a) {
+      a.href = 'https://cmrp.thecertifyhub.com/roadmap-intake/?src=' + encodeURIComponent(src);
+    });
+  });
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Manrope:wght@400;600;700&display=swap">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #1a1a1a;
+    line-height: 1.6;
+    background: #fdfcf8;
+    -webkit-font-smoothing: antialiased;
+  }
+  .container { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+  /* HERO */
+  .hero {
+    background: linear-gradient(135deg, #245741 0%, #1a4030 100%);
+    color: #fff;
+    padding: 80px 0 100px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -50%; right: -10%;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(253,179,56,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-content { position: relative; z-index: 1; max-width: 760px; }
+  .pre-headline {
+    display: inline-block;
+    color: #fdb338;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+  .hero h1 {
+    font-family: 'Fraunces', Georgia, serif;
+    font-size: 54px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -1px;
+    margin-bottom: 24px;
+  }
+  .hero h1 span { color: #fdb338; }
+  .hero-sub {
+    font-size: 20px;
+    line-height: 1.5;
+    margin-bottom: 36px;
+    color: #f0ede5;
+    max-width: 620px;
+  }
+  .cta-button {
+    display: inline-block;
+    background: #fdb338;
+    color: #1a1a1a;
+    padding: 18px 38px;
+    font-size: 17px;
+    font-weight: 700;
+    text-decoration: none;
+    border-radius: 6px;
+    transition: all 0.2s;
+    box-shadow: 0 6px 20px rgba(253,179,56,0.3);
+  }
+  .cta-button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(253,179,56,0.4);
+  }
+  .cta-subtext {
+    margin-top: 18px;
+    font-size: 14px;
+    color: rgba(255,255,255,0.85);
+    max-width: 540px;
+    line-height: 1.55;
+  }
+
+  /* TRUST STRIP */
+  .trust-strip {
+    background: #fdfcf8;
+    padding: 36px 0;
+    border-bottom: 1px solid #ece8db;
+  }
+  .trust-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 24px;
+    align-items: center;
+  }
+  .trust-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .trust-icon {
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    background: #245741;
+    color: #fdb338;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 18px;
+    font-family: 'Fraunces', serif;
+  }
+  .trust-text {
+    font-size: 14px;
+    color: #1a1a1a;
+    line-height: 1.4;
+    font-weight: 500;
+  }
+  .trust-text strong {
+    display: block;
+    color: #245741;
+    font-weight: 700;
+    font-size: 15px;
+    margin-bottom: 2px;
+  }
+
+  /* SECTIONS */
+  section { padding: 80px 0; }
+  .section-label {
+    color: #245741;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  h2 {
+    font-family: 'Fraunces', Georgia, serif;
+    font-size: 38px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: #1a1a1a;
+    margin-bottom: 24px;
+    letter-spacing: -0.5px;
+  }
+  .lead {
+    font-size: 19px;
+    color: #4a4a4a;
+    margin-bottom: 48px;
+    max-width: 720px;
+  }
+
+  /* ABOUT CMRP */
+  .about-cmrp { background: #fdfcf8; }
+  .about-cmrp p {
+    font-size: 17px;
+    color: #4a4a4a;
+    margin-bottom: 18px;
+    max-width: 820px;
+  }
+  .pillars-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 16px;
+    margin-top: 40px;
+  }
+  .pillar-card {
+    background: #fff;
+    border: 1px solid #ece8db;
+    border-top: 3px solid #fdb338;
+    padding: 20px 18px;
+    border-radius: 6px;
+  }
+  .pillar-num {
+    font-family: 'Fraunces', serif;
+    font-size: 24px;
+    font-weight: 600;
+    color: #245741;
+    margin-bottom: 8px;
+    line-height: 1;
+  }
+  .pillar-name {
+    font-size: 14px;
+    color: #1a1a1a;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .cmrp-issuer {
+    margin-top: 40px;
+    padding: 20px 24px;
+    background: #f5f3eb;
+    border-radius: 6px;
+    font-size: 14px;
+    color: #4a4a4a;
+    line-height: 1.6;
+  }
+  .cmrp-issuer strong { color: #245741; }
+  .cmrp-issuer a { color: #245741; text-decoration: underline; }
+
+  /* PROBLEM */
+  .problem { background: #f5f3eb; }
+  .problem-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 32px;
+    margin-top: 48px;
+  }
+  .problem-card {
+    padding: 32px;
+    background: #fff;
+    border-radius: 8px;
+    border-left: 4px solid #fdb338;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  }
+  .problem-card-title {
+    font-family: 'Fraunces', Georgia, serif;
+    font-size: 22px;
+    font-weight: 600;
+    color: #245741;
+    margin-bottom: 12px;
+  }
+  .problem-card p {
+    color: #4a4a4a;
+    font-size: 15px;
+  }
+
+  /* METHOD */
+  .method { background: #fdfcf8; }
+  .method-steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 32px;
+    margin-top: 48px;
+  }
+  .method-step {
+    text-align: left;
+  }
+  .step-num {
+    display: inline-block;
+    width: 52px;
+    height: 52px;
+    background: #245741;
+    color: #fdb338;
+    border-radius: 50%;
+    font-family: 'Fraunces', serif;
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 52px;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .step-title {
+    font-family: 'Fraunces', Georgia, serif;
+    font-size: 24px;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-bottom: 12px;
+  }
+  .step-desc {
+    color: #4a4a4a;
+    font-size: 16px;
+  }
+
+  /* INCLUDED */
+  .included { background: #f5f3eb; }
+  .included-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 40px;
+    max-width: 880px;
+  }
+  .included-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 18px 20px;
+    background: #fff;
+    border-radius: 6px;
+    border: 1px solid #ece8db;
+  }
+  .check {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    background: #245741;
+    color: #fdb338;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .included-item-text {
+    font-size: 15px;
+    color: #1a1a1a;
+    font-weight: 500;
+  }
+
+  /* TESTIMONIALS */
+  .testimonials { background: #245741; color: #fff; }
+  .testimonials h2 { color: #fff; }
+  .testimonials .section-label { color: #fdb338; }
+  .testimonial-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 24px;
+    margin-top: 48px;
+  }
+  .testimonial-card {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(253,179,56,0.2);
+    padding: 28px;
+    border-radius: 8px;
+  }
+  .testimonial-quote {
+    font-family: 'Fraunces', Georgia, serif;
+    font-size: 17px;
+    line-height: 1.6;
+    font-style: italic;
+    color: #f0ede5;
+    margin-bottom: 20px;
+  }
+  .testimonial-author {
+    font-size: 15px;
+    font-weight: 600;
+    color: #fdb338;
+  }
+  .testimonial-role {
+    font-size: 13px;
+    color: #c4cbb5;
+    margin-top: 2px;
+  }
+
+  /* ABOUT CHRISTIAN */
+  .about { background: #fdfcf8; }
+  .about-grid {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 60px;
+    align-items: center;
+    margin-top: 16px;
+  }
+  .about-image {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #245741;
+  }
+  .about-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center top;
+    display: block;
+  }
+  .about-content h2 { margin-bottom: 16px; }
+  .about-content p {
+    color: #4a4a4a;
+    font-size: 17px;
+    margin-bottom: 16px;
+  }
+  .about-creds {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 24px;
+  }
+  .about-cred {
+    background: #f5f3eb;
+    color: #245741;
+    padding: 8px 16px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+
+  /* FAQ */
+  .faq { background: #f5f3eb; }
+  .faq-list { max-width: 820px; margin-top: 40px; }
+  .faq-item {
+    background: #fff;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    border: 1px solid #ece8db;
+  }
+  .faq-question {
+    padding: 20px 24px;
+    font-weight: 600;
+    font-size: 16px;
+    color: #1a1a1a;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: background 0.2s;
+  }
+  .faq-question:hover { background: #fdfcf8; }
+  .faq-toggle {
+    color: #245741;
+    font-size: 20px;
+    font-weight: 400;
+    transition: transform 0.2s;
+  }
+  details[open] .faq-toggle { transform: rotate(45deg); }
+  .faq-answer {
+    padding: 0 24px 20px;
+    color: #4a4a4a;
+    font-size: 15px;
+    line-height: 1.7;
+  }
+  .faq-answer a { color: #245741; }
+
+  /* FINAL CTA */
+  .final-cta {
+    background: #1a1a1a;
+    color: #fff;
+    text-align: center;
+    padding: 90px 0;
+  }
+  .final-cta h2 {
+    color: #fff;
+    font-size: 42px;
+    margin-bottom: 20px;
+  }
+  .final-cta p {
+    font-size: 19px;
+    color: #c4cbb5;
+    margin-bottom: 36px;
+    max-width: 620px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* FOOTER (full) */
+  footer.site-footer {
+    background: #1a4030;
+    color: #fff;
+    padding: 56px 0 28px;
+  }
+  .footer-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 48px;
+    margin-bottom: 36px;
+  }
+  .footer-brand-block { max-width: 320px; }
+  .footer-brand {
+    font-family: 'Fraunces', Georgia, serif;
+    font-size: 22px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 12px;
+    line-height: 1.2;
+  }
+  .footer-brand span { color: #fdb338; }
+  .footer-legal-text {
+    font-size: 13px;
+    color: rgba(255,255,255,0.75);
+    line-height: 1.7;
+  }
+  .footer-legal-text a {
+    color: rgba(255,255,255,0.75);
+    text-decoration: none;
+  }
+  .footer-legal-text a:hover { color: #fff; }
+  .footer-col h4 {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #fdb338;
+    margin-bottom: 14px;
+  }
+  .footer-col a {
+    display: block;
+    color: rgba(255,255,255,0.85);
+    font-size: 14px;
+    text-decoration: none;
+    margin-bottom: 10px;
+    line-height: 1.5;
+    transition: color 0.2s;
+  }
+  .footer-col a:hover { color: #fff; }
+  .footer-bottom {
+    padding-top: 24px;
+    border-top: 1px solid rgba(255,255,255,0.15);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 12px;
+    color: rgba(255,255,255,0.55);
+  }
+  .footer-bottom .trademark { max-width: 540px; line-height: 1.5; }
+
+  /* MOBILE */
+  @media (max-width: 768px) {
+    .hero { padding: 56px 0 70px; }
+    .hero h1 { font-size: 36px; }
+    .hero-sub { font-size: 17px; }
+    section { padding: 56px 0; }
+    h2 { font-size: 28px; }
+    .lead { font-size: 17px; }
+    .trust-grid { grid-template-columns: 1fr 1fr; gap: 20px; }
+    .pillars-grid { grid-template-columns: 1fr 1fr; }
+    .problem-grid, .method-steps, .testimonial-grid, .included-grid {
+      grid-template-columns: 1fr;
+    }
+    .about-grid {
+      grid-template-columns: 1fr;
+      gap: 32px;
+    }
+    .about-image {
+      max-width: 200px;
+      margin: 0 auto;
+    }
+    .final-cta h2 { font-size: 32px; }
+    .footer-grid { grid-template-columns: 1fr; gap: 36px; }
+    .footer-bottom { flex-direction: column; align-items: flex-start; }
+  }
+  @media (max-width: 480px) {
+    .trust-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<main>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="container">
+    <div class="hero-content">
+      <span class="pre-headline">For Maintenance & Reliability Professionals</span>
+      <h1>Become <span>CMRP-Certified</span> in 8 Weeks. Pass Guaranteed.</h1>
+      <p class="hero-sub">1-on-1 coaching that helps M&amp;R professionals turn their experience into a recognized credential and step into senior and leadership roles.</p>
+      <a href="https://cmrp.thecertifyhub.com/roadmap-intake/?src=website" class="cta-button roadmap-cta" onclick="return trackBookingClick(this.href);">Get your free personalized roadmap</a>
+      <p class="cta-subtext">Upload your resume. Within 24 hours, see where you stand today, what the CMRP can unlock in your target role and pay, and your 8-week path to certified. Then review it with Christian in a 15-minute call.</p>
+    </div>
+  </div>
+</section>
+
+<!-- TRUST STRIP -->
+<section class="trust-strip">
+  <div class="container">
+    <div class="trust-grid">
+      <div class="trust-item">
+        <div class="trust-icon">✓</div>
+        <div class="trust-text"><strong>100% Pass Rate</strong>Among professionals who completed the program</div>
+      </div>
+      <div class="trust-item">
+        <div class="trust-icon">1:1</div>
+        <div class="trust-text"><strong>1-on-1 Coaching</strong>Never group-only, always tailored</div>
+      </div>
+      <div class="trust-item">
+        <div class="trust-icon">8</div>
+        <div class="trust-text"><strong>8-Week Program</strong>Structured around your specific gaps</div>
+      </div>
+      <div class="trust-item">
+        <div class="trust-icon">EN</div>
+        <div class="trust-text"><strong>EN &amp; FR Available</strong>Delivered in English and French</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT CMRP -->
+<section class="about-cmrp" id="about-cmrp">
+  <div class="container">
+    <span class="section-label">About the CMRP</span>
+    <h2>The credential that makes your M&amp;R expertise visible.</h2>
+
+    <p>The Certified Maintenance and Reliability Professional (CMRP) is one of the most recognized credentials for maintenance and reliability professionals in North America. It is issued by the Society for Maintenance and Reliability Professionals (SMRP), an independent professional body, and tests practical mastery across the five pillars of the M&amp;R Body of Knowledge.</p>
+
+    <p>The exam is rigorous. There are no formal experience or education prerequisites set by SMRP, but candidates without structured preparation typically struggle with the breadth and depth of the content. The credential is held by maintenance supervisors, reliability engineers, planners, and senior M&amp;R leaders across mining, manufacturing, oil and gas, energy, and processing industries.</p>
+
+    <p>For working M&amp;R professionals, holding the CMRP signals to hiring managers, recruiters, and senior leadership that your hands-on expertise is matched by a formal grasp of M&amp;R principles, frameworks, and best practices recognized internationally.</p>
+
+    <div class="pillars-grid">
+      <div class="pillar-card">
+        <div class="pillar-num">1</div>
+        <div class="pillar-name">Business &amp; Management</div>
+      </div>
+      <div class="pillar-card">
+        <div class="pillar-num">2</div>
+        <div class="pillar-name">Manufacturing Process Reliability</div>
+      </div>
+      <div class="pillar-card">
+        <div class="pillar-num">3</div>
+        <div class="pillar-name">Equipment Reliability</div>
+      </div>
+      <div class="pillar-card">
+        <div class="pillar-num">4</div>
+        <div class="pillar-name">Organization &amp; Leadership</div>
+      </div>
+      <div class="pillar-card">
+        <div class="pillar-num">5</div>
+        <div class="pillar-name">Work Management</div>
+      </div>
+    </div>
+
+    <div class="cmrp-issuer">
+      <strong>About SMRP.</strong> The Society for Maintenance and Reliability Professionals is the credentialing body for the CMRP. SMRP is an independent organization. Ascend Leadership Group is not affiliated with SMRP. Our coaching prepares candidates for the CMRP exam, which is administered by SMRP under their own terms. Learn more at <a href="https://smrp.org/" target="_blank" rel="noopener">smrp.org</a>.
+    </div>
+  </div>
+</section>
+
+<!-- PROBLEM -->
+<section class="problem" id="situation">
+  <div class="container">
+    <span class="section-label">The Situation</span>
+    <h2>You have the experience. You don't have the formal credential.</h2>
+    <p class="lead">Most experienced M&amp;R professionals hit the same wall. Years of hands-on expertise. No certification that makes that expertise visible to hiring managers, recruiters, and senior leadership.</p>
+
+    <div class="problem-grid">
+      <div class="problem-card">
+        <div class="problem-card-title">Passed over for senior roles</div>
+        <p>You watch less-experienced peers get promoted because they have credentials on paper. Your work speaks for itself, but no one reads it that closely.</p>
+      </div>
+      <div class="problem-card">
+        <div class="problem-card-title">Self-study isn't working</div>
+        <p>You bought the books. You started the videos. The CMRP body of knowledge is broad, the exam is rigorous, and you don't have a clear path through it.</p>
+      </div>
+      <div class="problem-card">
+        <div class="problem-card-title">No one is coaching you</div>
+        <p>Your employer offers no structured path. Your manager doesn't have time. You're navigating a major career credential entirely on your own.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- METHOD -->
+<section class="method" id="method">
+  <div class="container">
+    <span class="section-label">The Method</span>
+    <h2>The Ascend 3-Step Path to CMRP Certification</h2>
+    <p class="lead">An 8-week structured program built around your specific gaps, with direct 1-on-1 coaching every step of the way.</p>
+
+    <div class="method-steps">
+      <div class="method-step">
+        <div class="step-num">1</div>
+        <div class="step-title">Diagnose</div>
+        <p class="step-desc">We start with a personal roadmap. We assess your current strengths and gaps across the five CMRP body of knowledge pillars, then build a custom study plan around your specific situation.</p>
+      </div>
+      <div class="method-step">
+        <div class="step-num">2</div>
+        <div class="step-title">Develop</div>
+        <p class="step-desc">Weekly 1-on-1 coaching sessions. Structured content review. Practice questions. Mock exams. We close every knowledge gap before exam day, not after.</p>
+      </div>
+      <div class="method-step">
+        <div class="step-num">3</div>
+        <div class="step-title">Certify</div>
+        <p class="step-desc">You sit the exam confident and prepared. You pass. You add CMRP to your profile, your resume, your professional positioning. Hiring managers and senior leadership start reading you differently.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- INCLUDED -->
+<section class="included" id="guarantee">
+  <div class="container">
+    <span class="section-label">What's Included</span>
+    <h2>Everything you need. Nothing you don't.</h2>
+
+    <div class="included-grid">
+      <div class="included-item">
+        <span class="check">✓</span>
+        <span class="included-item-text">Pass guarantee: pass the exam or get your money back</span>
+      </div>
+      <div class="included-item">
+        <span class="check">✓</span>
+        <span class="included-item-text">Weekly 1-on-1 coaching sessions</span>
+      </div>
+      <div class="included-item">
+        <span class="check">✓</span>
+        <span class="included-item-text">Personal study roadmap built around your gaps</span>
+      </div>
+      <div class="included-item">
+        <span class="check">✓</span>
+        <span class="included-item-text">CMRP exam fee included in your investment</span>
+      </div>
+      <div class="included-item">
+        <span class="check">✓</span>
+        <span class="included-item-text">Full curriculum across all five CMRP pillars</span>
+      </div>
+      <div class="included-item">
+        <span class="check">✓</span>
+        <span class="included-item-text">Mock exams and practice question bank</span>
+      </div>
+      <div class="included-item">
+        <span class="check">✓</span>
+        <span class="included-item-text">Career positioning support for your next role</span>
+      </div>
+      <div class="included-item">
+        <span class="check">✓</span>
+        <span class="included-item-text">Direct access between sessions for questions</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TESTIMONIALS -->
+<section class="testimonials" id="results">
+  <div class="container">
+    <span class="section-label">Results</span>
+    <h2>From the M&amp;R professionals who've passed.</h2>
+
+    <div class="testimonial-grid">
+      <div class="testimonial-card">
+        <p class="testimonial-quote">"When I started this program, I had just joined a new company with the mission of completely rebuilding the maintenance department. The structured coaching was exceptional, with detailed feedback on every exercise, often within 24 hours. Since obtaining my CMRP, I approach reliability with much greater depth. Where I was often just an executor, I am now able to propose structured improvements and drive maintenance processes with real strategic vision."</p>
+        <div class="testimonial-author">Cédric F.</div>
+        <div class="testimonial-role">Former Electrical Sector Manager, Heidelberg Materials</div>
+      </div>
+
+      <div class="testimonial-card">
+        <p class="testimonial-quote">"Before starting the CMRP preparation, I already had solid field experience, but I wanted to move to a more strategic and methodical level. The structured coaching helped me understand the key concepts of the certification and apply them directly in my work environment. Today I approach my role with a more analytical and proactive mindset. I think in terms of overall reliability and continuous improvement. This preparation transformed not only the way I work, but also my career trajectory."</p>
+        <div class="testimonial-author">Hanafiou C.</div>
+        <div class="testimonial-role">Mechanical Reliability Engineer, Mining Industry</div>
+      </div>
+
+      <div class="testimonial-card">
+        <p class="testimonial-quote">"Before starting the CMRP preparation, I believed I had strong knowledge in Maintenance and Reliability. The structured program revealed gaps I didn't know I had, and gave me the framework to close them. The training sessions and practical discussions completely changed how I approach my work. I now focus on building robust Maintenance and Reliability systems, not just solving problems as they arise. This preparation has helped me define a clear career path toward becoming a Maintenance and Reliability leader in world-class industries."</p>
+        <div class="testimonial-author">Michael D.</div>
+        <div class="testimonial-role">Condition Monitoring Supervisor, Mining Operations</div>
+      </div>
+
+      <div class="testimonial-card">
+        <p class="testimonial-quote">"With over 20 years in maintenance at a multinational, I knew the field well, but I wanted formal recognition of that expertise. The CMRP preparation was thorough, practical, and gave me the tools I needed to succeed in the certification exam. Since obtaining my CMRP, I have the confidence of a formally recognized maintenance and reliability professional and I am now able to provide deeper, more authoritative input to M&amp;R practices within my organization."</p>
+        <div class="testimonial-author">Victor U.</div>
+        <div class="testimonial-role">Controls &amp; Monitoring Supervisor, Energy Sector</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT CHRISTIAN -->
+<section class="about" id="about">
+  <div class="container">
+    <div class="about-grid">
+      <div class="about-image"><img src="christian-dimene.jpg" alt="Christian Dimene, Founder of Ascend Leadership Group" width="400" height="400" loading="lazy"></div>
+      <div class="about-content">
+        <span class="section-label">About Christian</span>
+        <h2>Christian Dimene, Founder of Ascend Leadership Group.</h2>
+        <p>Christian has spent his career at the intersection of Maintenance and Reliability practice, project management, certifications, and career strategy. He works with M&amp;R professionals across Canada and the United States who are positioning themselves for their next step. That can mean a senior leadership role, a transition into a new market, or formal credentials that match the work they already do.</p>
+        <p>His approach is built around one outcome: helping every M&amp;R professional become stronger than they are today, and closer to the opportunities they want. The work is delivered in English and French.</p>
+        <div class="about-creds">
+          <span class="about-cred">CMRP</span>
+          <span class="about-cred">CAMA</span>
+          <span class="about-cred">PMP</span>
+          <span class="about-cred">PSM</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="faq" id="faq">
+  <div class="container">
+    <span class="section-label">Common Questions</span>
+    <h2>What people ask before starting.</h2>
+
+    <div class="faq-list">
+      <details class="faq-item">
+        <summary class="faq-question">
+          <span>How does the free roadmap work?</span>
+          <span class="faq-toggle">+</span>
+        </summary>
+        <div class="faq-answer">You upload your resume and tell us the role you want next. Within 24 hours, your personalized roadmap is ready: where you stand today, what the CMRP can unlock in your target role and pay, and your 8-week path to certified. You then book a 15-minute review with Christian to go through it together, answer your questions and confirm the most logical next step. It is free, with no obligation.</div>
+      </details>
+
+      <details class="faq-item">
+        <summary class="faq-question">
+          <span>What does the CMRP exam cover?</span>
+          <span class="faq-toggle">+</span>
+        </summary>
+        <div class="faq-answer">The CMRP exam tests the five pillars of the M&amp;R Body of Knowledge defined by SMRP: Business and Management, Manufacturing Process Reliability, Equipment Reliability, Organization and Leadership, and Work Management. The exam is computer-based and consists of multiple-choice questions drawn from these five domains. Specific question count, time allotted, and current passing score are set by SMRP and we walk you through what to expect during your roadmap review.</div>
+      </details>
+
+      <details class="faq-item">
+        <summary class="faq-question">
+          <span>Do I need formal experience or education to sit for the CMRP exam?</span>
+          <span class="faq-toggle">+</span>
+        </summary>
+        <div class="faq-answer">SMRP has no formal experience or education requirements to sit for the CMRP exam. Practical maintenance and reliability experience is strongly recommended for exam success. During your roadmap review, we will confirm your readiness and the strongest path forward for your situation.</div>
+      </details>
+
+      <details class="faq-item">
+        <summary class="faq-question">
+          <span>How does the pass guarantee work?</span>
+          <span class="faq-toggle">+</span>
+        </summary>
+        <div class="faq-answer">If you complete the program as designed and don't pass the CMRP exam, you receive your money back. The guarantee reflects our confidence in the methodology and our commitment to your outcome. Full terms are documented in your service agreement and our <a href="/terms/">Terms of Service</a>.</div>
+      </details>
+
+      <details class="faq-item">
+        <summary class="faq-question">
+          <span>What if I don't pass on my first attempt?</span>
+          <span class="faq-toggle">+</span>
+        </summary>
+        <div class="faq-answer">If you complete the program as designed and don't pass on your first attempt, the pass guarantee applies. We also offer continued coaching support to help you prepare for a retake if that's the path you prefer. Retake examination fees charged by SMRP are separate from our coaching service.</div>
+      </details>
+
+      <details class="faq-item">
+        <summary class="faq-question">
+          <span>Is this for me if I am already established in my career?</span>
+          <span class="faq-toggle">+</span>
+        </summary>
+        <div class="faq-answer">Yes. Most participants are working M&amp;R professionals with years of hands-on experience who want formal recognition of what they already do, often to move into a senior or leadership role. Others are preparing for a move into a new role or a new market. Fit is discussed during your roadmap review.</div>
+      </details>
+
+      <details class="faq-item">
+        <summary class="faq-question">
+          <span>Can my employer pay for the program?</span>
+          <span class="faq-toggle">+</span>
+        </summary>
+        <div class="faq-answer">Yes. Many of our participants are funded by their employer through learning and development budgets or professional development allowances. We provide a proposal document you can share with your manager or L&amp;D team, and we can invoice your employer directly if that simplifies the process.</div>
+      </details>
+
+      <details class="faq-item">
+        <summary class="faq-question">
+          <span>How does CMRP compare to CRL or CRE?</span>
+          <span class="faq-toggle">+</span>
+        </summary>
+        <div class="faq-answer">CMRP is the most broadly recognized M&amp;R credential and covers all five pillars of the body of knowledge, making it the strongest signal for senior M&amp;R generalist and leadership roles. CRL (Certified Reliability Leader) is issued by the Association of Asset Management Professionals and focuses on leadership in reliability. CRE (Certified Reliability Engineer) is issued by ASQ and is more technical and quality-focused. Many M&amp;R professionals hold more than one. We can advise on the strongest sequence for your specific career path during the roadmap review.</div>
+      </details>
+
+      <details class="faq-item">
+        <summary class="faq-question">
+          <span>How long is the program?</span>
+          <span class="faq-toggle">+</span>
+        </summary>
+        <div class="faq-answer">The standard program is 8 weeks of weekly 1-on-1 coaching, structured around your specific gaps. The pace can be adjusted in either direction depending on your existing knowledge, study time available, and exam timing. Some participants complete in 6 weeks. Others take 10 to 12 weeks to be fully ready.</div>
+      </details>
+
+      <details class="faq-item">
+        <summary class="faq-question">
+          <span>What does the program investment look like?</span>
+          <span class="faq-toggle">+</span>
+        </summary>
+        <div class="faq-answer">Investment depends on your situation, payment structure, and whether you're funding personally or through your employer. Pricing is shared transparently during your roadmap review, after we have confirmed fit and built your personalized plan.</div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL CTA -->
+<section class="final-cta" id="book">
+  <div class="container">
+    <h2>Start with your free personalized roadmap.</h2>
+    <p>Upload your resume. Within 24 hours, see where you stand, what the CMRP can unlock for you, and your 8-week path to certified. Then review it with Christian in 15 minutes.</p>
+    <a href="https://cmrp.thecertifyhub.com/roadmap-intake/?src=website" class="cta-button roadmap-cta" onclick="return trackBookingClick(this.href);">Get your free personalized roadmap</a>
+  </div>
+</section>
+
+</main>
+
+<!-- FOOTER -->
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand-block">
+        <div class="footer-brand">Ascend <span>Leadership Group</span></div>
+        <div class="footer-legal-text">
+          Operated by The Certify Hub International Inc.<br>
+          Mississauga, Ontario, Canada<br>
+          <a href="tel:+19055169367">+1 (905) 516-9367</a><br>
+          <a href="mailto:info@thecertifyhub.com">info@thecertifyhub.com</a>
+        </div>
+      </div>
+      <div class="footer-col">
+        <h4>Program</h4>
+        <a href="#about-cmrp">About the CMRP</a>
+        <a href="#method">The Method</a>
+        <a href="#results">Results</a>
+        <a href="#faq">Common Questions</a>
+        <a href="https://cmrp.thecertifyhub.com/roadmap-intake/?src=website" class="roadmap-cta" onclick="return trackBookingClick(this.href);">Get your free roadmap</a>
+      </div>
+      <div class="footer-col">
+        <h4>Legal &amp; Connect</h4>
+        <a href="/privacy/">Privacy Policy</a>
+        <a href="/terms/">Terms of Service</a>
+        <a href="https://www.linkedin.com/in/christian-dimene/" target="_blank" rel="noopener">LinkedIn</a>
+        <a href="https://smrp.org/" target="_blank" rel="noopener">About CMRP (SMRP)</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div>&copy; 2026 The Certify Hub International Inc. All rights reserved.</div>
+      <div class="trademark">CMRP is a registered trademark of the Society for Maintenance &amp; Reliability Professionals (SMRP). Ascend Leadership Group is not affiliated with SMRP.</div>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
+
