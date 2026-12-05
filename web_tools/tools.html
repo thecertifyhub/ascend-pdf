@@ -14,7 +14,10 @@
   * { box-sizing:border-box; margin:0; padding:0; }
   body { font-family:'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif; background:var(--cream); color:var(--ink); font-size:14px; line-height:1.45; }
   header { background:var(--green); color:#fff; padding:16px 28px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
-  header h1 { font-family:'Fraunces', Georgia, serif; font-weight:600; font-size:22px; }
+  .brand { display:flex; align-items:center; gap:14px; }
+  .brand img { height:34px; width:auto; display:block; }
+  .brand .sep { width:1px; height:30px; background:rgba(255,255,255,.35); }
+  header h1 { font-family:'Fraunces', Georgia, serif; font-weight:600; font-size:19px; line-height:1.1; }
   header small { color:#cfe0d6; font-size:12.5px; display:block; margin-top:2px; }
   .hbtn { background:transparent; border:1.5px solid rgba(255,255,255,.5); color:#fff; border-radius:8px; padding:7px 12px; font:600 13px 'DM Sans', sans-serif; cursor:pointer; }
   .hbtn.on { background:#fff; color:var(--green); border-color:#fff; }
@@ -25,7 +28,8 @@
   section h2 span { font:500 12px 'DM Sans', sans-serif; color:var(--muted); }
   .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px; }
   .card { background:var(--white); border:1px solid var(--line); border-radius:10px; padding:13px 15px; display:flex; flex-direction:column; gap:4px; text-decoration:none; color:inherit; position:relative; transition:border-color .12s, box-shadow .12s; }
-  a.card:hover { border-color:var(--green-mid); box-shadow:0 2px 10px rgba(36,87,65,.08); }
+  a.card:hover, .card[data-open]:hover { border-color:var(--green-mid); box-shadow:0 2px 10px rgba(36,87,65,.08); }
+  .card[data-open] { cursor:pointer; }
   .card .t { font-weight:700; font-size:14.5px; color:var(--ink); display:flex; align-items:center; gap:6px; padding-right:22px; }
   .card .n { color:var(--body); font-size:12.8px; }
   .card .arrow { position:absolute; right:13px; top:13px; color:var(--green-mid); font-size:15px; }
@@ -55,7 +59,7 @@
 </head>
 <body>
 <header>
-  <div><h1>Ascend tools</h1><small id="who">Loading</small></div>
+  <div class="brand"><img src="https://ascendleadershipgroup.ca/logo-reversed.svg" alt="Ascend Leadership Group"><span class="sep"></span><div><h1>Tools</h1><small id="who">Loading</small></div></div>
   <div id="hright"></div>
 </header>
 <main id="app"></main>
@@ -116,6 +120,8 @@
     var editBtn = state.editing ? '<button class="edit" data-edit="' + l.id + '">Edit</button>' : "";
     if (state.editing && state.open === l.id) return '<div class="card">' + formHtml(l) + "</div>";
     if (!l.url) return '<div class="card missing">' + editBtn + '<div class="t">' + esc(l.label) + tag + '</div><div class="n">Link not set yet' + (owner ? ". Use Edit links to add it." : ".") + "</div></div>";
+    if (l.kind === "copy" && !state.editing) return '<div class="card" role="link" tabindex="0" data-open="' + esc(l.url) + '" title="Open ' + esc(l.url) + '"><span class="arrow">&#8599;</span><div class="t">' + esc(l.label) + tag + '</div>' + (l.note ? '<div class="n">' + esc(l.note) + "</div>" : "") +
+      '<div class="copyrow"><span class="url">' + esc(l.url.replace(/^https?:\/\//, "")) + '</span><button class="btn" data-copy="' + esc(l.url) + '">Copy</button></div></div>';
     if (l.kind === "copy") return '<div class="card">' + editBtn + '<div class="t">' + esc(l.label) + tag + '</div>' + (l.note ? '<div class="n">' + esc(l.note) + "</div>" : "") +
       '<div class="copyrow"><span class="url" title="' + esc(l.url) + '">' + esc(l.url.replace(/^https?:\/\//, "")) + '</span><button class="btn" data-copy="' + esc(l.url) + '">Copy</button></div></div>';
     if (state.editing) return '<div class="card">' + editBtn + '<div class="t">' + esc(l.label) + tag + '</div>' + (l.note ? '<div class="n">' + esc(l.note) + "</div>" : "") + '<div class="n" style="font-size:11.5px;color:var(--muted);word-break:break-all">' + esc(l.url) + "</div></div>";
@@ -155,7 +161,8 @@
   }
 
   app.addEventListener("click", function (e) {
-    var t = e.target.closest("[data-copy],[data-edit],[data-add],[data-cancel],[data-hide]"); if (!t) return;
+    var t = e.target.closest("[data-copy],[data-edit],[data-add],[data-cancel],[data-hide],[data-open]"); if (!t) return;
+    if (t.dataset.open && !t.dataset.copy) { window.open(t.dataset.open, "_blank", "noopener"); return; }
     if (t.dataset.copy) { e.preventDefault(); var u = t.dataset.copy;
       var ok = function () { t.textContent = "Copied"; t.classList.add("done"); setTimeout(function () { t.textContent = "Copy"; t.classList.remove("done"); }, 1600); };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(ok, function () { fallbackCopy(u); ok(); }); else { fallbackCopy(u); ok(); }
@@ -167,6 +174,7 @@
       if (!confirm("Remove \"" + l.label + "\" from the dashboard?")) return;
       save(f, { p_id: l.id, p_label: l.label, p_note: l.note, p_url: l.url, p_active: false }); }
   });
+  app.addEventListener("keydown", function (e) { var c = e.target.closest && e.target.closest("[data-open]"); if (c && e.target === c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); window.open(c.dataset.open, "_blank", "noopener"); } });
   app.addEventListener("submit", function (e) {
     e.preventDefault(); var f = e.target, d = new FormData(f);
     save(f, { p_id: f.dataset.id ? Number(f.dataset.id) : null, p_label: d.get("label"), p_note: d.get("note"), p_url: d.get("url"),
