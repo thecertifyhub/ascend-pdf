@@ -434,7 +434,7 @@ function scheduleTable(d){
   var th='text-align:left;padding:7px 10px;border-bottom:1.5px solid #2D6A4F;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#1f4d39;';
   var td='padding:7px 10px;border-bottom:1px solid #E8E4DC;font-size:13px;';
   var body=d.rows.map(function(r){
-    return '<tr><td style="'+td+'">'+esc(r.label)+'</td><td style="'+td+'">'+(r.due?esc(longDate(r.due)):'')+'</td><td style="'+td+'text-align:right">'+esc(money(r.amount,d.cur))+'</td><td style="'+td+'">'+(r.paid?'Received':'Scheduled')+'</td></tr>';
+    return '<tr><td style="'+td+'">'+esc(r.label)+'</td><td style="'+td+'">'+(r.due?esc(longDate(r.due)):'')+'</td><td style="'+td+'text-align:right">'+esc(money(r.amount,d.cur))+'</td><td style="'+td+'">'+(r.paid?'Paid':'Scheduled')+'</td></tr>';
   }).join('');
   return '<div class="keep-together" style="page-break-inside:avoid;margin:16px 0 18px 0;"><p style="margin-bottom:6px"><strong>Payment Schedule</strong></p>'+
     '<table style="width:100%;border-collapse:collapse;"><thead><tr><th style="'+th+'">Payment</th><th style="'+th+'">Due Date</th><th style="'+th+'text-align:right">Amount</th><th style="'+th+'">Status</th></tr></thead><tbody>'+body+
@@ -446,7 +446,7 @@ function paymentTerms(d){
   var s='';
   s+='<div class="fee-block"><div class="total-row"><span class="total-label">Total Investment</span><span class="total-value">'+esc(money(d.total,d.cur))+'</span></div>'+
      '<div class="install-row"><span>Number of payments</span><strong>'+d.rows.length+'</strong></div>'+
-     '<div class="install-row"><span>Received to date</span><strong>'+esc(money(d.paidSum,d.cur))+'</strong></div></div>';
+     '<div class="install-row"><span>Paid to date</span><strong>'+esc(money(d.paidSum,d.cur))+'</strong></div></div>';
   s+='<p>The total investment above is payable according to the payment schedule below. All amounts include applicable sales taxes and are payable in '+d.cur+'.</p>';
   s+=scheduleTable(d);
   s+='<p><strong>Payment method and automatic charges.</strong> The card used to pay the deposit is stored securely by Stripe, our payment processor, for the remaining payments under this Agreement. Stripe encrypts the card details; the Consultant never sees or keeps the full card number. Every payment in the schedule above, including the first installment, is charged automatically to that card on its due date. No action is required from the Client. The Client may replace this card at any time through the secure card update link provided by the Consultant; the new card is then used for all remaining payments. By signing this Agreement, the Client authorizes these automatic charges for the amounts and on the dates shown in the schedule, including any retry of a failed payment during the grace period.</p>';
