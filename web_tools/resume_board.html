@@ -44,6 +44,21 @@
 
   <div class="panel">
     <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <h2 style="margin:0">Résumé received</h2>
+      <div class="row" style="flex:1;justify-content:flex-end">
+        <input type="text" id="q" placeholder="Search by email or name" style="max-width:320px">
+        <button type="button" class="ghost" id="clear">Show upcoming</button>
+      </div>
+    </div>
+    <div class="muted" style="margin-bottom:8px">Upcoming roadmap calls are listed below. Search by email or name to find a lead, then click Résumé received.</div>
+    <table>
+      <thead><tr><th>Call (Toronto)</th><th>Lead</th><th>Résumé</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="3" class="muted">Loading...</td></tr></tbody>
+    </table>
+    <div class="status" id="listStatus"></div>
+  </div>
+  <div class="panel">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
       <h2 style="margin:0">LinkedIn reminders for the next day's calls</h2>
       <div class="row"><input type="date" id="day"><button type="button" id="gen">Generate</button></div>
     </div>
@@ -51,20 +66,6 @@
     <div class="status" id="genStatus"></div>
   </div>
 
-  <div class="panel">
-    <div class="row" style="justify-content:space-between;margin-bottom:10px">
-      <h2 style="margin:0">Upcoming roadmap calls</h2>
-      <div class="row" style="flex:1;justify-content:flex-end">
-        <input type="text" id="q" placeholder="Search name, email or booking #" style="max-width:320px">
-        <button type="button" class="ghost" id="clear">Show upcoming</button>
-      </div>
-    </div>
-    <table>
-      <thead><tr><th>Call (Toronto)</th><th class="hide-m">Lead's time</th><th>Lead</th><th>Booking #</th><th>Résumé</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="5" class="muted">Loading...</td></tr></tbody>
-    </table>
-    <div class="status" id="listStatus"></div>
-  </div>
 </main>
 <script>
 var SB='https://jbncsigalbtfwkxpgwso.supabase.co/rest/v1/rpc/';
@@ -81,11 +82,8 @@ function rpc(fn,body){
 (function(){ var m=/[?&]k=([^&]+)/.exec(location.search); if(m){ setKey(decodeURIComponent(m[1])); history.replaceState(null,'',location.pathname); } })();
 function needKey(msg){ $('keyPanel').style.display='block'; if(msg) $('listStatus').innerHTML='<span class="err">'+esc(msg)+'</span>'; }
 function badge(r){
-  if(r.resume_source){
-    var how=r.resume_source==='linkedin'?'LinkedIn':(r.resume_source==='email'?'Email':'Received');
-    return '<span class="badge">Received ('+how+')</span> <button type="button" class="ghost small" data-undo="'+esc(r.booking_id)+'">Undo</button>';
-  }
-  return '<button type="button" class="small" data-mark="'+esc(r.booking_id)+'" data-src="linkedin">LinkedIn</button> <button type="button" class="ghost small" data-mark="'+esc(r.booking_id)+'" data-src="email">Email</button>';
+  if(r.resume_source) return '<span class="badge">Received</span> <button type="button" class="ghost small" data-undo="'+esc(r.email)+'">Undo</button>';
+  return '<button type="button" class="small" data-mark="'+esc(r.email)+'">Résumé received</button>';
 }
 var timer=null;
 function load(){
@@ -93,20 +91,24 @@ function load(){
   var q=$('q').value.trim();
   rpc('resume_board',{p_key:key,p_q:q||null}).then(function(list){
     $('keyPanel').style.display='none';
-    if(!list.length){ $('rows').innerHTML='<tr><td colspan="5" class="muted">'+(q?'No booking matches.':'No upcoming roadmap call.')+'</td></tr>'; return; }
+    if(!list.length){
+      var em=/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(q)?q.toLowerCase():'';
+      $('rows').innerHTML='<tr><td colspan="3" class="muted">'+(q?'No booked call matches.':'No upcoming roadmap call.')
+        +(em?' <button type="button" class="small" data-mark="'+esc(em)+'">Résumé received for '+esc(em)+'</button><div class="muted">Saved for this email: his call will show it once booked.</div>':'')+'</td></tr>';
+      return; }
     $('rows').innerHTML=list.map(function(r){
       return '<tr><td>'+esc(r.starts_toronto)+'</td><td class="hide-m">'+esc(r.starts_local)+'<div class="muted">'+esc(r.customer_timezone||'')+'</div></td>'
         +'<td><b>'+esc(r.first_name)+'</b>'+(r.source==='us_outbound'?'<span class="us">US</span>':'')+'<div class="muted">'+esc(r.email)+'</div></td>'
-        +'<td>'+esc(r.booking_id)+'</td><td>'+badge(r)+'</td></tr>';
+        +'<td>'+badge(r)+'</td></tr>';
     }).join('');
     $('listStatus').textContent='';
   }).catch(function(e){ if(/not authorised/i.test(e.message)){ setKey(''); needKey('The access key is not valid.'); } else $('listStatus').innerHTML='<span class="err">'+esc(e.message)+'</span>'; });
 }
-function mark(booking,src,undo,out){
+function mark(email,src,undo,out){
   var key=getKey(); if(!key){ needKey(); return; }
-  rpc('resume_mark',{p_key:key,p_booking:booking,p_source:src||'other',p_undo:!!undo}).then(function(r){
-    if(out) out.innerHTML='<span class="ok">'+(undo?'Removed for ':'Received for ')+esc(r.first_name||'')+' ('+esc(r.email||'')+'), booking '+esc(r.booking_id)+'.</span>';
-    load();
+  rpc('resume_mark_email',{p_key:key,p_email:email,p_undo:!!undo}).then(function(r){
+    if(out) out.innerHTML='<span class="ok">'+(undo?'Removed for ':'Résumé received for ')+esc(r.email)+'.</span>';
+    load(); gen();
   }).catch(function(e){ if(out) out.innerHTML='<span class="err">'+esc(e.message)+'</span>'; else $('listStatus').innerHTML='<span class="err">'+esc(e.message)+'</span>'; });
 }
 $('keySave').addEventListener('click',function(){ var k=$('keyInput').value.trim(); if(!k) return; setKey(k); $('keyInput').value=''; load(); gen(); });
@@ -114,8 +116,8 @@ $('q').addEventListener('input',function(){ clearTimeout(timer); timer=setTimeou
 $('clear').addEventListener('click',function(){ $('q').value=''; load(); });
 $('rows').addEventListener('click',function(e){
   var t=e.target;
-  if(t.dataset.mark) mark(t.dataset.mark,t.dataset.src,false,$('listStatus'));
-  else if(t.dataset.undo) mark(t.dataset.undo,'other',true,$('listStatus'));
+  if(t.dataset.mark) mark(t.dataset.mark,null,false,$('listStatus'));
+  else if(t.dataset.undo) mark(t.dataset.undo,null,true,$('listStatus'));
 });
 load();
 
@@ -125,8 +127,8 @@ function renderCards(){
   if(!cards.length){ $('cards').innerHTML='<div class="muted">No call that day.</div>'; return; }
   $('cards').innerHTML=cards.map(function(c,i){
     var kind=c.kind==='debrief'?'Debrief 15 min':'Roadmap call';
-    var res=c.kind!=='roadmap'?'':(c.resume_source?'<span class="badge">Résumé received ('+(c.resume_source==='linkedin'?'LinkedIn':c.resume_source==='email'?'Email':'other')+')</span>'
-      :'<span class="muted">No résumé yet.</span> <button type="button" class="small" data-rc="'+i+'" data-src="linkedin">Got it on LinkedIn</button> <button type="button" class="ghost small" data-rc="'+i+'" data-src="email">Got it by email</button>');
+    var res=c.kind!=='roadmap'?'':(c.resume_source?'<span class="badge">Résumé received</span>'
+      :'<span class="muted">No résumé yet.</span> <button type="button" class="ghost small" data-rc="'+i+'">Résumé received</button>');
     return '<div class="card"><div><span class="kind">'+kind+'</span><b>'+esc(c.first_name)+'</b>'+(c.us?'<span class="us">US</span>':'')+' <span class="muted">'+esc(c.lang)+'</span></div>'
       +'<div class="muted">'+esc(c.starts_local)+' for the lead, '+esc(c.starts_toronto)+' Toronto, '+esc(c.email)+'</div>'
       +'<pre id="dm'+i+'">'+esc(c.dm)+'</pre><div class="row"><button type="button" data-copy="'+i+'">Copy message</button> '+res+'</div></div>';
@@ -144,8 +146,8 @@ $('cards').addEventListener('click',function(e){
   var t=e.target;
   if(t.dataset.copy!==undefined){ var c=cards[+t.dataset.copy]; navigator.clipboard.writeText(c.dm).then(function(){ t.textContent='Copied'; setTimeout(function(){ t.textContent='Copy message'; },1500); }); }
   else if(t.dataset.rc!==undefined){ var c=cards[+t.dataset.rc];
-    rpc('resume_mark',{p_key:getKey(),p_booking:c.booking_id,p_source:t.dataset.src,p_undo:false}).then(function(){
-      c.resume_source=t.dataset.src; if(c.dm_if_received) c.dm=c.dm_if_received; renderCards(); load();
+    rpc('resume_mark_email',{p_key:getKey(),p_email:c.email,p_undo:false}).then(function(){
+      c.resume_source='received'; if(c.dm_if_received) c.dm=c.dm_if_received; renderCards(); load();
     }).catch(function(e){ $('genStatus').innerHTML='<span class="err">'+esc(e.message)+'</span>'; }); }
 });
 gen();
