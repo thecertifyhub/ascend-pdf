@@ -727,12 +727,25 @@ function save(){
           (p.delivery.length?'\nDelivery only: '+p.delivery.map(function(x){return x.code;}).join(', '):'')+
           '\n\nEvery scheduled payment will be charged automatically to the card on file on its date. If the client has no card yet, the payment reminders and the due-date email include a secure pay link; paying saves the card for the next payments.';
   if(!confirm(msg)) return;
+  push(p);
+}
+
+function push(p){
   $('saveBtn').disabled=true; setStatus('Saving the deal...','info');
   rpc('agreement_push_v8',{p_key:GENERATOR_KEY,p_deal:p}).then(function(res){
     var cardLink = res.save_card_link ? '<br><br><b>Client\'s save-card link</b> (optional: only if the client asks to save a card in advance. Otherwise nothing to send: clients without a card get a secure pay link in their payment reminders, and paying saves the card):<br><input type="text" readonly value="'+esc(res.save_card_link)+'" style="width:100%;margin-top:6px" onclick="this.select()"> <button type="button" class="ghost" onclick="navigator.clipboard.writeText(\''+esc(res.save_card_link)+'\');this.textContent=\'Copied\'">Copy link</button>' : '';
-    setStatus('Saved. '+(res.client_created?'New client record created. ':'')+(res.engagement_created?'New engagement created. ':'Engagement updated. ')+res.rows_written+' payment row(s) written'+(res.rows_kept?', '+res.rows_kept+' already recorded payment(s) kept':'')+'.'+cardLink,'ok');
+    setStatus('Saved. '+(res.client_created?'New client record created. ':'')+(res.engagement_created?'New engagement created. ':'Engagement updated. ')+res.rows_written+' payment row(s) written'+(res.rows_replaced?', previous schedule replaced ('+res.rows_replaced+' line(s) archived)':'')+'.'+(res.subscription_cancelled?' The previous Stripe subscription ('+esc(res.subscription_cancelled)+') is being cancelled; you will get an email when it is done.':'')+cardLink,'ok');
     $('saveBtn').disabled=false;
-  }).catch(function(e){ setStatus('Save error: '+esc(e.message),'error'); $('saveBtn').disabled=false; });
+  }).catch(function(e){
+    var m=String(e.message||''), k=m.indexOf('SUBSCRIPTION_CANCEL_REQUIRED|');
+    if(k>=0 && !p.cancel_subscription){
+      var parts=m.slice(k).split('|');   // SUBSCRIPTION_CANCEL_REQUIRED|code|sub_id
+      var warn='WARNING: this action will cancel an existing subscription.\n\n'+p.email+' is currently billed for '+(parts[1]||'this program')+' by a Stripe subscription ('+(parts[2]||'')+').\n\nSaving this deal cancels that subscription in Stripe now, then replaces the payment schedule with this deal. Payments already made are not refunded: they must be ticked as Paid in this deal.\n\nCancel the subscription and save?';
+      if(confirm(warn)){ p.cancel_subscription=true; push(p); return; }
+      setStatus('Not saved. The existing subscription was left as it is.','error'); $('saveBtn').disabled=false; return;
+    }
+    setStatus('Save error: '+esc(m),'error'); $('saveBtn').disabled=false;
+  });
 }
 
 function printDoc(){

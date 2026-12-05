@@ -6,6 +6,8 @@
 // POST {"action":"charge", secret, row_id}       charges one row now (manual, e.g. a test or a client asking to pay early).
 // POST {"action":"preview", secret}               lists what the next run would charge, without charging.
 // POST {"action":"sync_cards", secret}            links Stripe customers and saved cards to rows engagements (also part of run).
+// POST {"action":"cancel_subs", secret}           cancels the old Stripe subscriptions queued in subscription_cancellations by an
+//                                                  upgrade saved in the generator (also retried in the daily run). Email to Christian.
 // POST Stripe webhook (stripe-signature)          invoice.paid of a charger invoice (the client paid the link himself)
 //                                                  -> the row is marked paid like a successful charge.
 // secret = pr_settings.engine_secret. Stripe key: STRIPE_SECRET_KEY.
@@ -24,12 +26,12 @@ const todayTO = () => new Date().toLocaleDateString("en-CA", { timeZone: "Americ
 const addDays = (iso: string, n: number) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 class StripeError extends Error { constructor(msg: string, public code?: string, public status?: number) { super(msg); } }
-async function stripe(path: string, params?: Record<string, string>, idem?: string) {
+async function stripe(path: string, params?: Record<string, string>, idem?: string, method?: string) {
   const key = Deno.env.get("STRIPE_SECRET_KEY");
   if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
   const h: Record<string, string> = { Authorization: "Bearer " + key, "Content-Type": "application/x-www-form-urlencoded", "Stripe-Version": "2024-06-20" };
   if (idem) h["Idempotency-Key"] = idem;
-  const r = await fetch("https://api.stripe.com/v1/" + path, { method: params ? "POST" : "GET", headers: h, body: params ? new URLSearchParams(params).toString() : undefined });
+  const r = await fetch("https://api.stripe.com/v1/" + path, { method: method ?? (params ? "POST" : "GET"), headers: h, body: params ? new URLSearchParams(params).toString() : undefined });
   const j = await r.json();
   if (!r.ok) throw new StripeError(j?.error?.message ?? ("Stripe " + r.status), j?.error?.decline_code ?? j?.error?.code, r.status);
   return j;
@@ -281,10 +283,35 @@ async function syncCards() {
   return done;
 }
 
+// ---- upgrades: cancel the old Stripe subscription the new deal replaces ----
+async function cancelSubs() {
+  const s = await settings();
+  const { data } = await sb.from("subscription_cancellations").select("*").in("status", ["pending", "failed"]).lt("attempts", 5);
+  const out: any[] = [];
+  for (const c of data ?? []) {
+    let status = "done", error: string | null = null;
+    try {
+      const sub = await stripe("subscriptions/" + c.stripe_subscription_id);
+      if (sub.status !== "canceled") await stripe("subscriptions/" + c.stripe_subscription_id, undefined, undefined, "DELETE");
+    } catch (e) { status = "failed"; error = String((e as Error).message ?? e); }
+    await sb.from("subscription_cancellations").update({ status, error, attempts: (c.attempts ?? 0) + 1,
+      done_at: status === "done" ? new Date().toISOString() : null }).eq("id", c.id);
+    const subj = status === "done" ? "Subscription cancelled (upgrade): " : "ACTION NEEDED, subscription NOT cancelled: ";
+    const body = status === "done"
+      ? "<p>The Stripe subscription <b>" + c.stripe_subscription_id + "</b> (" + (c.product ?? "") + ") was cancelled because a new deal was saved in the generator. The new payment schedule now bills this client.</p>"
+      : "<p>The Stripe subscription <b>" + c.stripe_subscription_id + "</b> (" + (c.product ?? "") + ") could not be cancelled: " + error + "</p><p>Cancel it in Stripe now, otherwise the client may be charged twice. It will be retried in the next daily run.</p>";
+    await sb.from("cadence_outbox").insert({ engagement_id: c.engagement_id, program: "BILLING", type: "billing_alert", to_email: s.alert_email, bcc: [],
+      lead_email: c.client_email, subject: subj + (c.client_name ?? c.client_email), html: wrap(body), send_date: todayTO(), scheduled_for: new Date().toISOString() });
+    out.push({ sub: c.stripe_subscription_id, status, error });
+  }
+  return out;
+}
+
 async function run() {
   const s = await settings();
   if (!s.enabled) return { skipped: "charger disabled" };
   const out: any[] = [];
+  const subs = await cancelSubs();
   const cards = await syncCards();
   for (const r of await dueRows()) out.push(await charge(r.id));
   // catch-up: paid rows not yet recorded, access not yet granted
@@ -296,7 +323,7 @@ async function run() {
     .eq("payment_status", "Pending").not("failed_at", "is", null).eq("e.billing_mode", "rows")
     .eq("due_date", addDays(todayTO(), -s.suspend_after_days));
   for (const r of late ?? []) { const row = await loadRow(r.id); await alert(row, s, "Grace period over", "Still unpaid " + s.suspend_after_days + " days after the due date. Per the agreement, the account is now to be suspended."); }
-  return { cards, charged: out };
+  return { subs, cards, charged: out };
 }
 
 Deno.serve(async (req) => {
@@ -321,6 +348,7 @@ Deno.serve(async (req) => {
     if (b.action === "run") return json(await run());
     if (b.action === "charge" && b.row_id) return json(await charge(b.row_id, true));
     if (b.action === "sync_cards") return json({ cards: await syncCards() });
+    if (b.action === "cancel_subs") return json({ subs: await cancelSubs() });
     if (b.action === "preview") return json({ due: await dueRows() });
     if (b.action === "after_paid" && b.row_id) { await afterPaid(b.row_id); return json({ ok: true }); }
     return json({ error: "unknown action" }, 400);
