@@ -6,6 +6,7 @@
 // POST {"action":"cancel", key, id} -> expires an open link.
 // POST (Stripe webhook, header stripe-signature) checkout.session.completed / .expired
 //      -> marks the row paid (card saved as the customer's default) or expired, and emails Christian.
+//      A completed save-card session (setup mode) updates the client's card on file at once and alerts Christian.
 //
 // Secret: STRIPE_SECRET_KEY (restricted key "Ascend billing engine"). Webhook events are not trusted as sent:
 // the event is re-read from Stripe by its id with our own key, so no webhook signing secret is needed.
@@ -153,6 +154,50 @@ async function onCompleted(s: any) {
   });
 }
 
+// Card saved through the client's secure link (save-card, Checkout in setup mode).
+// Makes it the default card right away, copies brand / last 4 onto the client's active deals (so the next
+// reminders read "your card ending X will be charged") and tells Christian. Replaces an older card too.
+async function onCardSaved(s: any) {
+  if (s.mode !== "setup" || s.status !== "complete" || !s.setup_intent) return;
+  const si = await stripe("setup_intents/" + s.setup_intent + "?expand[]=payment_method");
+  const pm = si.payment_method;
+  const clientId = si.metadata?.client_id;
+  if (!pm?.id || !pm.card || !/^[0-9a-f-]{36}$/i.test(clientId ?? "")) return;
+  const cus = s.customer ?? si.customer;
+  const { data: c } = await sb.from("p3b_clients").select("id, email, first_name, last_name, stripe_customer_id").eq("id", clientId).single();
+  if (!c) return;
+  if (cus) {
+    const cu = await stripe("customers/" + cus);
+    const cur = typeof cu.invoice_settings?.default_payment_method === "string" ? cu.invoice_settings.default_payment_method : cu.invoice_settings?.default_payment_method?.id;
+    if (cur !== pm.id) await stripe("customers/" + cus, { "invoice_settings[default_payment_method]": pm.id });
+    if (!c.stripe_customer_id) await sb.from("p3b_clients").update({ stripe_customer_id: cus }).eq("id", c.id);
+  }
+  const { data: engs } = await sb.from("p3b_engagements").select("id, card_last4, product_name")
+    .eq("client_id", c.id).eq("status", "active").eq("billing_mode", "rows");
+  if (!engs?.length) return;
+  // Stripe can deliver the same event twice: no change, no second alert
+  if (engs.every((e: any) => e.card_last4 === pm.card.last4)) return;
+  const replaced = engs.find((e: any) => e.card_last4 && e.card_last4 !== pm.card.last4)?.card_last4 ?? null;
+  await sb.from("p3b_engagements").update({ card_brand: pm.card.brand, card_last4: pm.card.last4 }).in("id", engs.map((e: any) => e.id));
+  const { data: nx } = await sb.from("p3b_installments").select("amount, due_date, label, e:p3b_engagements!inner(currency)")
+    .in("engagement_id", engs.map((e: any) => e.id)).eq("payment_status", "Pending").order("due_date").limit(1);
+  const n: any = nx?.[0];
+  const name = [c.first_name, c.last_name].filter(Boolean).join(" ") || c.email;
+  const brand = String(pm.card.brand).charAt(0).toUpperCase() + String(pm.card.brand).slice(1);
+  await sb.from("cadence_outbox").insert({
+    engagement_id: engs[0].id, program: "BILLING", type: "card_saved", to_email: "info@thecertifyhub.com", bcc: [],
+    lead_email: String(c.email).toLowerCase(),
+    subject: "Card saved: " + name,
+    html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111">'
+      + "<p><b>" + name + "</b> (" + c.email + ") saved a card through the secure link: <b>" + brand + " ending " + pm.card.last4 + "</b>"
+      + (replaced ? " (replaces the card ending " + replaced + ")" : "") + ".</p>"
+      + (n ? "<p>Next automatic charge: <b>" + money(Number(n.amount), n.e?.currency ?? "CAD") + "</b> on " + n.due_date + (n.label ? " (" + n.label + ")" : "") + ".</p>"
+           : "<p>No scheduled payment is pending on this deal.</p>")
+      + "<p>The reminders before each charge now show this card.</p></div>",
+    send_date: new Date().toISOString().slice(0, 10), scheduled_for: new Date().toISOString(),
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -164,6 +209,10 @@ Deno.serve(async (req) => {
       if (!/^evt_/.test(sent?.id ?? "")) return new Response("bad event", { status: 400 });
       const ev = await stripe("events/" + sent.id);   // authentic copy, read with our key
       const s = ev.data?.object;
+      if (s?.metadata?.source === "save_card") {
+        if (ev.type === "checkout.session.completed") await onCardSaved(s);
+        return new Response("ok");
+      }
       if (s?.metadata?.source !== "quick_charge") return new Response("ignored");
       if (ev.type === "checkout.session.completed") await onCompleted(s);
       if (ev.type === "checkout.session.expired") await sb.from("quick_charges").update({ status: "expired" }).eq("session_id", s.id).eq("status", "open");
