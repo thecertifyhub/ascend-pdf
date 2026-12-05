@@ -56,9 +56,14 @@ async function outbox(row: any, type: string, to: string, subject: string, html:
 }
 
 const wrap = (inner: string) => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:640px">' + inner + "</div>";
-const sig = (fr: boolean) => "<p>" + (fr ? "Cordialement," : "Best regards,") + "<br><br><strong>Christian Dimene | CMRP, CAMA, PMP, PSM</strong><br>"
-  + (fr ? "Stratège de carrière pour les professionnels de la maintenance et fiabilité" : "Career Strategist for Maintenance &amp; Reliability Professionals")
-  + '<br><span style="color:#245741;font-weight:bold">Ascend Leadership Group</span></p>';
+// Standard signature (Dec 5, 2026), same text as public.email_sig_html() in the database
+const sig = (fr: boolean) => "<p>" + (fr ? "Cordialement," : "Best regards,") + "<br><br><strong>Christian Dimene, PMP, CMRP, CAMA, PSM</strong><br>"
+  + (fr ? "Stratège de carrière pour les professionnels de la maintenance et de la fiabilité<br>Fondateur et consultant principal"
+        : "Career Strategist for Maintenance &amp; Reliability Professionals<br>Founder &amp; Principal Consultant")
+  + '<br><strong style="color:#245741;">Ascend Leadership Group Inc.</strong><br>Toronto | Ontario | Canada<br>'
+  + (fr ? "Cellulaire : " : "Cell: ") + "+1 (905) 516-9367<br><br><em>"
+  + (fr ? "Gratuit : obtenez votre feuille de route de carrière personnalisée &rarr;" : "Free: get your personalized career roadmap &rarr;")
+  + '</em><br><a href="https://ascendleadershipgroup.ca/roadmap-intake/?src=signature" style="color:#245741;">https://ascendleadershipgroup.ca/roadmap-intake/?src=signature</a></p>';
 
 // ---- the client could not be charged: payment link now, retries announced ----
 function failedEmail(row: any, s: any) {
