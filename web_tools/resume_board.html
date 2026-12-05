@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Résumé received | Ascend</title>
+<style>
+  :root{--green:#245741;--green-pale:#e6f0eb;--ink:#1b1b1b;--muted:#666;--line:#e3e0d8;--cream:#f8f4ec;--amber:#fdb338}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:var(--cream)}
+  header{background:var(--green);color:#fff;padding:14px 20px;font-weight:bold;font-size:17px}
+  main{max-width:1000px;margin:0 auto;padding:18px 16px 40px}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+  h2{font-size:15px;margin:0 0 10px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  input,select{font-size:15px;padding:9px 10px;border:1px solid #cfcabd;border-radius:6px;background:#fff}
+  input[type=text]{min-width:220px;flex:1}
+  button{font-size:14px;padding:9px 14px;border-radius:6px;border:1px solid var(--green);background:var(--green);color:#fff;cursor:pointer}
+  button.ghost{background:#fff;color:var(--green)}
+  button.small{padding:5px 9px;font-size:13px}
+  .status{margin-top:10px;font-size:14px;min-height:18px}
+  .ok{color:var(--green)} .err{color:#b3261e}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;color:var(--muted);font-weight:normal;font-size:12.5px;border-bottom:1px solid var(--line);padding:6px 8px}
+  td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
+  .badge{display:inline-block;background:var(--green-pale);color:var(--green);font-weight:bold;border-radius:999px;padding:3px 10px;font-size:12.5px}
+  .muted{color:var(--muted);font-size:12.5px}
+  .us{display:inline-block;background:#fff4d9;color:#7a5200;border-radius:4px;padding:1px 6px;font-size:11.5px;margin-left:4px}
+  @media (max-width:700px){ .hide-m{display:none} input[type=text]{min-width:0} }
+</style>
+</head>
+<body>
+<header>Ascend Leadership Group | Résumé received</header>
+<main>
+  <div class="panel" id="keyPanel" style="display:none">
+    <h2>Access key</h2>
+    <div class="row"><input type="text" id="keyInput" placeholder="Paste the access key"><button type="button" id="keySave">Save</button></div>
+    <div class="muted" style="margin-top:6px">Asked once on this device.</div>
+  </div>
+
+  <div class="panel">
+    <h2>Mark a résumé as received</h2>
+    <div class="row">
+      <input type="text" id="bk" placeholder="Booking # (for example TH-00853)" style="max-width:260px">
+      <select id="src"><option value="linkedin">Received on LinkedIn</option><option value="email">Received by email</option></select>
+      <button type="button" id="send">Send</button>
+    </div>
+    <div class="status" id="sendStatus"></div>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <h2 style="margin:0">Upcoming roadmap calls</h2>
+      <div class="row" style="flex:1;justify-content:flex-end">
+        <input type="text" id="q" placeholder="Search name, email or booking #" style="max-width:320px">
+        <button type="button" class="ghost" id="clear">Show upcoming</button>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>Call (Toronto)</th><th class="hide-m">Lead's time</th><th>Lead</th><th>Booking #</th><th>Résumé</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="5" class="muted">Loading...</td></tr></tbody>
+    </table>
+    <div class="status" id="listStatus"></div>
+  </div>
+</main>
+<script>
+var SB='https://jbncsigalbtfwkxpgwso.supabase.co/rest/v1/rpc/';
+var ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpibmNzaWdhbGJ0ZndreHBnd3NvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyMDUxODcsImV4cCI6MjA5Mjc4MTE4N30.KML-1uKz7J0YYy0Z3Y8VHZhcrPRd9AR8PqdqbUaP9LY';
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function getKey(){ try{ return localStorage.getItem('rbKey')||''; }catch(e){ return window.__rbKey||''; } }
+function setKey(k){ try{ localStorage.setItem('rbKey',k); }catch(e){ window.__rbKey=k; } }
+function rpc(fn,body){
+  return fetch(SB+fn,{method:'POST',headers:{'Content-Type':'application/json','apikey':ANON,'Authorization':'Bearer '+ANON},body:JSON.stringify(body)})
+    .then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.message||('Error '+r.status)); return j; }); });
+}
+function needKey(msg){ $('keyPanel').style.display='block'; if(msg) $('listStatus').innerHTML='<span class="err">'+esc(msg)+'</span>'; }
+function badge(r){
+  if(r.resume_source){
+    var how=r.resume_source==='linkedin'?'LinkedIn':(r.resume_source==='email'?'Email':'Received');
+    return '<span class="badge">Received ('+how+')</span> <button type="button" class="ghost small" data-undo="'+esc(r.booking_id)+'">Undo</button>';
+  }
+  return '<button type="button" class="small" data-mark="'+esc(r.booking_id)+'" data-src="linkedin">LinkedIn</button> <button type="button" class="ghost small" data-mark="'+esc(r.booking_id)+'" data-src="email">Email</button>';
+}
+var timer=null;
+function load(){
+  var key=getKey(); if(!key){ needKey(); $('rows').innerHTML=''; return; }
+  var q=$('q').value.trim();
+  rpc('resume_board',{p_key:key,p_q:q||null}).then(function(list){
+    $('keyPanel').style.display='none';
+    if(!list.length){ $('rows').innerHTML='<tr><td colspan="5" class="muted">'+(q?'No booking matches.':'No upcoming roadmap call.')+'</td></tr>'; return; }
+    $('rows').innerHTML=list.map(function(r){
+      return '<tr><td>'+esc(r.starts_toronto)+'</td><td class="hide-m">'+esc(r.starts_local)+'<div class="muted">'+esc(r.customer_timezone||'')+'</div></td>'
+        +'<td><b>'+esc(r.first_name)+'</b>'+(r.source==='us_outbound'?'<span class="us">US</span>':'')+'<div class="muted">'+esc(r.email)+'</div></td>'
+        +'<td>'+esc(r.booking_id)+'</td><td>'+badge(r)+'</td></tr>';
+    }).join('');
+    $('listStatus').textContent='';
+  }).catch(function(e){ if(/not authorised/i.test(e.message)){ setKey(''); needKey('The access key is not valid.'); } else $('listStatus').innerHTML='<span class="err">'+esc(e.message)+'</span>'; });
+}
+function mark(booking,src,undo,out){
+  var key=getKey(); if(!key){ needKey(); return; }
+  rpc('resume_mark',{p_key:key,p_booking:booking,p_source:src||'other',p_undo:!!undo}).then(function(r){
+    if(out) out.innerHTML='<span class="ok">'+(undo?'Removed for ':'Received for ')+esc(r.first_name||'')+' ('+esc(r.email||'')+'), booking '+esc(r.booking_id)+'.</span>';
+    load();
+  }).catch(function(e){ if(out) out.innerHTML='<span class="err">'+esc(e.message)+'</span>'; else $('listStatus').innerHTML='<span class="err">'+esc(e.message)+'</span>'; });
+}
+$('keySave').addEventListener('click',function(){ var k=$('keyInput').value.trim(); if(!k) return; setKey(k); $('keyInput').value=''; load(); });
+$('send').addEventListener('click',function(){ var b=$('bk').value.trim(); if(!b){ $('sendStatus').innerHTML='<span class="err">Enter the booking #.</span>'; return; } mark(b.toUpperCase(),$('src').value,false,$('sendStatus')); $('bk').value=''; });
+$('bk').addEventListener('keydown',function(e){ if(e.key==='Enter') $('send').click(); });
+$('q').addEventListener('input',function(){ clearTimeout(timer); timer=setTimeout(load,300); });
+$('clear').addEventListener('click',function(){ $('q').value=''; load(); });
+$('rows').addEventListener('click',function(e){
+  var t=e.target;
+  if(t.dataset.mark) mark(t.dataset.mark,t.dataset.src,false,$('listStatus'));
+  else if(t.dataset.undo) mark(t.dataset.undo,'other',true,$('listStatus'));
+});
+load();
+</script>
+</body>
+</html>
