@@ -152,6 +152,7 @@ button.ghost{background:white;color:var(--green);border:1px solid var(--green);p
     <button type="button" id="printBtn" style="display:none">Print / Save as PDF</button>
     <button type="button" id="openBtn" class="ghost" style="display:none">Open in new tab</button>
     <button type="button" id="saveBtn" style="display:none">Save the deal</button>
+    <button type="button" id="resetBtn" class="ghost" style="margin-left:auto">New deal (reset)</button>
   </div>
   <div class="status" id="status"></div>
 </div>
@@ -711,11 +712,11 @@ function save(){
   var p=payload(currentDeal);
   var msg='Save this deal for '+p.email+'?\n\n'+p.billing.product_name+'\n'+p.billing.rows.length+' payments, total '+money(p.billing.total,p.currency)+
           (p.delivery.length?'\nDelivery only: '+p.delivery.map(function(x){return x.code;}).join(', '):'')+
-          '\n\nEvery scheduled payment will be charged automatically to the card on file on its date. If the client has no card yet, you get a save-card link to send.';
+          '\n\nEvery scheduled payment will be charged automatically to the card on file on its date. If the client has no card yet, the payment reminders and the due-date email include a secure pay link; paying saves the card for the next payments.';
   if(!confirm(msg)) return;
   $('saveBtn').disabled=true; setStatus('Saving the deal...','info');
   rpc('agreement_push_v8',{p_key:GENERATOR_KEY,p_deal:p}).then(function(res){
-    var cardLink = res.save_card_link ? '<br><br><b>Client\'s save-card link</b> (send it with the agreement if the card is not on file yet; nothing is charged when they save it, and the link never expires):<br><input type="text" readonly value="'+esc(res.save_card_link)+'" style="width:100%;margin-top:6px" onclick="this.select()"> <button type="button" class="ghost" onclick="navigator.clipboard.writeText(\''+esc(res.save_card_link)+'\');this.textContent=\'Copied\'">Copy link</button>' : '';
+    var cardLink = res.save_card_link ? '<br><br><b>Client\'s save-card link</b> (optional: only if the client asks to save a card in advance. Otherwise nothing to send: clients without a card get a secure pay link in their payment reminders, and paying saves the card):<br><input type="text" readonly value="'+esc(res.save_card_link)+'" style="width:100%;margin-top:6px" onclick="this.select()"> <button type="button" class="ghost" onclick="navigator.clipboard.writeText(\''+esc(res.save_card_link)+'\');this.textContent=\'Copied\'">Copy link</button>' : '';
     setStatus('Saved. '+(res.client_created?'New client record created. ':'')+(res.engagement_created?'New engagement created. ':'Engagement updated. ')+res.rows_written+' payment row(s) written'+(res.rows_kept?', '+res.rows_kept+' already recorded payment(s) kept':'')+'.'+cardLink,'ok');
     $('saveBtn').disabled=false;
   }).catch(function(e){ setStatus('Save error: '+esc(e.message),'error'); $('saveBtn').disabled=false; });
@@ -744,6 +745,12 @@ document.addEventListener('DOMContentLoaded',function(){
   $('schedRows').addEventListener('change',onRowEdit);
   $('schedRows').addEventListener('click',onRowAction);
   $('lookupBtn').addEventListener('click',lookup);
+  // Reset: clears every field and the preview for a new deal (second click confirms)
+  $('resetBtn').addEventListener('click',function(){
+    var bt=$('resetBtn');
+    if(!bt.dataset.armed){ bt.dataset.armed='1'; bt.textContent='Click again to clear everything'; setTimeout(function(){ delete bt.dataset.armed; bt.textContent='New deal (reset)'; },4000); return; }
+    location.replace(location.pathname+'?new='+Date.now());
+  });
   $('genBtn').addEventListener('click',generate);
   $('printBtn').addEventListener('click',printDoc);
   $('openBtn').addEventListener('click',function(){ if(lastBlob) window.open(lastBlob,'_blank'); });
