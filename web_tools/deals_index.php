@@ -1,0 +1,458 @@
+<?php header("Cache-Control: no-cache, no-store, must-revalidate"); header("X-Robots-Tag: noindex, nofollow"); ?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Deals | Ascend Leadership Group</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --green:#245741; --green-mid:#4f8a6e; --green-pale:#e6f0eb; --cream:#f8f4ec; --ink:#1a1a1a; --body:#4a4a4a; --line:#e3e0d8;
+          --gold:#fdb338; --sales:#c9b98f; --overdue:#d4622a; --overdue-pale:#fbece5; --muted:#7a7a72; --white:#fff; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif; background:var(--cream); color:var(--ink); font-size:14px; line-height:1.45; }
+  header { background:var(--green); color:#fff; padding:16px 28px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  header h1 { font-family:'Fraunces', Georgia, serif; font-weight:600; font-size:22px; }
+  header small { color:#cfe0d6; font-size:12.5px; }
+  main { padding:20px 28px 60px; max-width:1400px; margin:0 auto; }
+  /* controls */
+  .controls { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:16px; }
+  .seg { display:inline-flex; background:#fff; border:1.5px solid var(--line); border-radius:9px; overflow:hidden; }
+  .seg button { border:0; background:transparent; padding:8px 12px; font:600 13px 'DM Sans', sans-serif; color:var(--body); cursor:pointer; white-space:nowrap; }
+  .seg button + button { border-left:1px solid var(--line); }
+  .seg button.on { background:var(--green); color:#fff; }
+  .range { display:none; gap:6px; align-items:center; }
+  .range.on { display:inline-flex; }
+  .range input { padding:7px 9px; border:1.5px solid var(--line); border-radius:8px; font:inherit; background:#fff; }
+  .period { color:var(--body); font-size:13px; }
+  .spacer { flex:1; }
+  .fx { color:var(--muted); font-size:12px; }
+  /* kpis */
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(185px, 1fr)); gap:12px; margin-bottom:14px; }
+  .kpi { background:var(--white); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .kpi .l { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; font-weight:600; }
+  .kpi .v { font-family:'Fraunces', Georgia, serif; font-size:23px; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .kpi .s { font-size:12.5px; color:var(--body); margin-top:3px; }
+  .kpi.warn .v { color:var(--overdue); }
+  .delta { font-weight:700; }
+  .delta.up { color:var(--green); } .delta.down { color:var(--overdue); }
+  /* markets */
+  .markets { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .markets .hd { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .markets .hd b { font-size:13px; } .markets .hd span { font-size:13px; color:var(--body); }
+  .mk { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; }
+  .mk > div { border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:#faf8f3; }
+  .mk .n { font-weight:700; font-size:13.5px; }
+  .mk .row { display:flex; justify-content:space-between; gap:8px; font-size:13px; margin-top:6px; font-variant-numeric:tabular-nums; }
+  .mk .row span:first-child { color:var(--muted); }
+  .share { height:6px; background:#ece8de; border-radius:4px; overflow:hidden; margin-top:4px; }
+  .share i { display:block; height:100%; }
+  /* chart */
+  .chart { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px 8px; margin-bottom:16px; }
+  .chart .hd { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
+  .chart .hd b { font-size:13px; }
+  .legend { display:flex; gap:14px; font-size:12.5px; color:var(--body); }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+  svg text { font-family:'DM Sans', sans-serif; }
+  /* table */
+  .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  .bar input[type=search] { flex:1 1 260px; padding:10px 12px; border:1.5px solid var(--line); border-radius:8px; font:inherit; background:#fff; }
+  .bar select { padding:9px 10px; border:1.5px solid var(--line); border-radius:8px; font:inherit; background:#fff; }
+  .chip { border:1.5px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; font:600 13px 'DM Sans', sans-serif; color:var(--body); cursor:pointer; }
+  .chip.on { background:var(--green); border-color:var(--green); color:#fff; }
+  .chip .n { opacity:.7; font-weight:500; margin-left:4px; }
+  .tablewrap { background:#fff; border:1px solid var(--line); border-radius:10px; overflow:auto; }
+  table { width:100%; border-collapse:collapse; min-width:1020px; }
+  th { text-align:left; font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); font-weight:700; padding:11px 14px; border-bottom:1px solid var(--line); cursor:pointer; user-select:none; white-space:nowrap; background:#fcfbf8; }
+  th.num, td.num { text-align:right; }
+  th .arr { color:var(--green); }
+  td { padding:11px 14px; border-bottom:1px solid #f0ede6; vertical-align:top; }
+  tr.r { cursor:pointer; }
+  tr.r:hover td { background:#faf8f3; }
+  td .sub { color:var(--muted); font-size:12.5px; margin-top:2px; }
+  td.money { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .badge { display:inline-block; font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; white-space:nowrap; }
+  .b-ok { background:var(--green-pale); color:var(--green); }
+  .b-over { background:var(--overdue-pale); color:var(--overdue); }
+  .b-paid { background:#eef0f7; color:#3c4a7a; }
+  .b-pipe { background:#fdf3de; color:#8a5a00; }
+  .b-none { background:#f2f1ee; color:var(--muted); }
+  .empty { padding:40px; text-align:center; color:var(--muted); }
+  .note { color:var(--muted); font-size:12.5px; margin-top:10px; }
+  tfoot td { font-weight:700; background:#fcfbf8; border-top:1px solid var(--line); }
+  /* drawer */
+  .scrim { position:fixed; inset:0; background:rgba(20,30,25,.35); opacity:0; pointer-events:none; transition:opacity .2s; }
+  .scrim.on { opacity:1; pointer-events:auto; }
+  .drawer { position:fixed; top:0; right:0; height:100%; width:min(560px, 100%); background:#fff; box-shadow:-12px 0 40px rgba(0,0,0,.12);
+            transform:translateX(100%); transition:transform .22s ease; overflow-y:auto; z-index:10; }
+  .drawer.on { transform:none; }
+  .dh { background:var(--green); color:#fff; padding:20px 22px; position:sticky; top:0; }
+  .dh h2 { font-family:'Fraunces', Georgia, serif; font-size:21px; font-weight:600; padding-right:36px; }
+  .dh .sub { color:#cfe0d6; margin-top:4px; font-size:13.5px; word-break:break-all; }
+  .x { position:absolute; top:14px; right:14px; width:32px; height:32px; border-radius:50%; border:0; background:rgba(255,255,255,.15); color:#fff; font-size:18px; cursor:pointer; }
+  .db { padding:18px 22px 40px; }
+  .sec { margin-bottom:20px; }
+  .sec h3 { font-size:12px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin-bottom:8px; }
+  .grid2 { display:grid; grid-template-columns:140px 1fr; gap:6px 12px; font-size:13.5px; }
+  .grid2 .k { color:var(--muted); }
+  .prog { height:10px; background:#efece4; border-radius:6px; overflow:hidden; margin:10px 0 6px; }
+  .prog i { display:block; height:100%; background:var(--green); }
+  .tri { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .tri div { background:#faf8f3; border:1px solid var(--line); border-radius:8px; padding:10px; }
+  .tri .l { font-size:11.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; font-weight:600; }
+  .tri .v { font-weight:700; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .pay { width:100%; border-collapse:collapse; min-width:0; }
+  .pay td, .pay th { padding:8px 6px; font-size:13px; border-bottom:1px solid #f0ede6; background:none; cursor:default; }
+  .pay th { font-size:11.5px; }
+  .pay tr.late td { background:var(--overdue-pale); }
+  .err { color:var(--overdue); font-size:12px; }
+  .gate { max-width:420px; margin:80px auto; background:#fff; border:1px solid var(--line); border-radius:12px; padding:26px; text-align:center; }
+  .gate h2 { font-family:'Fraunces', Georgia, serif; font-weight:600; margin-bottom:8px; }
+  .gate input { width:100%; padding:11px; border:1.5px solid var(--line); border-radius:8px; margin:14px 0 10px; font:inherit; }
+  .gate button { background:var(--green); color:#fff; border:0; border-radius:8px; padding:11px 18px; font:700 14px 'DM Sans', sans-serif; cursor:pointer; }
+  @media (max-width:700px) { main { padding:14px 10px 50px; } header { padding:12px 14px; } .grid2 { grid-template-columns:110px 1fr; } .seg button { padding:7px 9px; } }
+</style>
+</head>
+<body>
+<header><h1>Deals</h1><small id="stamp">Read only</small></header>
+<main id="app"></main>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true"></aside>
+<script>
+(function () {
+  var SB = "https://jbncsigalbtfwkxpgwso.supabase.co";
+  var ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpibmNzaWdhbGJ0ZndreHBnd3NvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyMDUxODcsImV4cCI6MjA5Mjc4MTE4N30.KML-1uKz7J0YYy0Z3Y8VHZhcrPRd9AR8PqdqbUaP9LY";
+  var KEY_STORE = "dbKey", PREF = "dbPrefs", FX_STORE = "dbFx", FX_FALLBACK = 1.39;
+  var app = document.getElementById("app");
+  var deals = [], fx = { rate: FX_FALLBACK, date: null, live: false };
+  var view = { q: "", chip: "all", billing: "all", sort: "date", dir: -1, preset: "all", from: "", to: "", disp: "CAD" };
+  try { var p = JSON.parse(localStorage.getItem(PREF) || "{}"); if (p.disp) view.disp = p.disp; if (p.preset) view.preset = p.preset; if (p.from) view.from = p.from; if (p.to) view.to = p.to; } catch (e) {}
+  function savePrefs() { try { localStorage.setItem(PREF, JSON.stringify({ disp: view.disp, preset: view.preset, from: view.from, to: view.to })); } catch (e) {} }
+
+  // ---- key: ?k= setup link saves it, then strips it from the address ----
+  var qs = new URLSearchParams(location.search);
+  if (qs.get("k")) { try { localStorage.setItem(KEY_STORE, qs.get("k")); } catch (e) {}
+    qs.delete("k"); history.replaceState(null, "", location.pathname + (qs.toString() ? "?" + qs : "")); }
+  function key() { try { return localStorage.getItem(KEY_STORE); } catch (e) { return null; } }
+
+  // ---- helpers ----
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function fmt(v, dec) { return Number(v).toLocaleString("en-CA", { minimumFractionDigits: dec ? 2 : 0, maximumFractionDigits: dec ? 2 : 0 }); }
+  function money(n, cur, round) { if (n == null || n === "") return "-"; var v = Number(n); return "$" + fmt(v, !round && Math.abs(v % 1) > 0.004) + " " + (cur || ""); }
+  function conv(n, from) { n = Number(n || 0); if (!from || from === view.disp) return n; return from === "USD" ? n * fx.rate : n / fx.rate; }
+  function dmoney(n) { return money(n, view.disp, true); }
+  var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function d8(iso) { if (!iso) return "-"; var p = String(iso).slice(0, 10).split("-"); return MON[+p[1] - 1] + " " + (+p[2]) + ", " + p[0]; }
+  function toTO(ts) { if (!ts) return null; if (/^\d{4}-\d{2}-\d{2}$/.test(ts)) return ts; return new Date(ts).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }); }
+  function todayISO() { return new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" }); }
+  function addDays(iso, n) { var d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  function daysBetween(a, b) { return Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 864e5); }
+
+  // ---- periods (Stripe-like) ----
+  var PRESETS = [["all", "All time"], ["today", "Today"], ["7d", "Last 7 days"], ["30d", "Last 30 days"], ["mtd", "Month to date"], ["qtd", "Quarter to date"],
+                 ["ytd", "Year to date"], ["12m", "Last 12 months"], ["range", "Custom range"]];
+  function period() {
+    var t = todayISO(), y = +t.slice(0, 4), m = +t.slice(5, 7), a = null, b = t;
+    switch (view.preset) {
+      case "today": a = t; break;
+      case "7d": a = addDays(t, -6); break;
+      case "30d": a = addDays(t, -29); break;
+      case "mtd": a = t.slice(0, 8) + "01"; break;
+      case "qtd": a = y + "-" + String(Math.floor((m - 1) / 3) * 3 + 1).padStart(2, "0") + "-01"; break;
+      case "ytd": a = y + "-01-01"; break;
+      case "12m": a = addDays(t, -364); break;
+      case "range": a = view.from || null; b = view.to || t; break;
+      default: return { a: null, b: null };
+    }
+    return { a: a, b: b };
+  }
+  function shiftMonths(iso, n) {   // same day n months earlier/later, clamped to the month's last day
+    var y = +iso.slice(0, 4), m = +iso.slice(5, 7) - 1 + n, d = +iso.slice(8, 10);
+    y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+    var last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    return y + "-" + String(m + 1).padStart(2, "0") + "-" + String(Math.min(d, last)).padStart(2, "0");
+  }
+  function prevPeriod(p) {   // month, quarter, year to date: same span of the previous month, quarter, year (as Stripe)
+    if (!p.a) return null;
+    var k = { mtd: 1, qtd: 3, ytd: 12 }[view.preset];
+    if (k) return { a: shiftMonths(p.a, -k), b: shiftMonths(p.b, -k) };
+    var len = daysBetween(p.a, p.b) + 1; return { a: addDays(p.a, -len), b: addDays(p.a, -1) };
+  }
+  function inP(iso, p) { if (!p || !p.a) return true; return !!iso && iso >= p.a && iso <= p.b; }
+  function periodLabel(p) { if (!p.a) return "All time"; return d8(p.a) + " to " + d8(p.b); }
+
+  // ---- deal facts ----
+  function payments(d) {   // every payment received: {date, amount} in the deal's currency
+    var out = [];
+    if (Number(d.deposit_outside) > 0) out.push({ date: toTO(d.deposit_date || d.created_at), amount: Number(d.deposit_outside) });
+    (d.rows || []).forEach(function (r) { if (r.status === "Paid") out.push({ date: toTO(r.paid_at) || r.due, amount: Number(r.amount) }); });
+    return out;
+  }
+  function saleDate(d) { var p = payments(d).map(function (x) { return x.date; }).filter(Boolean).sort(); return p[0] || null; }
+  function dealDate(d) { return saleDate(d) || toTO(d.created_at); }
+  function state(d) {
+    if (d.status === "cancelled") return { k: "none", t: "Cancelled" };
+    if (Number(d.outstanding) <= 0.005) return { k: "paid", t: "Paid in full" };
+    if (d.overdue) return { k: "over", t: "Overdue" };
+    if (!saleDate(d)) return { k: "pipe", t: "Pipeline" };
+    return { k: "ok", t: "On track" };
+  }
+
+  // ---- loading ----
+  function gate(msg) {
+    app.innerHTML = '<div class="gate"><h2>Deals</h2><p>' + (msg || "Enter your access key to open the deals.") +
+      '</p><input id="k" type="password" placeholder="Access key" autocomplete="off"><button id="go">Open</button></div>';
+    document.getElementById("go").onclick = function () { try { localStorage.setItem(KEY_STORE, document.getElementById("k").value.trim()); } catch (e) {} load(); };
+  }
+  function loadFx() {
+    try { var c = JSON.parse(localStorage.getItem(FX_STORE) || "null"); if (c && c.day === todayISO()) { fx = { rate: c.rate, date: c.date, live: true }; return Promise.resolve(); } } catch (e) {}
+    return fetch("https://api.frankfurter.dev/v1/latest?base=USD&symbols=CAD").then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.rates && j.rates.CAD) { fx = { rate: j.rates.CAD, date: j.date, live: true }; try { localStorage.setItem(FX_STORE, JSON.stringify({ day: todayISO(), rate: fx.rate, date: fx.date })); } catch (e) {} }
+    }).catch(function () {});
+  }
+  function load() {
+    var k = key(); if (!k) return gate();
+    app.innerHTML = '<div class="empty">Loading the deals...</div>';
+    Promise.all([
+      fetch(SB + "/rest/v1/rpc/deals_board", { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify({ p_key: k }) })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.message || ("Error " + r.status)); return j; }); }),
+      loadFx()
+    ]).then(function (res) { deals = res[0] || []; document.getElementById("stamp").textContent = "Read only. Updated " + new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }); render(); })
+      .catch(function (e) { if (/not authorised/i.test(e.message)) { try { localStorage.removeItem(KEY_STORE); } catch (x) {} return gate("This key is not valid. Enter the current key."); }
+        app.innerHTML = '<div class="empty">Could not load the deals: ' + esc(e.message) + '. <a href="#" id="retry">Retry</a></div>';
+        document.getElementById("retry").onclick = function (ev) { ev.preventDefault(); load(); }; });
+  }
+
+  // ---- numbers for a period ----
+  function stats(p) {
+    var s = { sales: 0, salesN: 0, collected: 0, collectedN: 0, pipe: 0, pipeN: 0 };
+    deals.forEach(function (d) {
+      if (d.status === "cancelled") return;
+      var sd = saleDate(d);
+      if (sd && inP(sd, p)) { s.sales += conv(d.total, d.currency); s.salesN++; }
+      if (!sd && inP(toTO(d.created_at), p)) { s.pipe += conv(d.total, d.currency); s.pipeN++; }
+      payments(d).forEach(function (x) { if (inP(x.date, p)) { s.collected += conv(x.amount, d.currency); s.collectedN++; } });
+    });
+    return s;
+  }
+  var MARKETS = [["Canada", "#245741"], ["United States", "#4f7fb0"], ["Africa & international", "#c9a24a"]];
+  function marketStats(p) {
+    var m = {}; MARKETS.forEach(function (x) { m[x[0]] = { sales: 0, n: 0, collected: 0, out: 0 }; });
+    deals.forEach(function (d) {
+      if (d.status === "cancelled") return;
+      var k = m[d.market] || m["Africa & international"], sd = saleDate(d);
+      if (sd && inP(sd, p)) { k.sales += conv(d.total, d.currency); k.n++; }
+      payments(d).forEach(function (x) { if (inP(x.date, p)) k.collected += conv(x.amount, d.currency); });
+      if (inP(dealDate(d), p)) k.out += conv(d.outstanding, d.currency);
+    });
+    return m;
+  }
+  function marketsPanel(p) {
+    var m = marketStats(p), ts = 0, tc = 0;
+    MARKETS.forEach(function (x) { ts += m[x[0]].sales; tc += m[x[0]].collected; });
+    function pc(a, b) { return b ? Math.round(a / b * 100) : 0; }
+    var outside = pc(m["United States"].sales + m["Africa & international"].sales, ts), outsideC = pc(m["United States"].collected + m["Africa & international"].collected, tc);
+    return '<div class="markets"><div class="hd"><b>Markets</b><span>Outside Canada: <b>' + outside + "%</b> of sales, <b>" + outsideC + '%</b> of collected</span></div><div class="mk">' +
+      MARKETS.map(function (x) { var k = m[x[0]];
+        return '<div><div class="n">' + x[0] + "</div>" +
+          '<div class="row"><span>Sales</span><span>' + dmoney(k.sales) + " &middot; " + pc(k.sales, ts) + "%</span></div>" +
+          '<div class="share"><i style="width:' + pc(k.sales, ts) + "%;background:" + x[1] + '"></i></div>' +
+          '<div class="row"><span>Deals sold</span><span>' + k.n + "</span></div>" +
+          '<div class="row"><span>Collected</span><span>' + dmoney(k.collected) + " &middot; " + pc(k.collected, tc) + "%</span></div>" +
+          '<div class="row"><span>Outstanding</span><span>' + dmoney(k.out) + "</span></div></div>";
+      }).join("") + "</div></div>";
+  }
+  function delta(now, before) {
+    if (before == null) return "";
+    if (!before) return now ? ' <span class="delta up">new</span>' : "";
+    var pc = Math.round((now - before) / before * 100);
+    return ' <span class="delta ' + (pc >= 0 ? "up" : "down") + '">' + (pc >= 0 ? "+" : "") + pc + "%</span>";
+  }
+
+  function months(p) {    // month keys covering the period (all time: first payment to this month)
+    var t = todayISO(), a = p.a, b = p.b || t;
+    if (!a) { var first = null; deals.forEach(function (d) { payments(d).forEach(function (x) { if (x.date && (!first || x.date < first)) first = x.date; }); }); a = first || t.slice(0, 8) + "01"; }
+    var out = [], y = +a.slice(0, 4), m = +a.slice(5, 7), yb = +b.slice(0, 4), mb = +b.slice(5, 7);
+    while (y < yb || (y === yb && m <= mb)) { out.push(y + "-" + String(m).padStart(2, "0")); m++; if (m > 12) { m = 1; y++; } if (out.length > 36) break; }
+    return out;
+  }
+  function chart(p) {
+    var ms = months(p), sales = {}, coll = {};
+    ms.forEach(function (k) { sales[k] = 0; coll[k] = 0; });
+    deals.forEach(function (d) {
+      if (d.status === "cancelled") return;
+      var sd = saleDate(d); if (sd && inP(sd, p) && sales[sd.slice(0, 7)] != null) sales[sd.slice(0, 7)] += conv(d.total, d.currency);
+      payments(d).forEach(function (x) { if (x.date && inP(x.date, p) && coll[x.date.slice(0, 7)] != null) coll[x.date.slice(0, 7)] += conv(x.amount, d.currency); });
+    });
+    var max = 1; ms.forEach(function (k) { max = Math.max(max, sales[k], coll[k]); });
+    var W = 1000, H = 190, pad = 34, bw = (W - pad) / ms.length, g = Math.min(18, bw * 0.3), bar = Math.max(3, (bw - g) / 2);
+    var step = Math.pow(10, Math.floor(Math.log10(max))), top = Math.ceil(max / step) * step; if (top / step > 6) step *= 2;
+    var svg = '<svg viewBox="0 0 ' + W + " " + (H + 26) + '" width="100%" role="img" aria-label="Sales and collected by month">';
+    for (var v = 0; v <= top; v += step) { var yy = H - v / top * (H - 10); svg += '<line x1="' + pad + '" x2="' + W + '" y1="' + yy + '" y2="' + yy + '" stroke="#eee9df"/><text x="' + (pad - 6) + '" y="' + (yy + 4) + '" font-size="11" text-anchor="end" fill="#8a8a82">' + (v >= 1000 ? Math.round(v / 1000) + "k" : v) + "</text>"; }
+    ms.forEach(function (k, i) {
+      var x = pad + i * bw + g / 2, hs = sales[k] / top * (H - 10), hc = coll[k] / top * (H - 10);
+      svg += '<rect x="' + x + '" y="' + (H - hs) + '" width="' + bar + '" height="' + hs + '" rx="2" fill="#c9b98f"><title>' + k + " sales " + dmoney(sales[k]) + "</title></rect>";
+      svg += '<rect x="' + (x + bar) + '" y="' + (H - hc) + '" width="' + bar + '" height="' + hc + '" rx="2" fill="#245741"><title>' + k + " collected " + dmoney(coll[k]) + "</title></rect>";
+      if (ms.length <= 14 || i % Math.ceil(ms.length / 12) === 0) svg += '<text x="' + (x + bar) + '" y="' + (H + 16) + '" font-size="11" text-anchor="middle" fill="#6a6a62">' + MON[+k.slice(5) - 1] + (k.slice(5) === "01" || i === 0 ? " " + k.slice(2, 4) : "") + "</text>";
+    });
+    return svg + "</svg>";
+  }
+
+  // ---- table ----
+  function inView(p) {
+    return deals.filter(function (d) {
+      if (!inP(dealDate(d), p)) return false;
+      if (view.billing !== "all" && d.billing !== view.billing) return false;
+      var q = view.q.toLowerCase();
+      if (q && (d.name + " " + d.email + " " + (d.product_name || "") + " " + (d.product || "")).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+  }
+  function chipOk(d) {
+    var t = todayISO(), in30 = addDays(t, 30), s = state(d).k;
+    switch (view.chip) {
+      case "over": return s === "over";
+      case "due30": return d.next_due && d.next_due <= in30 && d.status !== "cancelled";
+      case "nocard": return !d.card && Number(d.outstanding) > 0 && d.status !== "cancelled";
+      case "pipe": return s === "pipe";
+      case "paid": return s === "paid";
+      default: return view.chip.indexOf("m:") === 0 ? d.market === view.chip.slice(2) : true;
+    }
+  }
+  function sorted(list) {
+    var f = view.sort, dir = view.dir;
+    return list.slice().sort(function (a, b) {
+      var x, y;
+      if (f === "name") { x = a.name.toLowerCase(); y = b.name.toLowerCase(); }
+      else if (f === "date") { x = dealDate(a) || ""; y = dealDate(b) || ""; }
+      else if (f === "start") { x = a.start || "9999"; y = b.start || "9999"; }
+      else if (f === "next") { x = a.next_due || "9999"; y = b.next_due || "9999"; }
+      else { x = conv(a[f], a.currency); y = conv(b[f], b.currency); }
+      return x < y ? -dir : x > y ? dir : 0;
+    });
+  }
+
+  function render() {
+    var p = period(), pp = prevPeriod(p), s = stats(p), sp = pp ? stats(pp) : null;
+    var base = inView(p), list = sorted(base.filter(chipOk)), t = todayISO(), in30 = addDays(t, 30);
+    var out = 0, due30 = 0, overAmt = 0, overN = 0;
+    base.forEach(function (d) { if (d.status === "cancelled") return; out += conv(d.outstanding, d.currency);
+      (d.rows || []).forEach(function (r) { if (r.status !== "Pending" || !r.due) return; if (r.due >= t && r.due <= in30) due30 += conv(r.amount, d.currency); if (r.due < t) overAmt += conv(r.amount, d.currency); });
+      if (d.overdue) overN++; });
+    function cnt(fn) { return base.filter(fn).length; }
+    var chips = [["all", "All", base.length], ["over", "Overdue", cnt(function (d) { return state(d).k === "over"; })],
+      ["due30", "Due in 30 days", cnt(function (d) { return d.next_due && d.next_due <= in30 && d.status !== "cancelled"; })],
+      ["nocard", "No card on file", cnt(function (d) { return !d.card && Number(d.outstanding) > 0 && d.status !== "cancelled"; })],
+      ["pipe", "Pipeline", cnt(function (d) { return state(d).k === "pipe"; })], ["paid", "Paid in full", cnt(function (d) { return state(d).k === "paid"; })],
+      ["m:Canada", "Canada", cnt(function (d) { return d.market === "Canada"; })], ["m:United States", "United States", cnt(function (d) { return d.market === "United States"; })],
+      ["m:Africa & international", "Africa & intl", cnt(function (d) { return d.market === "Africa & international"; })]];
+    var bills = Array.from(new Set(deals.map(function (d) { return d.billing; }))).sort();
+    function th(f, label, num) { return '<th data-f="' + f + '"' + (num ? ' class="num"' : "") + ">" + label + (view.sort === f ? ' <span class="arr">' + (view.dir > 0 ? "&#9650;" : "&#9660;") + "</span>" : "") + "</th>"; }
+    var vs = pp ? " vs previous period" : "";
+    var fxNote = "1 USD = " + fx.rate.toFixed(4) + " CAD" + (fx.live ? " (ECB" + (fx.date ? ", " + d8(fx.date) : "") + ")" : " (fixed fallback rate)");
+
+    var rows = list.map(function (d) {
+      var st = state(d), progs = (d.programs || []).map(function (x) { return x.product; }).join(" + "), other = d.currency !== view.disp;
+      function cell(v) { return money(v, d.currency) + (other ? '<div class="sub">&asymp; ' + dmoney(conv(v, d.currency)) + "</div>" : ""); }
+      var sd = saleDate(d);
+      return '<tr class="r" data-id="' + esc(d.id) + '"><td><b>' + esc(d.name || "-") + '</b><div class="sub">' + esc(d.email) + " &middot; " + esc(d.market || "") + "</div></td>" +
+        "<td>" + esc(d.product_name || d.product) + '<div class="sub">' + (progs ? "Bundle with " + esc(progs) + ". " : "") + "Starts " + d8(d.start) + "</div></td>" +
+        "<td>" + (sd ? d8(sd) : d8(toTO(d.created_at))) + '<div class="sub">' + (sd ? "First payment" : "Entered, no payment yet") + "</div></td>" +
+        '<td class="num money">' + cell(d.total) + '</td><td class="num money">' + cell(d.paid) + '</td><td class="num money">' + cell(d.outstanding) + "</td>" +
+        '<td class="money">' + (d.next_due ? d8(d.next_due) + '<div class="sub">' + money(d.next_amount, d.currency) + (d.card ? "" : ", no card") + "</div>" : "-") + "</td>" +
+        '<td><span class="badge b-' + st.k + '">' + st.t + "</span></td></tr>";
+    }).join("");
+    var tt = 0, tp = 0, to = 0; list.forEach(function (d) { tt += conv(d.total, d.currency); tp += conv(d.paid, d.currency); to += conv(d.outstanding, d.currency); });
+
+    app.innerHTML =
+      '<div class="controls"><div class="seg" id="presets">' + PRESETS.map(function (x) { return '<button data-p="' + x[0] + '"' + (view.preset === x[0] ? ' class="on"' : "") + ">" + x[1] + "</button>"; }).join("") + "</div>" +
+      '<span class="range' + (view.preset === "range" ? " on" : "") + '"><input type="date" id="from" value="' + esc(view.from) + '"> to <input type="date" id="to" value="' + esc(view.to) + '"></span>' +
+      '<span class="period">' + periodLabel(p) + "</span><span class=\"spacer\"></span>" +
+      '<div class="seg" id="disp"><button data-c="CAD"' + (view.disp === "CAD" ? ' class="on"' : "") + '>CAD</button><button data-c="USD"' + (view.disp === "USD" ? ' class="on"' : "") + ">USD</button></div></div>" +
+      '<div class="kpis">' +
+        '<div class="kpi"><div class="l">Sales</div><div class="v">' + dmoney(s.sales) + '</div><div class="s">' + s.salesN + " deal(s)" + (sp ? delta(s.sales, sp.sales) + vs : "") + "</div></div>" +
+        '<div class="kpi"><div class="l">Collected</div><div class="v">' + dmoney(s.collected) + '</div><div class="s">' + s.collectedN + " payment(s)" + (sp ? delta(s.collected, sp.collected) + vs : "") + "</div></div>" +
+        '<div class="kpi"><div class="l">Pipeline</div><div class="v">' + dmoney(s.pipe) + '</div><div class="s">' + s.pipeN + " deal(s) with no payment yet</div></div>" +
+        '<div class="kpi"><div class="l">Outstanding</div><div class="v">' + dmoney(out) + '</div><div class="s">' + dmoney(due30) + " due in the next 30 days</div></div>" +
+        (overN ? '<div class="kpi warn"><div class="l">Overdue</div><div class="v">' + dmoney(overAmt) + '</div><div class="s">' + overN + " deal(s)</div></div>" : "") +
+      "</div>" + marketsPanel(p) +
+      '<div class="chart"><div class="hd"><b>Sales and collected by month, in ' + view.disp + '</b><div class="legend"><span><i style="background:#c9b98f"></i>Sales</span><span><i style="background:#245741"></i>Collected</span></div></div>' + chart(p) + "</div>" +
+      '<div class="bar"><input type="search" id="q" placeholder="Search a name, email or program" value="' + esc(view.q) + '">' +
+      '<select id="bill"><option value="all">All billing</option>' + bills.map(function (b) { return "<option" + (view.billing === b ? " selected" : "") + ">" + esc(b) + "</option>"; }).join("") + "</select></div>" +
+      '<div class="bar">' + chips.map(function (c) { return '<button class="chip' + (view.chip === c[0] ? " on" : "") + '" data-c="' + c[0] + '">' + c[1] + '<span class="n">' + c[2] + "</span></button>"; }).join("") + "</div>" +
+      '<div class="tablewrap"><table><thead><tr>' + th("name", "Client") + th("start", "Enrollment") + th("date", "Deal date") + th("total", "Total deal", 1) + th("paid", "Paid", 1) + th("outstanding", "Outstanding", 1) + th("next", "Next payment") + "<th>Status</th></tr></thead><tbody>" +
+      (rows || '<tr><td colspan="8" class="empty">No deal in this period.</td></tr>') + "</tbody>" +
+      (list.length ? '<tfoot><tr><td colspan="3">' + list.length + " deal(s), in " + view.disp + '</td><td class="num money">' + dmoney(tt) + '</td><td class="num money">' + dmoney(tp) + '</td><td class="num money">' + dmoney(to) + "</td><td colspan=\"2\"></td></tr></tfoot>" : "") +
+      "</table></div>" +
+      '<p class="note">Sales: a deal counts in the period of its first payment, at full value. Collected: payments received in the period. Pipeline: deals entered in the period with no payment yet. Outstanding: what remains on the deals shown. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
+
+    app.querySelectorAll("#presets button").forEach(function (b) { b.onclick = function () { view.preset = b.getAttribute("data-p");
+      if (view.preset === "range" && !view.from) { view.from = todayISO().slice(0, 8) + "01"; view.to = todayISO(); } savePrefs(); render(); }; });
+    var f = document.getElementById("from"), tto = document.getElementById("to");
+    if (f) f.onchange = function () { view.from = f.value; savePrefs(); render(); };
+    if (tto) tto.onchange = function () { view.to = tto.value; savePrefs(); render(); };
+    app.querySelectorAll("#disp button").forEach(function (b) { b.onclick = function () { view.disp = b.getAttribute("data-c"); savePrefs(); render(); }; });
+    var q = document.getElementById("q");
+    q.oninput = function () { view.q = q.value; var pos = q.selectionStart; render(); var n = document.getElementById("q"); n.focus(); n.setSelectionRange(pos, pos); };
+    document.getElementById("bill").onchange = function () { view.billing = this.value; render(); };
+    app.querySelectorAll(".chip").forEach(function (b) { b.onclick = function () { view.chip = b.getAttribute("data-c"); render(); }; });
+    app.querySelectorAll("th[data-f]").forEach(function (h) { h.onclick = function () { var k = h.getAttribute("data-f"); if (view.sort === k) view.dir = -view.dir; else { view.sort = k; view.dir = (k === "date" ? -1 : 1); } render(); }; });
+    app.querySelectorAll("tr.r").forEach(function (tr) { tr.onclick = function () { open(tr.getAttribute("data-id")); }; });
+  }
+
+  // ---- drawer ----
+  var drawer = document.getElementById("drawer"), scrim = document.getElementById("scrim");
+  function close() { drawer.classList.remove("on"); scrim.classList.remove("on"); drawer.setAttribute("aria-hidden", "true"); }
+  scrim.onclick = close;
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+
+  function open(id) {
+    var d = deals.filter(function (x) { return x.id === id; })[0]; if (!d) return;
+    var s = state(d), t = todayISO(), pct = d.total ? Math.min(100, Math.round(Number(d.paid) / Number(d.total) * 100)) : 0, other = d.currency !== view.disp;
+    function m2(v) { return money(v, d.currency) + (other ? '<div class="sub">&asymp; ' + dmoney(conv(v, d.currency)) + "</div>" : ""); }
+    var rows = (d.rows || []).map(function (r) {
+      var late = r.status === "Pending" && r.due && r.due < t, st;
+      if (r.status === "Paid") st = '<span class="badge b-ok">Paid</span><div class="sub">' + d8(toTO(r.paid_at)) + "</div>";
+      else if (r.status === "Waived") st = '<span class="badge b-none">Waived</span>';
+      else if (r.failed_at) st = '<span class="badge b-over">Failed</span><div class="err">' + esc(r.last_error || "") + (r.next_attempt_on ? "<br>Retry " + d8(r.next_attempt_on) : "") + "</div>";
+      else st = '<span class="badge ' + (late ? "b-over" : "b-pipe") + '">' + (late ? "Overdue" : "Scheduled") + "</span>";
+      return "<tr" + (late ? ' class="late"' : "") + "><td>" + esc(r.label || (r.kind === "deposit" ? "Deposit" : "Payment " + r.n)) + "</td><td>" + d8(r.due) + '</td><td class="num money">' + money(r.amount, d.currency) + "</td><td>" + st + "</td></tr>";
+    }).join("");
+    if (Number(d.deposit_outside) > 0) rows = "<tr><td>Deposit (paid at registration)</td><td>" + d8(toTO(d.deposit_date)) + '</td><td class="num money">' + money(d.deposit_outside, d.currency) + '</td><td><span class="badge b-ok">Paid</span></td></tr>' + rows;
+    var progs = (d.programs || []).map(function (x) { return "<div>" + esc(x.name || x.product) + ", starts " + d8(x.start) + "</div>"; }).join("");
+    var sd = saleDate(d);
+    drawer.innerHTML = '<div class="dh"><h2>' + esc(d.name || d.email) + '</h2><div class="sub">' + esc(d.email) + (d.phone ? " &middot; " + esc(d.phone) : "") + '</div><button class="x" aria-label="Close">&times;</button></div>' +
+      '<div class="db"><div class="sec"><span class="badge b-' + s.k + '">' + s.t + "</span>" +
+        '<div class="prog"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="tri"><div><div class="l">Total deal</div><div class="v">' + m2(d.total) + '</div></div><div><div class="l">Paid</div><div class="v">' + m2(d.paid) +
+        '</div></div><div><div class="l">Outstanding</div><div class="v">' + m2(d.outstanding) + "</div></div></div></div>" +
+      '<div class="sec"><h3>Enrollment</h3><div class="grid2">' +
+        '<div class="k">Program</div><div>' + esc(d.product_name || d.product) + (d.self_paced ? " (self-paced)" : "") + "</div>" +
+        '<div class="k">Start</div><div>' + d8(d.start) + "</div>" +
+        (progs ? '<div class="k">Also in the bundle</div><div>' + progs + "</div>" : "") +
+        '<div class="k">Deal date</div><div>' + (sd ? d8(sd) + " (first payment)" : "No payment yet (pipeline)") + "</div>" +
+        '<div class="k">Entered</div><div>' + d8(toTO(d.created_at)) + "</div>" +
+        '<div class="k">Agreement</div><div>' + (d.signed_at ? "Signed " + d8(toTO(d.signed_at)) : "Not signed yet (or signed before Dec 2026)") + "</div>" +
+        '<div class="k">Status</div><div>' + esc(d.status || "-") + (d.delivery_status ? ", delivery " + esc(d.delivery_status) : "") + "</div>" +
+        '<div class="k">Language</div><div>' + esc(d.language || "-") + "</div></div></div>" +
+      '<div class="sec"><h3>Billing</h3><div class="grid2">' +
+        '<div class="k">System</div><div>' + esc(d.billing) + (d.stripe_sub ? '<div class="sub">' + esc(d.stripe_sub) + "</div>" : "") + "</div>" +
+        '<div class="k">Currency</div><div>' + esc(d.currency) + "</div>" +
+        '<div class="k">Market</div><div>' + esc(d.market || "-") + (d.tz ? '<div class="sub">From booking time zone ' + esc(d.tz) + "</div>" : "") + "</div>" +
+        '<div class="k">Card on file</div><div>' + (d.card ? esc(d.card) : "None yet: reminders carry a pay link") + "</div>" +
+        '<div class="k">Frequency</div><div>' + esc(d.frequency || "-") + "</div>" +
+        '<div class="k">Next payment</div><div>' + (d.next_due ? d8(d.next_due) + ", " + money(d.next_amount, d.currency) : "None") + "</div></div></div>" +
+      '<div class="sec"><h3>Payment schedule</h3><table class="pay"><thead><tr><th>Payment</th><th>Due</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>' +
+        (rows || '<tr><td colspan="4" class="empty">No payment on record.</td></tr>') + "</tbody></table></div></div>";
+    drawer.querySelector(".x").onclick = close;
+    drawer.classList.add("on"); scrim.classList.add("on"); drawer.setAttribute("aria-hidden", "false"); drawer.scrollTop = 0;
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>

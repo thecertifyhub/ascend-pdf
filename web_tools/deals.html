@@ -434,6 +434,7 @@
         (progs ? '<div class="k">Also in the bundle</div><div>' + progs + "</div>" : "") +
         '<div class="k">Deal date</div><div>' + (sd ? d8(sd) + " (first payment)" : "No payment yet (pipeline)") + "</div>" +
         '<div class="k">Entered</div><div>' + d8(toTO(d.created_at)) + "</div>" +
+        '<div class="k">Agreement</div><div>' + (d.signed_at ? "Signed " + d8(toTO(d.signed_at)) : "Not signed yet (or signed before Dec 2026)") + "</div>" +
         '<div class="k">Status</div><div>' + esc(d.status || "-") + (d.delivery_status ? ", delivery " + esc(d.delivery_status) : "") + "</div>" +
         '<div class="k">Language</div><div>' + esc(d.language || "-") + "</div></div></div>" +
       '<div class="sec"><h3>Billing</h3><div class="grid2">' +
