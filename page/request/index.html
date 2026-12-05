@@ -241,11 +241,29 @@
       tm: "CMRP est une marque d\u00e9pos\u00e9e de la Society for Maintenance & Reliability Professionals (SMRP). Ascend Leadership Group n'est pas affili\u00e9 \u00e0 la SMRP."
     }
   };
+  // Google Ads traffic: same form and funnel, copy tied to the CMRP promise of the ad.
+  var AD = {
+    EN: {
+      eyebrow: "Free personalized roadmap",
+      title: "Your path to CMRP certification, built from your resume",
+      sub: "Upload your resume. Within 24 hours, see where you stand today, what the CMRP can unlock in your target role and pay, and your 8-week path to certified. Then review it with Christian in a 15-minute call.",
+      t_target: "The role the CMRP should help you reach. Your roadmap is built around it."
+    },
+    FR: {
+      eyebrow: "Feuille de route personnalis\u00e9e gratuite",
+      title: "Votre parcours vers la certification CMRP, construit \u00e0 partir de votre CV",
+      sub: "T\u00e9l\u00e9versez votre CV. D'ici 24 heures, voyez o\u00f9 vous en \u00eates, ce que la CMRP peut vous ouvrir comme poste et comme salaire, et votre parcours de 8 semaines vers la certification. Puis passez-la en revue avec Christian lors d'un appel de 15 minutes.",
+      t_target: "Le poste que la CMRP doit vous aider \u00e0 atteindre. Votre feuille de route est construite autour de lui."
+    }
+  };
   function $(id) { return document.getElementById(id); }
   var qs = new URLSearchParams(location.search);
   var L = (qs.get("lang") || "").toLowerCase() === "fr" ? "FR" : (qs.get("lang") || "").toLowerCase() === "en" ? "EN"
     : ((navigator.language || "").toLowerCase().indexOf("fr") === 0 ? "FR" : "EN");
   var upload = null, fileName = "", reading = false, sent = false;
+  if (/^(gads|google_us)$/.test((qs.get("src") || "").toLowerCase())) {
+    ["EN", "FR"].forEach(function (k) { for (var f in AD[k]) T[k][f] = AD[k][f]; });
+  }
 
   function post(body) {
     return fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
