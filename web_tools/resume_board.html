@@ -97,7 +97,7 @@ function load(){
         +(em?' <button type="button" class="small" data-mark="'+esc(em)+'">Résumé received for '+esc(em)+'</button><div class="muted">Saved for this email: his call will show it once booked.</div>':'')+'</td></tr>';
       return; }
     $('rows').innerHTML=list.map(function(r){
-      return '<tr><td>'+esc(r.starts_toronto)+'</td><td class="hide-m">'+esc(r.starts_local)+'<div class="muted">'+esc(r.customer_timezone||'')+'</div></td>'
+      return '<tr><td>'+esc(r.starts_toronto)+'</td>'
         +'<td><b>'+esc(r.first_name)+'</b>'+(r.source==='us_outbound'?'<span class="us">US</span>':'')+'<div class="muted">'+esc(r.email)+'</div></td>'
         +'<td>'+badge(r)+'</td></tr>';
     }).join('');
