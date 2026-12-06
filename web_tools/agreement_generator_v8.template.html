@@ -152,6 +152,7 @@ button.ghost{background:white;color:var(--green);border:1px solid var(--green);p
     <button type="button" id="printBtn" style="display:none">Print / Save as PDF</button>
     <button type="button" id="openBtn" class="ghost" style="display:none">Open in new tab</button>
     <button type="button" id="saveBtn" style="display:none">Save the deal</button>
+    <button type="button" id="zsBtn" style="display:none">Create Zoho Sign draft</button>
     <button type="button" id="newDealBtn" class="ghost" style="margin-left:auto">New deal (reset)</button>
   </div>
   <div class="status" id="status"></div>
@@ -704,7 +705,8 @@ function generate(){
   lastBlob=URL.createObjectURL(new Blob([lastHTML],{type:'text/html;charset=utf-8'}));
   $('preview').src=lastBlob; $('preview').classList.add('show');
   ['printBtn','openBtn','saveBtn'].forEach(function(id){ $(id).style.display='inline-block'; });
-  setStatus('Preview ready. Check it, then print to PDF for Zoho Sign and save the deal.','ok');
+  $('zsBtn').style.display='none';
+  setStatus('Preview ready. Check it, save the deal, then create the Zoho Sign draft.','ok');
   $('preview').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
@@ -740,6 +742,7 @@ function push(p){
     var cardLink = res.save_card_link ? '<br><br><b>Client\'s save-card link</b> (optional: only if the client asks to save a card in advance. Otherwise nothing to send: clients without a card get a secure pay link in their payment reminders, and paying saves the card):<br><input type="text" readonly value="'+esc(res.save_card_link)+'" style="width:100%;margin-top:6px" onclick="this.select()"> <button type="button" class="ghost" onclick="navigator.clipboard.writeText(\''+esc(res.save_card_link)+'\');this.textContent=\'Copied\'">Copy link</button>' : '';
     setStatus('Saved. '+(res.client_created?'New client record created. ':'')+(res.engagement_created?'New engagement created. ':'Engagement updated. ')+res.rows_written+' payment row(s) written'+(res.rows_replaced?', previous schedule replaced ('+res.rows_replaced+' line(s) archived)':'')+'.'+(res.subscription_cancelled?' The previous Stripe subscription ('+esc(res.subscription_cancelled)+') is being cancelled; you will get an email when it is done.':'')+cardLink,'ok');
     $('saveBtn').disabled=false;
+    $('zsBtn').style.display='inline-block';
   }).catch(function(e){
     var m=String(e.message||''), k=m.indexOf('SUBSCRIPTION_CANCEL_REQUIRED|');
     if(k>=0 && !p.cancel_subscription){
@@ -750,6 +753,25 @@ function push(p){
     }
     setStatus('Save error: '+esc(m),'error'); $('saveBtn').disabled=false;
   });
+}
+
+// Zoho Sign draft: PDF made by the server, client = recipient 1, Christian = recipient 2, fields placed by the
+// invisible text tags. Nothing is sent: open the draft, review, click Send in Zoho Sign.
+var ZS_DRAFT = 'https://jbncsigalbtfwkxpgwso.supabase.co/functions/v1/zoho-sign-draft';
+function zohoDraft(){
+  if(!currentDeal || !lastHTML){ setStatus('Generate the preview and save the deal first.','error'); return; }
+  var p=payload(currentDeal);
+  var name='Service Agreement | '+currentDeal.name+' | '+p.billing.product_name.replace(/^\d Certs Bundle \| /,'');
+  $('zsBtn').disabled=true; setStatus('Creating the Zoho Sign draft (about 10 seconds)...','info');
+  fetch(ZS_DRAFT,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'draft',key:GENERATOR_KEY,email:currentDeal.email,html:lastHTML,request_name:name})})
+  .then(function(r){ return r.json(); }).then(function(j){
+    $('zsBtn').disabled=false;
+    if(!j.request_id){ setStatus('Zoho Sign draft not created: '+esc(j.error||'unknown error'),'error'); return; }
+    setStatus('Draft created in Zoho Sign ('+j.pages+' pages, '+j.fields+' fields placed). Client first, you second. Nothing was sent.'+
+      (j.replaced_previous?' An earlier draft for this deal is still in Zoho Sign: delete it there.':'')+
+      '<br><br><a href="'+esc(j.url)+'" target="_blank" rel="noopener" style="font-weight:600">Open the draft in Zoho Sign</a>, review it, then click Send.','ok');
+  }).catch(function(e){ $('zsBtn').disabled=false; setStatus('Zoho Sign draft error: '+esc(e.message),'error'); });
 }
 
 function printDoc(){
@@ -785,6 +807,7 @@ document.addEventListener('DOMContentLoaded',function(){
   $('printBtn').addEventListener('click',printDoc);
   $('openBtn').addEventListener('click',function(){ if(lastBlob) window.open(lastBlob,'_blank'); });
   $('saveBtn').addEventListener('click',save);
+  $('zsBtn').addEventListener('click',zohoDraft);
   refreshForm(); applyDefaults();
 });
 
