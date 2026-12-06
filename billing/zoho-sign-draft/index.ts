@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
       const rid = String(zj.requests.request_id);
       await sb.from("p3b_engagements").update({ sign_request_id: rid, sign_request_name: data.requests.request_name }).eq("id", info.engagement_id);
       const fields = (zj.requests.actions ?? []).reduce((n: number, a: any) => n + (a.fields?.length ?? 0), 0);
-      return json({ request_id: rid, status: zj.requests.request_status, fields, url: ZS_HOME,
+      return json({ request_id: rid, status: zj.requests.request_status, fields, url: ZS_HOME.replace("#/requests/all", "#/request/new/" + rid),
         replaced_previous: info.existing_request && info.existing_request !== rid ? info.existing_request : null,
         pages: pr.headers.get("X-Pages") });
     }
