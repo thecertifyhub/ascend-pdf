@@ -304,6 +304,9 @@ async function run(id: string) {
   if (req.in_mr === false) flags.push({ code: "not_in_mr", reason: "lead says they do not work in maintenance or reliability today" });
   if (fam && out?.pillars?.length === 5) out.expected_dimensions = selectDimensions(profile, out.pillars.map((p: any) => p.score), program);
   (out.pillars || []).forEach((p: any) => { if (Number.isInteger(p.score)) p.status = bandOf(p.score); });
+  // CAMA roadmap: the CMRP the lead holds is part of the way to an asset management credential, so the target
+  // certification is always "in progress" (Christian, Dec 6, 2026)
+  if (program === "CAMA") { out.requirements = { ...(out.requirements || {}), certification: "in_progress" }; out.cert_status = "in_progress"; }
 
   // Slide 2 wording: "Today, you work as" only when the lead still holds the job; otherwise "Your most recent role was".
   out.today = { ...(out.today || {}), in_role: out.in_role === false || (out.flags || []).some((f: any) => f?.code === "not_in_role") ? false : true };

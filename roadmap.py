@@ -260,7 +260,7 @@ CAMA_TXT = {
     "EN": {
         "cert_none": "{cred}. No asset management credential yet.",
         "cert_none_bare": "No asset management credential yet.",
-        "cert_progress": "{cred}. Asset management certification in progress.",
+        "cert_progress": "{cred}. The CMRP is a first step toward an asset management credential.",
         "bottom_both": "Your expertise and experience already meet the bar. The CAMA proves you manage assets across their whole life, not only keep them running.",
         "bottom_one": "Structured learning and the CAMA close the rest, and show employers you manage assets, not only equipment.",
         "bottom_none": "Build the asset management expertise, structure your experience, and prove it with the CAMA.",
@@ -268,7 +268,7 @@ CAMA_TXT = {
     "FR": {
         "cert_none": "{cred}. Aucune certification en gestion des actifs pour l'instant.",
         "cert_none_bare": "Aucune certification en gestion des actifs pour l'instant.",
-        "cert_progress": "{cred}. Certification en gestion des actifs en cours.",
+        "cert_progress": "{cred}. Le CMRP est une première étape vers une certification en gestion des actifs.",
         "bottom_both": "Votre expertise et votre expérience sont déjà au niveau. Le CAMA prouve que vous gérez les actifs sur tout leur cycle de vie, pas seulement leur bon fonctionnement.",
         "bottom_one": "Un apprentissage structuré et le CAMA comblent le reste, et montrent aux employeurs que vous gérez des actifs, pas seulement des équipements.",
         "bottom_none": "Développez l'expertise en gestion des actifs, structurez votre expérience et démontrez-la par le CAMA.",

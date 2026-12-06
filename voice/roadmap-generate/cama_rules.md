@@ -29,5 +29,5 @@ Selection, numbering, card patterns and length rules: as in the original section
 
 ## 5. Requirements (slide 5)
 - Technical expertise and Experience: as in the original section 5, judged against the target role.
-- Target certification is the CAMA: "not_started" unless the resume or note says the CAMA is under way ("in_progress"). If the lead already holds the CAMA, set the flag "holds_cama".
+- Target certification is the CAMA, and it is always "in_progress": the CMRP the lead already holds covers part of the asset management ground (Christian, Dec 6, 2026). Code sets it. If the lead already holds the CAMA, set the flag "holds_cama".
 - script_vars.credentials always names the CMRP among the lead's credentials.
