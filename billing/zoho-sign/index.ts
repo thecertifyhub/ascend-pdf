@@ -1,6 +1,6 @@
 // zoho-sign: receives Zoho Sign webhooks (Settings > Developer Settings > Webhooks).
 // Events used: RequestSigningSuccess (a recipient signed) and RequestCompleted (all signed).
-// 1. Verifies X-ZS-WEBHOOK-SIGNATURE = base64(HMAC-SHA256(ZOHO_SIGN_WEBHOOK_SECRET, raw body)).
+// 1. Verifies X-ZS-WEBHOOK-SIGNATURE = base64(HMAC-SHA256(ZOHO_SIGN_WEBHOOK_SECRET, raw body)); anything else is acknowledged (200) and ignored.
 // 2. agreement_signed(): matches the signer's email to his deal, records agreement_signed_at
 //    (Christian's own emails are ignored; an unknown email alerts Christian, nothing goes to the client).
 // 3. No card on the deal: checks Stripe for a card already saved on his customer (copies it to the deal);
@@ -51,7 +51,8 @@ async function cardOnStripe(cus: string | null) {
 Deno.serve(async (req) => {
   if (req.method !== "POST") return ok("zoho-sign webhook");   // Zoho's "Test URL" reachability check
   const raw = await req.text();
-  if (!(await hmacOk(raw, req.headers.get("x-zs-webhook-signature")))) return new Response("bad signature", { status: 401 });
+  // Unsigned or wrong signature (including Zoho's "Test Url" sample): answered 200 so the test passes, but nothing is processed.
+  if (!(await hmacOk(raw, req.headers.get("x-zs-webhook-signature")))) return ok("received, not processed (no valid signature)");
   let body: any;
   try { body = JSON.parse(raw); } catch (_) { return ok("not json"); }
   const n = body?.notifications ?? {}, r = body?.requests ?? {};
