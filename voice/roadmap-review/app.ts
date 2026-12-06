@@ -12,6 +12,13 @@ export const APP_JS = String.raw`/* Ascend roadmap review page. Loaded by the sh
     FR: ["", "Profondeur du leadership", "Prise de d\u00e9cision bas\u00e9e sur l'analyse de fiabilit\u00e9", "Impact business des actions", "Vision syst\u00e8me", "Gestion de la complexit\u00e9 op\u00e9rationnelle", "Influence transversale", "Ma\u00eetrise strat\u00e9gique de la maintenance", "Communication ex\u00e9cutive"]
   };
 
+  /* CAMA roadmap (Dec 6, 2026): its own 8 gap dimensions (same as checks.ts DIM_TITLES_CAMA) */
+  var DIMS_CAMA = {
+    EN: ["", "Line of sight to business objectives", "Risk-based decision-making", "Life cycle value thinking", "Asset management system ownership", "Asset information strategy", "Leading change and culture", "Demonstrating value", "Executive and stakeholder communication"],
+    FR: ["", "Alignement sur les objectifs de l'organisation", "Prise de d\u00e9cision fond\u00e9e sur le risque", "Vision de la valeur sur le cycle de vie", "Ma\u00eetrise du syst\u00e8me de gestion des actifs", "Strat\u00e9gie de l'information sur les actifs", "Conduite du changement et de la culture", "D\u00e9monstration de la valeur", "Communication avec la direction et les parties prenantes"]
+  };
+  function dimsOf() { return (state.doc && state.doc.program === "CAMA") ? DIMS_CAMA : DIMS; }
+
   var css = [
     ":root{--green:#245741;--green-pale:#e6f0eb;--amber:#fdb338;--red:#c94a3f;--cream:#f8f4ec;--ink:#1d2321;--mute:#66706b;--line:#ddd6c8;--card:#fff}",
     "*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.45 'DM Sans',system-ui,sans-serif}",
@@ -302,10 +309,10 @@ export const APP_JS = String.raw`/* Ascend roadmap review page. Loaded by the sh
       el("div", { class: "ev", text: doc.requirements && doc.requirements.notes || "" })]);
     wrap.appendChild(req5);
 
-    var gapsCard = el("div", { class: "card" }, [el("h3", { text: "Slide 6. The three gaps" }), el("div", { class: "msg", text: "Expected by the rule: " + (doc.expected_dimensions || []).map(function (n) { return DIMS[lang][n]; }).join(", ") })]);
+    var gapsCard = el("div", { class: "card" }, [el("h3", { text: "Slide 6. The three gaps" }), el("div", { class: "msg", text: "Expected by the rule: " + (doc.expected_dimensions || []).map(function (n) { return dimsOf()[lang][n]; }).join(", ") })]);
     var gapSentInputs = [];
     (doc.gaps || []).forEach(function (g, i) {
-      var fSel = field("gaps." + i + ".n", "Gap " + (i + 1), "select", [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return [n, n + ". " + DIMS[lang][n]]; }));
+      var fSel = field("gaps." + i + ".n", "Gap " + (i + 1), "select", [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return [n, n + ". " + dimsOf()[lang][n]]; }));
       var fText = field("gaps." + i + ".text", null, "area");
       var ev = el("div", { class: "ev", text: "Evidence: " + (g.evidence || "") });
       var note = el("div", { class: "msg" });
@@ -313,7 +320,7 @@ export const APP_JS = String.raw`/* Ascend roadmap review page. Loaded by the sh
       /* a new dimension needs a new text: Claude rewrites the card and its spoken sentence from the resume */
       sel.addEventListener("change", async function () {
         var n = Number(sel.value);
-        note.textContent = "Rewriting this gap for " + DIMS[lang][n] + "...";
+        note.textContent = "Rewriting this gap for " + dimsOf()[lang][n] + "...";
         sel.disabled = true; area.disabled = true;
         try {
           var r = await api("rewrite_gap", { id: state.cur.id, i: i, n: n, doc: state.doc });

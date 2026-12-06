@@ -17,11 +17,16 @@ const TITLES: Record<string, string[]> = {
   EN: ["", "Leadership depth", "Reliability-driven decision-making", "Business impact of actions", "Systems thinking", "Operational complexity management", "Cross-functional influence", "Strategic maintenance ownership", "Executive communication"],
   FR: ["", "Profondeur du leadership", "Prise de décision basée sur l'analyse de fiabilité", "Impact business des actions", "Vision système", "Gestion de la complexité opérationnelle", "Influence transversale", "Maîtrise stratégique de la maintenance", "Communication exécutive"],
 };
+const TITLES_CAMA: Record<string, string[]> = {
+  EN: ["", "Line of sight to business objectives", "Risk-based decision-making", "Life cycle value thinking", "Asset management system ownership", "Asset information strategy", "Leading change and culture", "Demonstrating value", "Executive and stakeholder communication"],
+  FR: ["", "Alignement sur les objectifs de l'organisation", "Prise de d\u00e9cision fond\u00e9e sur le risque", "Vision de la valeur sur le cycle de vie", "Ma\u00eetrise du syst\u00e8me de gestion des actifs", "Strat\u00e9gie de l'information sur les actifs", "Conduite du changement et de la culture", "D\u00e9monstration de la valeur", "Communication avec la direction et les parties prenantes"],
+};
+const titlesOf = (doc: any, req?: any) => ((doc?.program ?? req?.program) === "CAMA" ? TITLES_CAMA : TITLES);
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const now = () => new Date().toISOString();
 
 function tidy(doc: any, lang: string) {
-  (doc?.gaps || []).forEach((g: any) => { g.n = Number(g.n); g.title = TITLES[lang][g.n] || g.title; });
+  (doc?.gaps || []).forEach((g: any) => { g.n = Number(g.n); g.title = titlesOf(doc)[lang][g.n] || g.title; });
   (doc?.pillars || []).forEach((p: any) => { p.score = Number(p.score); p.status = p.score >= 8 ? "green" : p.score >= 6 ? "yellow" : "red"; });
   if (doc?.name_voice) doc.name_voice.use = doc.name_voice.use === true || doc.name_voice.use === "true";
   return doc;
@@ -147,11 +152,12 @@ Deno.serve(async (r) => {
     if (!key) return json({ error: "ANTHROPIC_API_KEY secret is not set" }, 500);
     const doc = body.doc || {};
     const { data: s } = await sb.from("roadmap_machine_settings").select("generator_model").eq("id", 1).single();
-    const others = (doc.gaps || []).filter((_: any, k: number) => k !== i).map((g: any) => TITLES[lang][Number(g.n)] + ": " + (g.text || ""));
+    const others = (doc.gaps || []).filter((_: any, k: number) => k !== i).map((g: any) => titlesOf(doc, req)[lang][Number(g.n)] + ": " + (g.text || ""));
     const system = [
       "You write one gap card for a free career roadmap in maintenance and reliability. Return it by calling the gap_card tool with the fields text, evidence and sentence. Write nothing else.",
       `Language: ${lang === "FR" ? "French, vous form, full accents, French number format (500 $)" : "English"}. Speak to the lead directly. Never use the lead's name.`,
-      `The gap dimension is: "${TITLES[lang][n]}".`,
+      `The gap dimension is: "${titlesOf(doc, req)[lang][n]}".`,
+      ...(titlesOf(doc, req) === TITLES_CAMA ? ["This is a CAMA (Certified Asset Management Assessor) roadmap for a CMRP holder: the gap is about asset management (strategy, risk, life cycle value, asset information, leadership and governance), not maintenance execution."] : []),
       "text: exactly two sentences, 40 words maximum in total, each sentence under 30 words. Sentence 1 names a real strength from the resume. Sentence 2 says what the target role expects in this dimension that is not shown yet.",
       "evidence: one short line quoting or citing the resume facts you used (reviewer only, English).",
       "sentence: one spoken sentence for the narration of this gap, under 30 words, natural when read aloud.",
@@ -174,7 +180,7 @@ Deno.serve(async (r) => {
       const tu = (jj.content || []).find((c: any) => c.type === "tool_use");
       const o = tu?.input ?? JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
       if (!o?.text) throw new Error("empty");
-      return json({ text: String(o.text || "").replace(/\u2014/g, ","), evidence: String(o.evidence || ""), sentence: String(o.sentence || "").replace(/\u2014/g, ","), title: TITLES[lang][n] });
+      return json({ text: String(o.text || "").replace(/\u2014/g, ","), evidence: String(o.evidence || ""), sentence: String(o.sentence || "").replace(/\u2014/g, ","), title: titlesOf(doc, req)[lang][n] });
     } catch { console.error("rewrite_gap unreadable", jj?.stop_reason, JSON.stringify(jj?.content ?? []).slice(0, 2000)); return json({ error: "Could not read the rewrite. Try again" }, 502); }
   }
 
