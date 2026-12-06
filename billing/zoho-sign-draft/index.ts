@@ -1,0 +1,110 @@
+// zoho-sign-draft: called by the agreement generator (v8) after a deal is saved.
+// Renders the agreement HTML to PDF (Render ascend-pdf /pdf, WeasyPrint) and creates a Zoho Sign DRAFT:
+//   recipient 1 = the client (signs first, private note in his language), recipient 2 = the Consultant.
+//   The invisible text tags in the PDF place the fields. Nothing is sent: Christian reviews and clicks Send.
+// The draft's request id is stored on the deal (sign_request_id), so the zoho-sign webhook matches it.
+// Actions (JSON POST, "key" = the generator key):
+//   status  -> { connected }
+//   connect -> { client_id, client_secret, code }  one-time: exchanges a Self Client grant code for a refresh token (stored in Vault)
+//   draft   -> { email, html, request_name }      returns { request_id, url }
+// Zoho Canada data centre: accounts.zohocloud.ca / sign.zohocloud.ca
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const ACCOUNTS = "https://accounts.zohocloud.ca";
+const SIGN = "https://sign.zohocloud.ca/api/v1";
+const PDF_URL = "https://ascend-pdf.onrender.com/pdf";
+const ZS_HOME = "https://sign.zohocloud.ca/zs/110002477164#/requests/all";
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+
+async function secret(name: string) {
+  const { data } = await sb.rpc("service_secret", { p_name: name });
+  return (data as string | null) ?? null;
+}
+
+async function accessToken() {
+  const [id, sec, rt] = await Promise.all([secret("zoho_sign_client_id"), secret("zoho_sign_client_secret"), secret("zoho_sign_refresh_token")]);
+  if (!id || !sec || !rt) throw new Error("Zoho Sign is not connected yet.");
+  const r = await fetch(ACCOUNTS + "/oauth/v2/token", { method: "POST",
+    body: new URLSearchParams({ grant_type: "refresh_token", client_id: id, client_secret: sec, refresh_token: rt }) });
+  const j = await r.json();
+  if (!j.access_token) throw new Error("Zoho token refused: " + (j.error ?? r.status));
+  return j.access_token as string;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return json({ error: "method" }, 405);
+  let b: any = {};
+  try { b = await req.json(); } catch (_) { return json({ error: "bad json" }, 400); }
+  const { data: ok } = await sb.rpc("generator_key_ok", { p_key: b.key ?? "" });
+  if (ok !== true) return json({ error: "not authorised" }, 401);
+
+  try {
+    if (b.action === "status") {
+      return json({ connected: !!(await secret("zoho_sign_refresh_token")) });
+    }
+
+    if (b.action === "connect") {
+      const id = String(b.client_id ?? "").trim(), sec = String(b.client_secret ?? "").trim(), code = String(b.code ?? "").trim();
+      if (!id || !sec || !code) return json({ error: "Client ID, Client Secret and code are all needed." }, 400);
+      const r = await fetch(ACCOUNTS + "/oauth/v2/token", { method: "POST",
+        body: new URLSearchParams({ grant_type: "authorization_code", client_id: id, client_secret: sec, code }) });
+      const j = await r.json();
+      if (!j.refresh_token) return json({ error: "Zoho refused the code: " + (j.error ?? r.status) + ". Generate a new code (it expires after a few minutes) and try again." }, 400);
+      const { error } = await sb.rpc("zoho_sign_store", { p_client_id: id, p_client_secret: sec, p_refresh: j.refresh_token });
+      if (error) throw new Error(error.message);
+      return json({ connected: true });
+    }
+
+    if (b.action === "draft") {
+      const html = String(b.html ?? "");
+      if (html.length < 500) return json({ error: "Generate the preview first." }, 400);
+      const { data: info, error: iErr } = await sb.rpc("zoho_sign_draft_info", { p_email: b.email ?? "" });
+      if (iErr) throw new Error(iErr.message);
+      if (!info) return json({ error: "No saved deal for this email. Save the deal first." }, 400);
+      if (info.signed_at) return json({ error: "This deal's agreement is already signed." }, 400);
+
+      // 1. PDF
+      const pdfKey = await secret("pdf_service_key");
+      const filename = String(b.request_name || "Service Agreement").replace(/[^A-Za-z0-9 _.-]/g, "").trim().replace(/\s+/g, "_") + ".pdf";
+      const pr = await fetch(PDF_URL, { method: "POST", headers: { "Content-Type": "application/json", "X-Api-Key": pdfKey ?? "" },
+        body: JSON.stringify({ html, filename }) });
+      if (!pr.ok) throw new Error("PDF service: " + pr.status + " " + (await pr.text()).slice(0, 200));
+      const pdf = new Uint8Array(await pr.arrayBuffer());
+
+      // 2. Zoho Sign draft
+      const token = await accessToken();
+      const data = { requests: {
+        request_name: String(b.request_name || ("Service Agreement | " + info.client_name)).slice(0, 255),
+        is_sequential: true,
+        expiration_days: info.expiration_days,
+        email_reminders: true,
+        reminder_period: info.reminder_period,
+        actions: [
+          { recipient_name: info.client_name, recipient_email: info.client_email, action_type: "SIGN", signing_order: 1,
+            verify_recipient: false, private_notes: info.note },
+          { recipient_name: info.consultant_name, recipient_email: info.consultant_email, action_type: "SIGN", signing_order: 2,
+            verify_recipient: false },
+        ],
+      } };
+      const fd = new FormData();
+      fd.append("file", new Blob([pdf], { type: "application/pdf" }), filename);
+      fd.append("data", JSON.stringify(data));
+      const zr = await fetch(SIGN + "/requests", { method: "POST", headers: { Authorization: "Zoho-oauthtoken " + token }, body: fd });
+      const zj = await zr.json();
+      if (zj.code !== 0 || !zj.requests?.request_id) throw new Error("Zoho Sign: " + (zj.message ?? zr.status));
+      const rid = String(zj.requests.request_id);
+      await sb.from("p3b_engagements").update({ sign_request_id: rid, sign_request_name: data.requests.request_name }).eq("id", info.engagement_id);
+      const fields = (zj.requests.actions ?? []).reduce((n: number, a: any) => n + (a.fields?.length ?? 0), 0);
+      return json({ request_id: rid, status: zj.requests.request_status, fields, url: ZS_HOME,
+        replaced_previous: info.existing_request && info.existing_request !== rid ? info.existing_request : null,
+        pages: pr.headers.get("X-Pages") });
+    }
+    return json({ error: "unknown action" }, 400);
+  } catch (e) {
+    console.error(e);
+    return json({ error: String((e as Error)?.message ?? e) }, 500);
+  }
+});
