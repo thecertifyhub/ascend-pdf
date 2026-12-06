@@ -8,7 +8,7 @@ The CAMA roadmap mirrors the CMRP roadmap slide for slide (Christian, Dec 6, 202
   10  the five CAMA pillar labels
   11  flagship line (the CAMA program follows the CMRP model)
   13  week 8 = CAMA exam
-  15  tier texts (guided CAMA, CAMA + PMP); the builder hides the self-paced tier
+  15  tier texts (guided CAMA, CAMA + PMP), tag RECOMMENDED only (no CAMA sales history yet); the builder hides the self-paced tier
   16  "both options"
 Slide 14 (proof) stays in the file and is dropped by the builder until CAMA results exist.
 Run: python3 tools/make_cama_template.py  (rewrites both CAMA decks)."""
@@ -52,7 +52,7 @@ TXT = {
         10: {"sub_text": ["The pillars measure asset management: the layer that sits on top of your maintenance and reliability expertise."]},
         11: {"value_text": ["We help maintenance, reliability and asset management professionals earn the credentials that open senior roles, and position them so the market sees it. Our flagship: an 8-week private CMRP mentoring program. Our CAMA program follows the same model."]},
         13: {"w7_text": ["CAMA exam", "Market positioning"]},
-        15: {"tier1_text": ["The full course, 8 exam simulators, the CAMA exam fee, career positioning, a private mentor throughout, and one coached resit if needed."],
+        15: {"tier1_tag_label": ["RECOMMENDED"], "tier1_text": ["The full course, 8 exam simulators, the CAMA exam fee, career positioning, a private mentor throughout, and one coached resit if needed."],
              "tier2_text": ["CAMA plus PMP. Two guided programs, with a done-for-you resume and LinkedIn rewrite."]},
         16: {"step1_text": ["Unlock your $500 discount", "It applies to both options, during the debrief."]},
     },
@@ -72,7 +72,7 @@ TXT = {
         10: {"sub_text": ["Les piliers mesurent la gestion des actifs : la couche qui s'ajoute à votre expertise en maintenance et fiabilité."]},
         11: {"value_text": ["Nous aidons les professionnels de la maintenance, de la fiabilité et de la gestion des actifs à obtenir les certifications qui ouvrent les postes de haut niveau, et à se positionner pour que le marché le voie. Notre programme phare : un mentorat privé CMRP de 8 semaines. Notre programme CAMA suit le même modèle."]},
         13: {"w7_text": ["Examen CAMA", "Positionnement sur le marché"]},
-        15: {"tier1_text": ["Le cours complet, 8 simulateurs d'examen, les frais d'examen CAMA, le positionnement de carrière, un mentor privé tout au long du programme et une reprise accompagnée au besoin."],
+        15: {"tier1_tag_label": ["RECOMMANDÉ"], "tier1_text": ["Le cours complet, 8 simulateurs d'examen, les frais d'examen CAMA, le positionnement de carrière, un mentor privé tout au long du programme et une reprise accompagnée au besoin."],
              "tier2_text": ["CAMA plus PMP. Deux programmes guidés, avec la réécriture de votre CV et de votre profil LinkedIn."]},
         16: {"step1_text": ["Débloquez votre rabais de 500 $", "Il s'applique aux deux options, pendant le débriefing."]},
     },
