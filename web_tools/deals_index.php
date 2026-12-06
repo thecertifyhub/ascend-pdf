@@ -361,9 +361,9 @@
       if (view.billing !== "all" && d.billing !== view.billing) return false;
       var q = view.q.toLowerCase(); return !q || (d.name + " " + d.email + " " + (d.product_name || "") + " " + (d.product || "")).toLowerCase().indexOf(q) >= 0;
     }).forEach(function (d) { if (d.status === "cancelled") return; out += conv(d.outstanding, d.currency);
-      // Until a client pays his first installment, the payments up to and including it are uncertain
-      // (a deposit already paid does not count: the first real installment is the test).
-      var instPaid = (d.rows || []).some(function (r) { return r.status === "Paid" && r.kind !== "deposit"; }), unsureOpen = !instPaid;
+      // Until a new client pays his first installment, the payments up to and including it are uncertain
+      // (a deposit does not count). An upgrade or an upsell carries the client's Stripe payment history (d.proven), so it is not uncertain.
+      var unsureOpen = !d.proven;
       (d.rows || []).forEach(function (r) { if (r.status !== "Pending" || !r.due) return;
         if (r.due >= t && r.due <= in30) due30 += conv(r.amount, d.currency);
         if (r.due < t) overAmt += conv(r.amount, d.currency);
@@ -418,7 +418,7 @@
       (rows || '<tr><td colspan="8" class="empty">No deal in this period.</td></tr>') + "</tbody>" +
       (list.length ? '<tfoot><tr><td colspan="3">' + list.length + " deal(s), in " + view.disp + '</td><td class="num money">' + dmoney(tt) + '</td><td class="num money">' + dmoney(tp) + '</td><td class="num money">' + dmoney(to) + "</td><td colspan=\"2\"></td></tr></tfoot>" : "") +
       "</table></div>" +
-      '<p class="note">Collected: money actually received in Stripe in the period (charges, less refunds), read from Stripe every 30 minutes; payments made outside Stripe are not counted. Pipeline: deals entered in the period that are not yet a sale. Sales: a deal counts on the date it has both a signed agreement and its first payment received in Stripe, at full value (deals entered before the e-signature go-live count as signed once paid). Scheduled payments: unpaid payments due from today to the end of the range you pick, on every deal except the pipeline (no payment and no signature); until a client pays his first installment (a deposit does not count), the payments up to and including it are flagged as uncertain. Overdue: every open deal, counted from today. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
+      '<p class="note">Collected: money actually received in Stripe in the period (charges, less refunds), read from Stripe every 30 minutes; payments made outside Stripe are not counted. Pipeline: deals entered in the period that are not yet a sale. Sales: a deal counts on the date it has both a signed agreement and its first payment received in Stripe, at full value (deals entered before the e-signature go-live count as signed once paid). Scheduled payments: unpaid payments due from today to the end of the range you pick, on every deal except the pipeline (no payment and no signature); until a new client pays his first installment (a deposit does not count), the payments up to and including it are flagged as uncertain; upgrades and upsells from clients who have already paid installments in Stripe are not. Overdue: every open deal, counted from today. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
 
     app.querySelectorAll("#presets button").forEach(function (b) { b.onclick = function () { view.preset = b.getAttribute("data-p");
       if (view.preset === "range" && !view.from) { view.from = todayISO().slice(0, 8) + "01"; view.to = todayISO(); } savePrefs(); render(); }; });
