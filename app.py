@@ -18,6 +18,7 @@ from weasyprint import HTML
 
 app = Flask(__name__)
 API_KEY = os.environ.get("PDF_API_KEY", "")
+SUPABASE_PDF_KEY = os.environ.get("SUPABASE_PDF_KEY", "")   # used by the Supabase function zoho-sign-draft
 app.config["MAX_CONTENT_LENGTH"] = 40 * 1024 * 1024
 
 
@@ -33,7 +34,8 @@ def health():
 
 @app.post("/pdf")
 def pdf():
-    if not API_KEY or not hmac.compare_digest(request.headers.get("X-Api-Key", ""), API_KEY):
+    k = request.headers.get("X-Api-Key", "")
+    if not ((API_KEY and hmac.compare_digest(k, API_KEY)) or (SUPABASE_PDF_KEY and hmac.compare_digest(k, SUPABASE_PDF_KEY))):
         return jsonify(error="unauthorized"), 401
     data = request.get_json(silent=True) or {}
     html = data.get("html") or ""
