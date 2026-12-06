@@ -227,7 +227,7 @@
     ]).then(function (res) { deals = res[0] || [];
       var L = res[2] || {}; ledgerSynced = L.synced || null;
       ledger = (L.rows || []).map(function (r) { return { date: r[0], amount: Number(r[1]), currency: r[2], email: r[3] || "", kind: r[4] }; });
-      emailMarket = {}; deals.forEach(function (d) { if (d.email && d.market) emailMarket[String(d.email).toLowerCase()] = d.market; }); document.getElementById("stamp").textContent = "Read only. Updated " + new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) + (ledgerSynced ? ". Stripe synced " + new Date(ledgerSynced).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) : ". Stripe not synced yet"); render(); })
+      emailMarket = {}; deals.forEach(function (d) { if (d.email && d.market) emailMarket[String(d.email).toLowerCase()] = d.market; }); document.getElementById("stamp").textContent = "Read only. Updated " + new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) + (ledgerSynced ? ", Stripe synced " + new Date(ledgerSynced).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) : ". Stripe not synced yet"); render(); })
       .catch(function (e) { if (/not authorised/i.test(e.message)) { try { localStorage.removeItem(KEY_STORE); } catch (x) {} return gate("This key is not valid. Enter the current key."); }
         app.innerHTML = '<div class="empty">Could not load the deals: ' + esc(e.message) + '. <a href="#" id="retry">Retry</a></div>';
         document.getElementById("retry").onclick = function (ev) { ev.preventDefault(); load(); }; });
