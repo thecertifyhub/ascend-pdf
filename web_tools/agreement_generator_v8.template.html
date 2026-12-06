@@ -110,7 +110,7 @@ button.ghost{background:white;color:var(--green);border:1px solid var(--green);p
 <div class="panel">
   <h2>Client</h2>
   <div class="row">
-    <div><label>Client email</label><input type="email" id="email" placeholder="client@example.com"></div>
+    <div><label>Client email</label><input type="email" id="email" placeholder="Type a name or email" list="emailList" autocomplete="off"><datalist id="emailList"></datalist></div>
     <div style="align-self:end"><button type="button" id="lookupBtn">Look up client &amp; Quick charges</button></div>
   </div>
   <div class="row">
@@ -404,6 +404,10 @@ function lookup(){
       if(res.client.language) $('language').value=res.client.language;
     } else out.push('<b>New client.</b> The client record is created when you save the deal.');
     (res.engagements||[]).forEach(function(e){ out.push('Engagement: '+esc(e.product)+' ('+esc(e.product_name||'')+'), '+esc(e.billing_mode)+(e.subscription?' '+esc(e.subscription):'')+(e.start?', start '+esc(e.start):'')+(e.paid_rows?', '+e.paid_rows+' payment(s) already recorded (kept)':'')); });
+    lookupStarts={};
+    (res.engagements||[]).forEach(function(e){ if(e.product && e.start && !lookupStarts[e.product]) lookupStarts[e.product]=String(e.start).slice(0,10); });
+    var filled=fillStartsFromLookup();
+    if(filled.length) out.push('Start date filled from the existing engagement: <b>'+esc(filled.join(', '))+'</b>. Check it before saving.');
     regDeposit=res.registration_deposit||null;
     if(regDeposit) out.push('Deposit paid at registration: <b>'+money(regDeposit.amount,regDeposit.currency)+'</b>'+(regDeposit.date?' on '+esc(String(regDeposit.date).slice(0,10)):'')+' <button type="button" class="ghost" onclick="useReg()">Use as deposit payment</button>');
     quickCharges=res.quick_charges||[];
@@ -414,6 +418,17 @@ function lookup(){
   }).catch(function(e){ setStatus('Lookup error: '+esc(e.message),'error'); });
 }
 var regDeposit=null;
+var lookupStarts={};
+// Fill empty start date fields from the client's existing engagements (same program code).
+// Fills silently so a schedule already being edited is not reset.
+function fillStartsFromLookup(){
+  var done=[];
+  for(var i=1;i<=3;i++){
+    var c=$('prog'+i).value, f=$('start'+i);
+    if(c && !f.value && lookupStarts[c]){ f.value=lookupStarts[c]; done.push(PROGRAMS[c].short+' '+lookupStarts[c]); }
+  }
+  return done;
+}
 // Deposit paid through the registration payment link (recorded at registration, already in Zoho): ticked Paid, no Quick charge attached
 function useReg(){
   var q=regDeposit; if(!q || rows.some(function(r){return r.reg;})) return;
@@ -786,7 +801,7 @@ document.addEventListener('DOMContentLoaded',function(){
   $('effDate').value=today();
   var progOpts='<option value="">(none)</option>'+ORDER.map(function(c){return '<option value="'+c+'">'+PROGRAMS[c].short+', '+PROGRAMS[c].brand.replace(/&/g,'&amp;')+'</option>';}).join('');
   $('prog1').innerHTML=progOpts.replace('<option value="">(none)</option>',''); $('prog2').innerHTML=progOpts; $('prog3').innerHTML=progOpts;
-  ['dealType','region','prog1','prog2','prog3','start1','startSP'].forEach(function(id){ $(id).addEventListener('change',function(){ refreshForm(); applyDefaults(); }); });
+  ['dealType','region','prog1','prog2','prog3','start1','startSP'].forEach(function(id){ $(id).addEventListener('change',function(){ if(/^prog/.test(id)) fillStartsFromLookup(); refreshForm(); applyDefaults(); }); });
   ['start2','start3'].forEach(function(id){ $(id).addEventListener('change',refreshForm); });
   $('effDate').addEventListener('change',buildSchedule);
   ['total','depTotal'].forEach(function(id){ $(id).addEventListener('input',function(){ resplit(); renderRows(); }); });
@@ -797,6 +812,19 @@ document.addEventListener('DOMContentLoaded',function(){
   $('schedRows').addEventListener('change',onRowEdit);
   $('schedRows').addEventListener('click',onRowAction);
   $('lookupBtn').addEventListener('click',lookup);
+  // Suggestions: type 2+ letters of a name or email, pick from the list, lookup runs by itself
+  var sugT=null, sugEmails=[];
+  $('email').addEventListener('input',function(){
+    var q=this.value.trim(); clearTimeout(sugT);
+    if(sugEmails.indexOf(q.toLowerCase())>=0){ lookup(); return; }
+    if(q.length<2) return;
+    sugT=setTimeout(function(){
+      rpc('agreement_client_search',{p_key:GENERATOR_KEY,p_q:q}).then(function(list){
+        list=list||[]; sugEmails=list.map(function(x){return String(x.email||'').toLowerCase();});
+        $('emailList').innerHTML=list.map(function(x){ return '<option value="'+esc(x.email)+'">'+esc(x.name||'')+'</option>'; }).join('');
+      }).catch(function(){});
+    },250);
+  });
   // Reset: clears every field and the preview for a new deal (second click confirms)
   $('newDealBtn').addEventListener('click',function(){
     var bt=$('newDealBtn');
