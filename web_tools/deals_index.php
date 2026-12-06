@@ -23,6 +23,9 @@
   .seg { display:inline-flex; background:#fff; border:1.5px solid var(--line); border-radius:9px; overflow:hidden; }
   .seg button { border:0; background:transparent; padding:8px 12px; font:600 13px 'DM Sans', sans-serif; color:var(--body); cursor:pointer; white-space:nowrap; }
   .seg button + button { border-left:1px solid var(--line); }
+  .seg.mini { margin:6px 0 4px; }
+  .seg.mini button { padding:4px 8px; font-size:11.5px; }
+  .kpi .unsure { color:#b5651d; }
   .seg button.on { background:var(--green); color:#fff; }
   .range { display:none; gap:6px; align-items:center; }
   .range.on { display:inline-flex; }
@@ -128,9 +131,11 @@
   var KEY_STORE = "dbKey", PREF = "dbPrefs", FX_STORE = "dbFx", FX_FALLBACK = 1.39;
   var app = document.getElementById("app");
   var deals = [], ledger = [], ledgerSynced = null, fx = { rate: FX_FALLBACK, date: null, live: false };
-  var view = { q: "", chip: "all", billing: "all", sort: "date", dir: -1, preset: "all", from: "", to: "", disp: "CAD" };
-  try { var p = JSON.parse(localStorage.getItem(PREF) || "{}"); if (p.disp) view.disp = p.disp; if (p.preset) view.preset = p.preset; if (p.from) view.from = p.from; if (p.to) view.to = p.to; } catch (e) {}
-  function savePrefs() { try { localStorage.setItem(PREF, JSON.stringify({ disp: view.disp, preset: view.preset, from: view.from, to: view.to })); } catch (e) {} }
+  var view = { q: "", chip: "all", billing: "all", sort: "date", dir: -1, preset: "all", from: "", to: "", disp: "CAD", ahead: "1m" };
+  var AHEAD = [["7d", "7 days", 7], ["1m", "1 month", 1], ["3m", "3 months", 3], ["6m", "6 months", 6], ["1y", "1 year", 12]];
+  function aheadEnd(t) { var a = AHEAD.filter(function (x) { return x[0] === view.ahead; })[0] || AHEAD[1]; return a[0] === "7d" ? addDays(t, 7) : shiftMonths(t, a[2]); }
+  try { var p = JSON.parse(localStorage.getItem(PREF) || "{}"); if (p.disp) view.disp = p.disp; if (p.ahead) view.ahead = p.ahead; if (p.preset) view.preset = p.preset; if (p.from) view.from = p.from; if (p.to) view.to = p.to; } catch (e) {}
+  function savePrefs() { try { localStorage.setItem(PREF, JSON.stringify({ disp: view.disp, ahead: view.ahead, preset: view.preset, from: view.from, to: view.to })); } catch (e) {} }
 
   // ---- key: ?k= setup link saves it, then strips it from the address ----
   var qs = new URLSearchParams(location.search);
@@ -194,12 +199,15 @@
   // Money actually received, read from Stripe (stripe_ledger): {date, amount, currency, email, kind}
   var emailMarket = {};
   function marketOf(x) { return emailMarket[x.email] || (x.currency === "CAD" ? "Canada" : "Africa & international"); }
-  function saleDate(d) { var p = payments(d).map(function (x) { return x.date; }).filter(Boolean).sort(); return p[0] || null; }
+  // A sale = money actually received in Stripe AND a signed agreement (deals entered before the e-signature go-live count as signed once paid).
+  function saleDate(d) { return d.sale_date || null; }
   function dealDate(d) { return saleDate(d) || toTO(d.created_at); }
   function state(d) {
     if (d.status === "cancelled") return { k: "none", t: "Cancelled" };
     if (Number(d.outstanding) <= 0.005) return { k: "paid", t: "Paid in full" };
     if (d.overdue) return { k: "over", t: "Overdue" };
+    if (d.stage === "committed") return { k: "pipe", t: "Signed, no payment yet" };
+    if (d.stage === "awaiting_signature") return { k: "pipe", t: "Paid, not signed" };
     if (!saleDate(d)) return { k: "pipe", t: "Pipeline" };
     return { k: "ok", t: "On track" };
   }
@@ -236,12 +244,12 @@
 
   // ---- numbers for a period ----
   function stats(p) {
-    var s = { sales: 0, salesN: 0, collected: 0, collectedN: 0, pipe: 0, pipeN: 0 };
+    var s = { sales: 0, salesN: 0, collected: 0, collectedN: 0, pipe: 0, pipeN: 0, pipeSigned: 0 };
     deals.forEach(function (d) {
       if (d.status === "cancelled") return;
       var sd = saleDate(d);
       if (sd && inP(sd, p)) { s.sales += conv(d.total, d.currency); s.salesN++; }
-      if (!sd && inP(toTO(d.created_at), p)) { s.pipe += conv(d.total, d.currency); s.pipeN++; }
+      if (!sd && inP(toTO(d.created_at), p)) { s.pipe += conv(d.total, d.currency); s.pipeN++; if (d.stage === "committed") s.pipeSigned++; }
     });
     ledger.forEach(function (x) { if (inP(x.date, p)) { s.collected += conv(x.amount, x.currency); if (x.kind === "charge") s.collectedN++; } });
     return s;
@@ -346,13 +354,19 @@
   function render() {
     var p = period(), pp = prevPeriod(p), s = stats(p), sp = pp ? stats(pp) : null;
     var base = inView(p), list = sorted(base.filter(chipOk)), t = todayISO(), in30 = addDays(t, 30);
-    var out = 0, due30 = 0, overAmt = 0, overN = 0;
-    // Outstanding, due in 30 days and overdue are a cash view: every open deal, whatever its deal date (search and billing filters still apply)
+    var out = 0, due30 = 0, overAmt = 0, overN = 0, sched = 0, schedN = 0, unsure = 0, unsureN = 0, aEnd = aheadEnd(t);
+    // Scheduled payments: every open deal, whatever its deal date (search and billing filters still apply), pipeline excluded.
     deals.filter(function (d) {
       if (view.billing !== "all" && d.billing !== view.billing) return false;
       var q = view.q.toLowerCase(); return !q || (d.name + " " + d.email + " " + (d.product_name || "") + " " + (d.product || "")).toLowerCase().indexOf(q) >= 0;
     }).forEach(function (d) { if (d.status === "cancelled") return; out += conv(d.outstanding, d.currency);
-      (d.rows || []).forEach(function (r) { if (r.status !== "Pending" || !r.due) return; if (r.due >= t && r.due <= in30) due30 += conv(r.amount, d.currency); if (r.due < t) overAmt += conv(r.amount, d.currency); });
+      var firstPending = true;
+      (d.rows || []).forEach(function (r) { if (r.status !== "Pending" || !r.due) return;
+        if (r.due >= t && r.due <= in30) due30 += conv(r.amount, d.currency);
+        if (r.due < t) overAmt += conv(r.amount, d.currency);
+        if (d.stage !== "pipeline" && r.due >= t && r.due <= aEnd) { sched += conv(r.amount, d.currency); schedN++;
+          if (d.stage === "committed" && firstPending) { unsure += conv(r.amount, d.currency); unsureN++; } }
+        if (r.due >= t) firstPending = false; });
       if (d.overdue) overN++; });
     function cnt(fn) { return base.filter(fn).length; }
     var chips = [["all", "All", base.length], ["over", "Overdue", cnt(function (d) { return state(d).k === "over"; })],
@@ -387,8 +401,10 @@
       '<div class="kpis">' +
         '<div class="kpi"><div class="l">Sales</div><div class="v">' + dmoney(s.sales) + '</div><div class="s">' + s.salesN + " deal(s)" + (sp ? delta(s.sales, sp.sales) + vs : "") + "</div></div>" +
         '<div class="kpi"><div class="l">Collected</div><div class="v">' + dmoney(s.collected) + '</div><div class="s">' + s.collectedN + " payment(s)" + (sp ? delta(s.collected, sp.collected) + vs : "") + "</div></div>" +
-        '<div class="kpi"><div class="l">Pipeline</div><div class="v">' + dmoney(s.pipe) + '</div><div class="s">' + s.pipeN + " deal(s) with no payment yet</div></div>" +
-        '<div class="kpi"><div class="l">Outstanding, all open deals</div><div class="v">' + dmoney(out) + '</div><div class="s">' + dmoney(due30) + " due in the next 30 days</div></div>" +
+        '<div class="kpi"><div class="l">Pipeline</div><div class="v">' + dmoney(s.pipe) + '</div><div class="s">' + s.pipeN + " deal(s) not yet a sale" + (s.pipeSigned ? ", " + s.pipeSigned + " signed with no payment yet" : "") + "</div></div>" +
+        '<div class="kpi"><div class="l">Scheduled payments</div><div class="seg mini" id="ahead">' + AHEAD.map(function (x) { return '<button data-a="' + x[0] + '"' + (view.ahead === x[0] ? ' class="on"' : "") + ">" + x[1] + "</button>"; }).join("") + "</div>" +
+          '<div class="v">' + dmoney(sched) + '</div><div class="s">' + schedN + " payment(s) due by " + esc(aEnd) + ", pipeline excluded" +
+          (unsureN ? '<br><span class="unsure">Includes ' + dmoney(unsure) + " in " + unsureN + " first payment(s) from signed clients who have not paid yet (uncertain)</span>" : "") + "</div></div>" +
         (overN ? '<div class="kpi warn"><div class="l">Overdue</div><div class="v">' + dmoney(overAmt) + '</div><div class="s">' + overN + " deal(s)</div></div>" : "") +
       "</div>" + marketsPanel(p) +
       '<div class="chart"><div class="hd"><b>Sales and collected by month, in ' + view.disp + '</b><div class="legend"><span><i style="background:#c9b98f"></i>Sales</span><span><i style="background:#245741"></i>Collected</span></div></div>' + chart(p) + "</div>" +
@@ -399,13 +415,14 @@
       (rows || '<tr><td colspan="8" class="empty">No deal in this period.</td></tr>') + "</tbody>" +
       (list.length ? '<tfoot><tr><td colspan="3">' + list.length + " deal(s), in " + view.disp + '</td><td class="num money">' + dmoney(tt) + '</td><td class="num money">' + dmoney(tp) + '</td><td class="num money">' + dmoney(to) + "</td><td colspan=\"2\"></td></tr></tfoot>" : "") +
       "</table></div>" +
-      '<p class="note">Sales: a deal counts in the period of its first payment, at full value. Collected: money actually received in Stripe in the period (charges, less refunds), read from Stripe every 30 minutes; payments made outside Stripe are not counted. Pipeline: deals entered in the period with no payment yet. Outstanding, due in 30 days and overdue: every open deal, whatever the period, counted from today. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
+      '<p class="note">Collected: money actually received in Stripe in the period (charges, less refunds), read from Stripe every 30 minutes; payments made outside Stripe are not counted. Pipeline: deals entered in the period that are not yet a sale. Sales: a deal counts on the date it has both a signed agreement and its first payment received in Stripe, at full value (deals entered before the e-signature go-live count as signed once paid). Scheduled payments: unpaid payments due from today to the end of the range you pick, on every deal except the pipeline (no payment and no signature); first payments from signed clients who have not paid yet are flagged as uncertain. Overdue: every open deal, counted from today. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
 
     app.querySelectorAll("#presets button").forEach(function (b) { b.onclick = function () { view.preset = b.getAttribute("data-p");
       if (view.preset === "range" && !view.from) { view.from = todayISO().slice(0, 8) + "01"; view.to = todayISO(); } savePrefs(); render(); }; });
     var f = document.getElementById("from"), tto = document.getElementById("to");
     if (f) f.onchange = function () { view.from = f.value; savePrefs(); render(); };
     if (tto) tto.onchange = function () { view.to = tto.value; savePrefs(); render(); };
+    app.querySelectorAll("#ahead button").forEach(function (b) { b.onclick = function () { view.ahead = b.getAttribute("data-a"); savePrefs(); render(); }; });
     app.querySelectorAll("#disp button").forEach(function (b) { b.onclick = function () { view.disp = b.getAttribute("data-c"); savePrefs(); render(); }; });
     var q = document.getElementById("q");
     q.oninput = function () { view.q = q.value; var pos = q.selectionStart; render(); var n = document.getElementById("q"); n.focus(); n.setSelectionRange(pos, pos); };
