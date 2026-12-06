@@ -28,7 +28,9 @@
   .fc .hd { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px; }
   .fc .hd b { font-size:13px; margin-right:10px; } .fc .hd span { font-size:13px; color:var(--body); }
   .fc-pick { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
-  .fc-pick > span { font-size:11px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); font-weight:600; }
+  .fc-pick .g { display:flex; align-items:center; gap:8px; max-width:100%; }
+  .fc-pick .g > span { font-size:11px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); font-weight:600; }
+  .fc-pick .seg { flex-wrap:wrap; max-width:100%; }
   .fc-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; }
   .fc-c { border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:#faf8f3; }
   .fc-c .l { font-size:11.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; font-weight:600; }
@@ -410,7 +412,7 @@
       function seg(list) { return '<div class="seg mini">' + list.map(function (x) { return '<button data-a="' + x[0] + '"' + (view.ahead === x[0] ? ' class="on"' : "") + ">" + x[1] + "</button>"; }).join("") + "</div>"; }
       function cell(label, val, sub, cls) { return '<div class="fc-c' + (cls ? " " + cls : "") + '"><div class="l">' + label + '</div><div class="v">' + val + '</div><div class="s">' + sub + "</div></div>"; }
       return '<div class="fc"><div class="hd"><div><b>Cash forecast</b><span>' + shortDate(fr.a) + " to " + shortDate(fr.b) + '</span></div>' +
-        '<div class="fc-pick" id="ahead"><span>Rolling</span>' + seg(ROLL) + "<span>Calendar</span>" + seg(CAL) + "</div></div>" +
+        '<div class="fc-pick" id="ahead"><div class="g"><span>Rolling</span>' + seg(ROLL) + '</div><div class="g"><span>Calendar</span>' + seg(CAL) + "</div></div></div>" +
         '<div class="fc-grid">' +
           cell("Expected", dmoney(got + sched), past ? "collected so far + still scheduled" : "scheduled payments", "big") +
           (past ? cell("Collected so far", dmoney(got), gotN + " payments in Stripe") : "") +
