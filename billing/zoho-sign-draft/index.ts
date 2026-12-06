@@ -23,8 +23,13 @@ async function secret(name: string) {
   return (data as string | null) ?? null;
 }
 
+// Client ID / Secret: Edge Function secrets set by Christian in the Supabase dashboard (preferred), else Vault.
+const envId = () => Deno.env.get("ZOHO_SIGN_CLIENT_ID") ?? "";
+const envSecret = () => Deno.env.get("ZOHO_SIGN_CLIENT_SECRET") ?? "";
+
 async function accessToken() {
-  const [id, sec, rt] = await Promise.all([secret("zoho_sign_client_id"), secret("zoho_sign_client_secret"), secret("zoho_sign_refresh_token")]);
+  const [vid, vsec, rt] = await Promise.all([secret("zoho_sign_client_id"), secret("zoho_sign_client_secret"), secret("zoho_sign_refresh_token")]);
+  const id = envId() || vid, sec = envSecret() || vsec;
   if (!id || !sec || !rt) throw new Error("Zoho Sign is not connected yet.");
   const r = await fetch(ACCOUNTS + "/oauth/v2/token", { method: "POST",
     body: new URLSearchParams({ grant_type: "refresh_token", client_id: id, client_secret: sec, refresh_token: rt }) });
@@ -43,17 +48,19 @@ Deno.serve(async (req) => {
 
   try {
     if (b.action === "status") {
-      return json({ connected: !!(await secret("zoho_sign_refresh_token")) });
+      return json({ connected: !!(await secret("zoho_sign_refresh_token")), client_secrets_set: !!(envId() && envSecret()) });
     }
 
     if (b.action === "connect") {
-      const id = String(b.client_id ?? "").trim(), sec = String(b.client_secret ?? "").trim(), code = String(b.code ?? "").trim();
-      if (!id || !sec || !code) return json({ error: "Client ID, Client Secret and code are all needed." }, 400);
+      const id = envId() || String(b.client_id ?? "").trim(), sec = envSecret() || String(b.client_secret ?? "").trim(), code = String(b.code ?? "").trim();
+      if (!id || !sec) return json({ error: "Add ZOHO_SIGN_CLIENT_ID and ZOHO_SIGN_CLIENT_SECRET in Supabase (Edge Functions > Secrets) first." }, 400);
+      if (!code) return json({ error: "Paste the code from Generate Code." }, 400);
       const r = await fetch(ACCOUNTS + "/oauth/v2/token", { method: "POST",
         body: new URLSearchParams({ grant_type: "authorization_code", client_id: id, client_secret: sec, code }) });
       const j = await r.json();
       if (!j.refresh_token) return json({ error: "Zoho refused the code: " + (j.error ?? r.status) + ". Generate a new code (it expires after a few minutes) and try again." }, 400);
-      const { error } = await sb.rpc("zoho_sign_store", { p_client_id: id, p_client_secret: sec, p_refresh: j.refresh_token });
+      // Only the refresh token is stored (Vault); the client ID / secret stay in the Edge Function secrets when set there.
+      const { error } = await sb.rpc("zoho_sign_store", { p_client_id: envId() ? "" : id, p_client_secret: envSecret() ? "" : sec, p_refresh: j.refresh_token });
       if (error) throw new Error(error.message);
       return json({ connected: true });
     }
