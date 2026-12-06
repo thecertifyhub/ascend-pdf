@@ -127,7 +127,7 @@
   var ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpibmNzaWdhbGJ0ZndreHBnd3NvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyMDUxODcsImV4cCI6MjA5Mjc4MTE4N30.KML-1uKz7J0YYy0Z3Y8VHZhcrPRd9AR8PqdqbUaP9LY";
   var KEY_STORE = "dbKey", PREF = "dbPrefs", FX_STORE = "dbFx", FX_FALLBACK = 1.39;
   var app = document.getElementById("app");
-  var deals = [], fx = { rate: FX_FALLBACK, date: null, live: false };
+  var deals = [], ledger = [], ledgerSynced = null, fx = { rate: FX_FALLBACK, date: null, live: false };
   var view = { q: "", chip: "all", billing: "all", sort: "date", dir: -1, preset: "all", from: "", to: "", disp: "CAD" };
   try { var p = JSON.parse(localStorage.getItem(PREF) || "{}"); if (p.disp) view.disp = p.disp; if (p.preset) view.preset = p.preset; if (p.from) view.from = p.from; if (p.to) view.to = p.to; } catch (e) {}
   function savePrefs() { try { localStorage.setItem(PREF, JSON.stringify({ disp: view.disp, preset: view.preset, from: view.from, to: view.to })); } catch (e) {} }
@@ -191,6 +191,9 @@
     (d.rows || []).forEach(function (r) { if (r.status === "Paid") out.push({ date: toTO(r.paid_at) || r.due, amount: Number(r.amount) }); });
     return out;
   }
+  // Money actually received, read from Stripe (stripe_ledger): {date, amount, currency, email, kind}
+  var emailMarket = {};
+  function marketOf(x) { return emailMarket[x.email] || (x.currency === "CAD" ? "Canada" : "Africa & international"); }
   function saleDate(d) { var p = payments(d).map(function (x) { return x.date; }).filter(Boolean).sort(); return p[0] || null; }
   function dealDate(d) { return saleDate(d) || toTO(d.created_at); }
   function state(d) {
@@ -219,8 +222,13 @@
     Promise.all([
       fetch(SB + "/rest/v1/rpc/deals_board", { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify({ p_key: k }) })
         .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.message || ("Error " + r.status)); return j; }); }),
-      loadFx()
-    ]).then(function (res) { deals = res[0] || []; document.getElementById("stamp").textContent = "Read only. Updated " + new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }); render(); })
+      loadFx(),
+      fetch(SB + "/rest/v1/rpc/deals_ledger", { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify({ p_key: k }) })
+        .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+    ]).then(function (res) { deals = res[0] || [];
+      var L = res[2] || {}; ledgerSynced = L.synced || null;
+      ledger = (L.rows || []).map(function (r) { return { date: r[0], amount: Number(r[1]), currency: r[2], email: r[3] || "", kind: r[4] }; });
+      emailMarket = {}; deals.forEach(function (d) { if (d.email && d.market) emailMarket[String(d.email).toLowerCase()] = d.market; }); document.getElementById("stamp").textContent = "Read only. Updated " + new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) + (ledgerSynced ? ". Stripe synced " + new Date(ledgerSynced).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) : ". Stripe not synced yet"); render(); })
       .catch(function (e) { if (/not authorised/i.test(e.message)) { try { localStorage.removeItem(KEY_STORE); } catch (x) {} return gate("This key is not valid. Enter the current key."); }
         app.innerHTML = '<div class="empty">Could not load the deals: ' + esc(e.message) + '. <a href="#" id="retry">Retry</a></div>';
         document.getElementById("retry").onclick = function (ev) { ev.preventDefault(); load(); }; });
@@ -234,8 +242,8 @@
       var sd = saleDate(d);
       if (sd && inP(sd, p)) { s.sales += conv(d.total, d.currency); s.salesN++; }
       if (!sd && inP(toTO(d.created_at), p)) { s.pipe += conv(d.total, d.currency); s.pipeN++; }
-      payments(d).forEach(function (x) { if (inP(x.date, p)) { s.collected += conv(x.amount, d.currency); s.collectedN++; } });
     });
+    ledger.forEach(function (x) { if (inP(x.date, p)) { s.collected += conv(x.amount, x.currency); if (x.kind === "charge") s.collectedN++; } });
     return s;
   }
   var MARKETS = [["Canada", "#245741"], ["United States", "#4f7fb0"], ["Africa & international", "#c9a24a"]];
@@ -245,9 +253,9 @@
       if (d.status === "cancelled") return;
       var k = m[d.market] || m["Africa & international"], sd = saleDate(d);
       if (sd && inP(sd, p)) { k.sales += conv(d.total, d.currency); k.n++; }
-      payments(d).forEach(function (x) { if (inP(x.date, p)) k.collected += conv(x.amount, d.currency); });
       if (inP(dealDate(d), p)) k.out += conv(d.outstanding, d.currency);
     });
+    ledger.forEach(function (x) { if (!inP(x.date, p)) return; var k = m[marketOf(x)] || m["Africa & international"]; k.collected += conv(x.amount, x.currency); });
     return m;
   }
   function marketsPanel(p) {
@@ -274,7 +282,7 @@
 
   function months(p) {    // month keys covering the period (all time: first payment to this month)
     var t = todayISO(), a = p.a, b = p.b || t;
-    if (!a) { var first = null; deals.forEach(function (d) { payments(d).forEach(function (x) { if (x.date && (!first || x.date < first)) first = x.date; }); }); a = first || t.slice(0, 8) + "01"; }
+    if (!a) { var first = null; deals.forEach(function (d) { payments(d).forEach(function (x) { if (x.date && (!first || x.date < first)) first = x.date; }); }); ledger.forEach(function (x) { if (x.date && (!first || x.date < first)) first = x.date; }); a = first || t.slice(0, 8) + "01"; }
     var out = [], y = +a.slice(0, 4), m = +a.slice(5, 7), yb = +b.slice(0, 4), mb = +b.slice(5, 7);
     while (y < yb || (y === yb && m <= mb)) { out.push(y + "-" + String(m).padStart(2, "0")); m++; if (m > 12) { m = 1; y++; } if (out.length > 36) break; }
     return out;
@@ -285,8 +293,8 @@
     deals.forEach(function (d) {
       if (d.status === "cancelled") return;
       var sd = saleDate(d); if (sd && inP(sd, p) && sales[sd.slice(0, 7)] != null) sales[sd.slice(0, 7)] += conv(d.total, d.currency);
-      payments(d).forEach(function (x) { if (x.date && inP(x.date, p) && coll[x.date.slice(0, 7)] != null) coll[x.date.slice(0, 7)] += conv(x.amount, d.currency); });
     });
+    ledger.forEach(function (x) { if (x.date && inP(x.date, p) && coll[x.date.slice(0, 7)] != null) coll[x.date.slice(0, 7)] += conv(x.amount, x.currency); });
     var max = 1; ms.forEach(function (k) { max = Math.max(max, sales[k], coll[k]); });
     var W = 1000, H = 190, pad = 34, bw = (W - pad) / ms.length, g = Math.min(18, bw * 0.3), bar = Math.max(3, (bw - g) / 2);
     var step = Math.pow(10, Math.floor(Math.log10(max))), top = Math.ceil(max / step) * step; if (top / step > 6) step *= 2;
@@ -391,7 +399,7 @@
       (rows || '<tr><td colspan="8" class="empty">No deal in this period.</td></tr>') + "</tbody>" +
       (list.length ? '<tfoot><tr><td colspan="3">' + list.length + " deal(s), in " + view.disp + '</td><td class="num money">' + dmoney(tt) + '</td><td class="num money">' + dmoney(tp) + '</td><td class="num money">' + dmoney(to) + "</td><td colspan=\"2\"></td></tr></tfoot>" : "") +
       "</table></div>" +
-      '<p class="note">Sales: a deal counts in the period of its first payment, at full value. Collected: payments received in the period. Pipeline: deals entered in the period with no payment yet. Outstanding, due in 30 days and overdue: every open deal, whatever the period, counted from today. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
+      '<p class="note">Sales: a deal counts in the period of its first payment, at full value. Collected: money actually received in Stripe in the period (charges, less refunds), read from Stripe every 30 minutes; payments made outside Stripe are not counted. Pipeline: deals entered in the period with no payment yet. Outstanding, due in 30 days and overdue: every open deal, whatever the period, counted from today. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
 
     app.querySelectorAll("#presets button").forEach(function (b) { b.onclick = function () { view.preset = b.getAttribute("data-p");
       if (view.preset === "range" && !view.from) { view.from = todayISO().slice(0, 8) + "01"; view.to = todayISO(); } savePrefs(); render(); }; });
