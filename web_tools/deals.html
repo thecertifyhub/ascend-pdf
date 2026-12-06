@@ -338,7 +338,11 @@
     var p = period(), pp = prevPeriod(p), s = stats(p), sp = pp ? stats(pp) : null;
     var base = inView(p), list = sorted(base.filter(chipOk)), t = todayISO(), in30 = addDays(t, 30);
     var out = 0, due30 = 0, overAmt = 0, overN = 0;
-    base.forEach(function (d) { if (d.status === "cancelled") return; out += conv(d.outstanding, d.currency);
+    // Outstanding, due in 30 days and overdue are a cash view: every open deal, whatever its deal date (search and billing filters still apply)
+    deals.filter(function (d) {
+      if (view.billing !== "all" && d.billing !== view.billing) return false;
+      var q = view.q.toLowerCase(); return !q || (d.name + " " + d.email + " " + (d.product_name || "") + " " + (d.product || "")).toLowerCase().indexOf(q) >= 0;
+    }).forEach(function (d) { if (d.status === "cancelled") return; out += conv(d.outstanding, d.currency);
       (d.rows || []).forEach(function (r) { if (r.status !== "Pending" || !r.due) return; if (r.due >= t && r.due <= in30) due30 += conv(r.amount, d.currency); if (r.due < t) overAmt += conv(r.amount, d.currency); });
       if (d.overdue) overN++; });
     function cnt(fn) { return base.filter(fn).length; }
@@ -375,7 +379,7 @@
         '<div class="kpi"><div class="l">Sales</div><div class="v">' + dmoney(s.sales) + '</div><div class="s">' + s.salesN + " deal(s)" + (sp ? delta(s.sales, sp.sales) + vs : "") + "</div></div>" +
         '<div class="kpi"><div class="l">Collected</div><div class="v">' + dmoney(s.collected) + '</div><div class="s">' + s.collectedN + " payment(s)" + (sp ? delta(s.collected, sp.collected) + vs : "") + "</div></div>" +
         '<div class="kpi"><div class="l">Pipeline</div><div class="v">' + dmoney(s.pipe) + '</div><div class="s">' + s.pipeN + " deal(s) with no payment yet</div></div>" +
-        '<div class="kpi"><div class="l">Outstanding</div><div class="v">' + dmoney(out) + '</div><div class="s">' + dmoney(due30) + " due in the next 30 days</div></div>" +
+        '<div class="kpi"><div class="l">Outstanding, all open deals</div><div class="v">' + dmoney(out) + '</div><div class="s">' + dmoney(due30) + " due in the next 30 days</div></div>" +
         (overN ? '<div class="kpi warn"><div class="l">Overdue</div><div class="v">' + dmoney(overAmt) + '</div><div class="s">' + overN + " deal(s)</div></div>" : "") +
       "</div>" + marketsPanel(p) +
       '<div class="chart"><div class="hd"><b>Sales and collected by month, in ' + view.disp + '</b><div class="legend"><span><i style="background:#c9b98f"></i>Sales</span><span><i style="background:#245741"></i>Collected</span></div></div>' + chart(p) + "</div>" +
@@ -386,7 +390,7 @@
       (rows || '<tr><td colspan="8" class="empty">No deal in this period.</td></tr>') + "</tbody>" +
       (list.length ? '<tfoot><tr><td colspan="3">' + list.length + " deal(s), in " + view.disp + '</td><td class="num money">' + dmoney(tt) + '</td><td class="num money">' + dmoney(tp) + '</td><td class="num money">' + dmoney(to) + "</td><td colspan=\"2\"></td></tr></tfoot>" : "") +
       "</table></div>" +
-      '<p class="note">Sales: a deal counts in the period of its first payment, at full value. Collected: payments received in the period. Pipeline: deals entered in the period with no payment yet. Outstanding: what remains on the deals shown. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
+      '<p class="note">Sales: a deal counts in the period of its first payment, at full value. Collected: payments received in the period. Pipeline: deals entered in the period with no payment yet. Outstanding, due in 30 days and overdue: every open deal, whatever the period, counted from today. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
 
     app.querySelectorAll("#presets button").forEach(function (b) { b.onclick = function () { view.preset = b.getAttribute("data-p");
       if (view.preset === "range" && !view.from) { view.from = todayISO().slice(0, 8) + "01"; view.to = todayISO(); } savePrefs(); render(); }; });
