@@ -2,7 +2,7 @@
 // Every call carries {"secret": <pr_settings.engine_secret>}.
 // POST {"request_id": "<uuid>"}   voice one approved roadmap (status approved -> voicing -> voiced; the voiced status
 //                                  triggers the deck build on Render)
-// POST {"action": "standard", "lang": "EN"|"FR"}   (re)record the standard slides (7 to 9, 11 to 17) for a language
+// POST {"action": "standard", "lang": "EN"|"FR"}   (re)record the standard slides (7 to 9, 11 to 17, Africa 15, CAMA 7 to 9, 11, 15)
 // POST {"action": "voices"}        list the account's ElevenLabs voices (id, name, language) for choosing the roadmap voice
 //
 // How a roadmap is voiced: the personalized slides (1 to 6, 10) are filled from the approved JSON and the script templates
@@ -12,7 +12,7 @@
 // slides are recorded once per language and template version and reused. The result is a manifest per lead: for every
 // deck slide (1 to 17), a signed URL of its clip, its length and its reveal times, read by the build service.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { personalTexts, standardTexts, markers, plan, AF_S15, type Lang, type SlideText } from "./fill.ts";   // relative: always the fill.ts of the same commit as this file
+import { personalTexts, standardTexts, markers, plan, isCama, AF_S15, CAMA_OFFSET, CAMA_SHARED, type Lang, type SlideText } from "./fill.ts";   // relative: always the fill.ts of the same commit as this file
 import { frameList, slice, FRAME_S } from "./mp3.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -164,7 +164,8 @@ async function standard(lang: Lang, s: any, log: any[], force = false) {
   const { data: all } = await sb.from("roadmap_audio").select("slide,path,ms,clicks,text").is("request_id", null).eq("language", lang).eq("version", version);
   return all!;
 }
-const STANDARD_RUN = (n: number) => (n <= 9 ? 0 : 1);
+// pieces: 7-9 and 11-17 (115 with them); CAMA clips (207-209, 211-215) in their own pieces
+const STANDARD_RUN = (n: number) => (n % 100 <= 9 ? 0 : 1) + (n >= CAMA_OFFSET ? 10 : 0);
 
 async function voiceRequest(id: string) {
   const log: any[] = [];
@@ -195,14 +196,23 @@ async function voiceRequest(id: string) {
     const { error } = await sb.from("roadmap_audio").insert(rows);
     if (error) throw new Error("roadmap_audio: " + error.message);
     const mine = new Set(rows.map((x) => x.slide));   // a personal clip replaces the standard one (slide 15)
-    // Africa leads hear the Africa slide 15 (standard clip 115); everyone else the regular one
-    const af = doc.prices?.region === "AF" && std.some((x: any) => x.slide === AF_S15);
-    const stdUsed = std.filter((x: any) => x.slide !== AF_S15 && !(af && x.slide === 15))
-      .concat(af ? std.filter((x: any) => x.slide === AF_S15).map((x: any) => ({ ...x, slide: 15 })) : []);
+    const { drop } = plan(doc, r);
+    let stdUsed: any[];
+    if (isCama(doc, r)) {
+      // CAMA (Dec 6, 2026): its own clips 7, 8, 9, 11, 15 (stored as 200 + n), the shared 12, 13, 16, 17; no slide 14
+      stdUsed = std.filter((x: any) => x.slide > CAMA_OFFSET).map((x: any) => ({ ...x, slide: x.slide - CAMA_OFFSET }))
+        .concat(std.filter((x: any) => CAMA_SHARED.includes(x.slide)));
+      if (stdUsed.length < 9) throw new Error("CAMA standard clips missing: record them first (action standard)");
+    } else {
+      // Africa leads hear the Africa slide 15 (standard clip 115); everyone else the regular one
+      const own = std.filter((x: any) => x.slide < 100);
+      const af = doc.prices?.region === "AF" && std.some((x: any) => x.slide === AF_S15);
+      stdUsed = own.filter((x: any) => !(af && x.slide === 15))
+        .concat(af ? std.filter((x: any) => x.slide === AF_S15).map((x: any) => ({ ...x, slide: 15 })) : []);
+    }
     const all = [...rows, ...stdUsed.filter((x: any) => !mine.has(x.slide))].sort((a: any, b: any) => a.slide - b.slide);
     const manifest = [];
     for (const a of all) manifest.push({ slide: a.slide, url: await sign(a.path), ms: a.ms, clicks: a.clicks, ...(tempo !== 1 ? { tempo } : {}) });
-    const { drop } = plan(doc);
     await sb.from("roadmap_requests").update({ status: "voiced", voice_manifest: { slides: manifest, dropped: drop, version, log },
       updated_at: new Date().toISOString() }).eq("id", id);
   } catch (e) {

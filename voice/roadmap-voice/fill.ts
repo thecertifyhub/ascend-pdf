@@ -102,6 +102,32 @@ const PILLARS_DE_FR = ["des affaires et de la gestion", "de la fiabilité des pr
 const RATING_FR: Record<string, string> = { "very good": "très bonnes", good: "bonnes", moderate: "modérées", fair: "passables",
   limited: "limitées", "very limited": "très limitées", undetermined: "indéterminées" };
 
+// CAMA roadmap (Dec 6, 2026): the five asset management pillars, spoken (same order as the deck and checks.ts PILLARS_CAMA)
+const PILLARS_CAMA: Record<Lang, string[]> = {
+  EN: ["strategic alignment and planning", "risk-based decisions", "value-driven asset life cycle activities",
+    "data for informed decisions", "leadership, governance and culture"],
+  FR: ["l'alignement stratégique et la planification", "les décisions fondées sur le risque", "les activités du cycle de vie axées sur la valeur",
+    "les données pour des décisions éclairées", "le leadership, la gouvernance et la culture"],
+};
+const PILLARS_DE_FR_CAMA = ["de l'alignement stratégique et de la planification", "des décisions fondées sur le risque",
+  "des activités du cycle de vie axées sur la valeur", "des données pour des décisions éclairées", "du leadership, de la gouvernance et de la culture"];
+const GAP_TITLES_CAMA: Record<Lang, string[]> = {
+  EN: ["", "line of sight to business objectives", "risk-based decision-making", "life cycle value thinking", "asset management system ownership",
+    "asset information strategy", "leading change and culture", "demonstrating value", "executive and stakeholder communication"],
+  FR: ["", "l'alignement sur les objectifs de l'organisation", "la prise de décision fondée sur le risque", "la vision de la valeur sur le cycle de vie",
+    "la maîtrise du système de gestion des actifs", "la stratégie de l'information sur les actifs", "la conduite du changement et de la culture",
+    "la démonstration de la valeur", "la communication avec la direction et les parties prenantes"],
+};
+export const isCama = (doc: any, req?: any) => (doc?.program ?? req?.program) === "CAMA";
+/** CAMA templates (cama_* keys, approved Dec 6, 2026) over the CMRP ones; slides 1 to 4, 6, 12, 13, 16, 17 are shared. */
+export function camaT(T: Templates): Templates {
+  const o: Templates = { ...T };
+  for (const k of Object.keys(T)) if (k.startsWith("cama_")) o[k.slice(5)] = T[k];
+  delete o.s15_af;   // no Africa ladder on the CAMA deck: two tiers for everyone
+  delete o.s14;      // no proof slide
+  return o;
+}
+
 // gap dimensions 1 to 8 (generator), spoken with their article in French
 const GAP_TITLES: Record<Lang, string[]> = {
   EN: ["", "leadership depth", "reliability-driven decision-making", "business impact of actions", "systems thinking",
@@ -137,18 +163,21 @@ function fill(t: string, v: Record<string, string>): string {
 }
 
 // ---------------------------------------------------------------- slide plan (mirrors roadmap.py)
-export function plan(doc: any) {
+export function plan(doc: any, req?: any) {
   const m = doc.market ?? {}, rows = m.rows ?? [];
   const dem = doc.demand ?? {};
   const drop: number[] = [];
   if (!rows.length) drop.push(3, 4);
   else if (!dem.national && !(dem.provincial ?? []).length) drop.push(4);
+  if (isCama(doc, req)) drop.push(14);   // CAMA deck: no proof slide
   const gap = m.variant === "gap" && rows.some((r: any) => r.current && (r.target.median - r.current.median) * 2080 >= 5000);
   return { drop, gap };
 }
 
 /** Personalized slides (1 to 6 and 10), texts with click markers. */
-export function personalTexts(doc: any, req: any, T: Templates, lang: Lang): SlideText[] {
+export function personalTexts(doc: any, req: any, T0: Templates, lang: Lang): SlideText[] {
+  const cama = isCama(doc, req), T = cama ? camaT(T0) : T0;
+  const PIL = cama ? PILLARS_CAMA : PILLARS, PIL_DE_FR = cama ? PILLARS_DE_FR_CAMA : PILLARS_DE_FR, GT = cama ? GAP_TITLES_CAMA : GAP_TITLES;
   const sv = doc.script_vars ?? {}, td = doc.today ?? {}, tg = doc.target ?? {}, m = doc.market ?? {};
   const fam = m.stated_family ?? tg.target_family ?? "specialist", wfam = m.wage_family ?? fam;
   const role = (sv.target_role ?? tg.target_role_label ?? FAMILY[lang][fam]).trim();
@@ -171,7 +200,7 @@ export function personalTexts(doc: any, req: any, T: Templates, lang: Lang): Sli
     expertise_have: sv.expertise_have ?? "", experience_have: sv.experience_have ?? "",
   };
   const out: SlideText[] = [];
-  const { drop, gap } = plan(doc);
+  const { drop, gap } = plan(doc, req);
   out.push({ slide: 1, text: withName(1, fill(T.s01, v), doc, req, lang) });
   out.push({ slide: 2, text: fill(td.in_role === false && T.s02_past ? T.s02_past : T.s02, v) });   // not in the job today: "Most recently, you worked as"
 
@@ -280,7 +309,7 @@ export function personalTexts(doc: any, req: any, T: Templates, lang: Lang): Sli
     let y = x.trim().replace(lang === "EN" ? /^(the )?(first|second|third)( step| one| gap)? is (to )?/i : /^(la |le )?(première|premier|deuxième|troisième)( étape| piste)? (est|consiste à) (de |d'|à )?/i, "");
     return y ? y[0].toLowerCase() + y.slice(1) : y;
   });
-  const gt = (doc.gaps ?? []).slice(0, 3).map((g: any) => GAP_TITLES[lang][Number(g.n)] ?? lcFirst(String(g.title ?? "")));
+  const gt = (doc.gaps ?? []).slice(0, 3).map((g: any) => GT[lang][Number(g.n)] ?? lcFirst(String(g.title ?? "")));
   out.push({ slide: 6, text: fill(T.s06, { ...v, gap_1: gs[0] ?? "", gap_2: gs[1] ?? "", gap_3: gs[2] ?? "",
     gap_title_1: gt[0] ?? "", gap_title_2: gt[1] ?? "", gap_title_3: gt[2] ?? "" }) });
   // 10 pillars
@@ -288,10 +317,10 @@ export function personalTexts(doc: any, req: any, T: Templates, lang: Lang): Sli
   if (sc.length === 5) {
     const hi = sc.indexOf(Math.max(...sc)), lo = sc.indexOf(Math.min(...sc));
     const others = sc.map((s, i) => [s, i]).filter(([s, i]) => i !== lo && i !== hi && s <= 5).sort((a, b) => a[0] - b[0]).map(([, i]) => i);
-    const fb = others.length ? (lang === "EN" ? ", followed by " + listJoin(others.map((i) => PILLARS.EN[i]), "EN")
-      : ", suivi " + others.map((i) => PILLARS_DE_FR[i]).join(" et ")) : "";
-    out.push({ slide: 10, text: withName(10, fill(T.s10, { ...v, strongest: PILLARS[lang][hi], strong_score: words(sc[hi], lang),
-      weakest: PILLARS[lang][lo], weak_score: words(sc[lo], lang), followed_by: fb }), doc, req, lang) });
+    const fb = others.length ? (lang === "EN" ? ", followed by " + listJoin(others.map((i) => PIL.EN[i]), "EN")
+      : ", suivi " + others.map((i) => PIL_DE_FR[i]).join(" et ")) : "";
+    out.push({ slide: 10, text: withName(10, fill(T.s10, { ...v, strongest: PIL[lang][hi], strong_score: words(sc[hi], lang),
+      weakest: PIL[lang][lo], weak_score: words(sc[lo], lang), followed_by: fb }), doc, req, lang) });
   }
   // 15 investment: with a payback, slide 15 becomes personal (the standard clip is used otherwise)
   const pb = payback(doc);
@@ -322,10 +351,18 @@ function wordsMoneyShort(v: number, lang: Lang) { return money(v, lang, false); 
 
 export const STANDARD_SLIDES = [7, 8, 9, 11, 12, 13, 14, 15, 16, 17];
 export const AF_S15 = 115;
+// CAMA (Dec 6, 2026): its own standard clips for slides 7, 8, 9, 11 and 15, stored as slide 200 + n; 12, 13, 16 and 17 are shared
+export const CAMA_OFFSET = 200;
+export const CAMA_OWN = [7, 8, 9, 11, 15];
+export const CAMA_SHARED = [12, 13, 16, 17];
 export function standardTexts(T: Templates): SlideText[] {
   const out = STANDARD_SLIDES.map((n) => ({ slide: n, text: fill(T[`s${String(n).padStart(2, "0")}`], {}) }));
   // Africa pricing (Nov 28): slide 15 has its own standard clip, stored as slide 115 and swapped in for AF leads
   if (T.s15_af) out.push({ slide: AF_S15, text: fill(T.s15_af, {}) });
+  for (const n of CAMA_OWN) {
+    const t = T[`cama_s${String(n).padStart(2, "0")}`];
+    if (t) out.push({ slide: CAMA_OFFSET + n, text: fill(t, {}) });
+  }
   return out;
 }
 
