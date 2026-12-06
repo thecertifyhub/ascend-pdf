@@ -23,6 +23,33 @@ export const DIM_TITLES: Record<number, { EN: string; FR: string }> = {
   8: { EN: "Executive communication", FR: "Communication exécutive" },
 };
 
+// CAMA roadmap (Dec 6, 2026), for leads who already hold the CMRP: five plain-language asset management pillars
+// (covering the 7 groups of the GFMAM Asset Management Landscape) replace the CMRP pillars; the gap library is below.
+export const PILLARS_CAMA = [
+  "Strategic Alignment and Planning",
+  "Risk-Based Decisions",
+  "Value-Driven Asset Life Cycle Activities",
+  "Data for Informed Decisions",
+  "Leadership, Governance and Culture",
+];
+export const DIM_PILLARS_CAMA: Record<number, number[]> = {
+  1: [0], 2: [1], 3: [1, 2], 4: [4], 5: [3], 6: [4], 7: [2], 8: [0, 4],
+};
+export const DIM_TITLES_CAMA: Record<number, { EN: string; FR: string }> = {
+  1: { EN: "Line of sight to business objectives", FR: "Alignement sur les objectifs de l'organisation" },
+  2: { EN: "Risk-based decision-making", FR: "Prise de décision fondée sur le risque" },
+  3: { EN: "Life cycle value thinking", FR: "Vision de la valeur sur le cycle de vie" },
+  4: { EN: "Asset management system ownership", FR: "Maîtrise du système de gestion des actifs" },
+  5: { EN: "Asset information strategy", FR: "Stratégie de l'information sur les actifs" },
+  6: { EN: "Leading change and culture", FR: "Conduite du changement et de la culture" },
+  7: { EN: "Demonstrating value", FR: "Démonstration de la valeur" },
+  8: { EN: "Executive and stakeholder communication", FR: "Communication avec la direction et les parties prenantes" },
+};
+export type Program = "CMRP" | "CAMA";
+export const pillarsOf = (p?: string) => (p === "CAMA" ? PILLARS_CAMA : PILLARS);
+export const dimPillarsOf = (p?: string) => (p === "CAMA" ? DIM_PILLARS_CAMA : DIM_PILLARS);
+export const dimTitlesOf = (p?: string) => (p === "CAMA" ? DIM_TITLES_CAMA : DIM_TITLES);
+
 const BANNED_EN = [
   "resume shows", "resume demonstrates", "resume mentions", "resume indicates", "your resume",
   "profile shows", "your profile", "linkedin shows", "your cv", "cv shows", "the document",
@@ -32,7 +59,7 @@ const BANNED_FR = [
   "votre cv", "le cv", "votre profil", "le profil montre", "semble", "il apparaît",
   "la certification de référence", "l'étape la plus appropriée", "la prochaine étape la plus appropriée",
 ];
-const ACRONYM_OK = new Set(["CMRP", "SMRP", "CAMA", "PMP", "ISO", "ANSI", "OK", "CV", "GTA", "USD", "CAD"]);
+const ACRONYM_OK = new Set(["CMRP", "SMRP", "CAMA", "PMP", "ISO", "ANSI", "OK", "CV", "GTA", "USD", "CAD", "WPiAM", "GFMAM", "SAMP"]);
 const NUMBER_OK = new Set(["1", "2", "3", "4", "5", "6", "7", "8", "10", "12", "24", "48"]);
 
 export type Issue = { field: string; code: string; reason: string };
@@ -45,9 +72,10 @@ export function words(s: string): number {
   return (s || "").trim().split(/\s+/).filter(Boolean).length;
 }
 
-export function selectDimensions(profile: number[], scores: number[]): number[] {
+export function selectDimensions(profile: number[], scores: number[], program?: string): number[] {
+  const DP = dimPillarsOf(program);
   const withScore = profile.map((d, i) => ({
-    d, i, s: Math.min(...DIM_PILLARS[d].map((p) => scores[p])),
+    d, i, s: Math.min(...DP[d].map((p) => scores[p])),
   }));
   withScore.sort((a, b) => a.s - b.s || a.i - b.i);
   return withScore.slice(0, 3).map((x) => x.d).sort((a, b) => profile.indexOf(a) - profile.indexOf(b));
@@ -78,16 +106,18 @@ export function checkOutput(out: any, ctx: {
   firstName?: string;
   lastName?: string;
   marketNumbers: string[];
+  program?: string;
 }): Issue[] {
+  const PL = pillarsOf(ctx.program), DT = dimTitlesOf(ctx.program);
   const issues: Issue[] = [];
   const add = (field: string, code: string, reason: string) => issues.push({ field, code, reason });
 
   const pillars = out?.pillars;
-  if (!Array.isArray(pillars) || pillars.length !== 5) {
-    add("pillars", "structure", "pillars must be an array of exactly 5 in the fixed order");
+  if (!Array.isArray(pillars) || pillars.length !== PL.length) {
+    add("pillars", "structure", `pillars must be an array of exactly ${PL.length} in the fixed order`);
   } else {
     pillars.forEach((p: any, i: number) => {
-      if (p?.name !== PILLARS[i]) add(`pillars[${i}].name`, "structure", `name must be "${PILLARS[i]}"`);
+      if (p?.name !== PL[i]) add(`pillars[${i}].name`, "structure", `name must be "${PL[i]}"`);
       const s = p?.score;
       if (!Number.isInteger(s) || s < 0 || s > 10) add(`pillars[${i}].score`, "structure", "score must be an integer 0 to 10");
       else if (!String(p?.evidence || "").trim()) add(`pillars[${i}].evidence`, "evidence", "every score must cite the resume line that justifies it");
@@ -100,7 +130,7 @@ export function checkOutput(out: any, ctx: {
   else {
     gaps.forEach((g: any, i: number) => {
       const n = g?.n;
-      const title = DIM_TITLES[n]?.[ctx.language];
+      const title = DT[n]?.[ctx.language];
       if (!title) add(`gaps[${i}].n`, "structure", "n must be a dimension number 1 to 8");
       else if (g?.title !== title) add(`gaps[${i}].title`, "verbatim", `title must be exactly "${title}"`);
       if (words(g?.text) > 40) add(`gaps[${i}].text`, "length", `text is ${words(g?.text)} words, max 40`);
@@ -110,8 +140,8 @@ export function checkOutput(out: any, ctx: {
     });
     const firstWords = gaps.map((g: any) => String(g?.text || "").trim().split(/\s+/)[0]?.toLowerCase());
     if (new Set(firstWords).size === 1) add("gaps", "pattern", "the 3 gap cards must use 3 different patterns (A, B, C)");
-    if (Array.isArray(pillars) && pillars.length === 5 && pillars.every((p: any) => Number.isInteger(p?.score)) && ctx.profile.length) {
-      const expected = selectDimensions(ctx.profile, pillars.map((p: any) => p.score));
+    if (Array.isArray(pillars) && pillars.length === PL.length && pillars.every((p: any) => Number.isInteger(p?.score)) && ctx.profile.length) {
+      const expected = selectDimensions(ctx.profile, pillars.map((p: any) => p.score), ctx.program);
       const got = gaps.map((g: any) => g?.n).slice().sort((a: number, b: number) => ctx.profile.indexOf(a) - ctx.profile.indexOf(b));
       if (expected.join(",") !== got.join(",")) {
         add("gaps", "selection", `with these pillar scores and the profile ${ctx.profile.join(",")}, the dimensions must be ${expected.join(",")}`);
@@ -171,10 +201,10 @@ export function roiLine(hourlyGaps: number[], prices: { self_paced: number; two_
   return { months_min: x, months_max: y, monthly_gain_low: Math.round(Math.min(...monthly)), monthly_gain_high: Math.round(Math.max(...monthly)) };
 }
 
-export function normalize(out: any, language: "EN" | "FR") {
+export function normalize(out: any, language: "EN" | "FR", program?: string) {
   if (!out || typeof out !== "object") return out;
   (out.gaps || []).forEach((g: any) => {
-    for (const [n, t] of Object.entries(DIM_TITLES)) if (g?.title === t[language]) g.n = Number(n);
+    for (const [n, t] of Object.entries(dimTitlesOf(program))) if (g?.title === t[language]) g.n = Number(n);
   });
   const r = out.requirements;
   if (r && r.notes && typeof r.notes === "object") r.notes = Object.entries(r.notes).map(([k, v]) => `${k}: ${v}`).join(" ");

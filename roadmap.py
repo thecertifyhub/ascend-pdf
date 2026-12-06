@@ -255,6 +255,25 @@ TXT = {
         "kstat": lambda a, b: (f"{a}\u00a0k$" if a == b else f"{a}\u00a0k$ à {b}\u00a0k$"),
     },
 }
+# CAMA roadmap (Dec 6, 2026): a lead who already holds the CMRP gets a CAMA roadmap. Same deck, these lines differ.
+CAMA_TXT = {
+    "EN": {
+        "cert_none": "{cred}. No asset management credential yet.",
+        "cert_none_bare": "No asset management credential yet.",
+        "cert_progress": "{cred}. Asset management certification in progress.",
+        "bottom_both": "Your expertise and experience already meet the bar. The CAMA proves you manage assets across their whole life, not only keep them running.",
+        "bottom_one": "Structured learning and the CAMA close the rest, and show employers you manage assets, not only equipment.",
+        "bottom_none": "Build the asset management expertise, structure your experience, and prove it with the CAMA.",
+    },
+    "FR": {
+        "cert_none": "{cred}. Aucune certification en gestion des actifs pour l'instant.",
+        "cert_none_bare": "Aucune certification en gestion des actifs pour l'instant.",
+        "cert_progress": "{cred}. Certification en gestion des actifs en cours.",
+        "bottom_both": "Votre expertise et votre expérience sont déjà au niveau. Le CAMA prouve que vous gérez les actifs sur tout leur cycle de vie, pas seulement leur bon fonctionnement.",
+        "bottom_one": "Un apprentissage structuré et le CAMA comblent le reste, et montrent aux employeurs que vous gérez des actifs, pas seulement des équipements.",
+        "bottom_none": "Développez l'expertise en gestion des actifs, structurez votre expérience et démontrez-la par le CAMA.",
+    },
+}
 REGION_IN = {
     "EN": {**{k: "in " + v for k, v in REGION["EN"].items()}, "US": "in the United States"},
     "FR": {"CA": "au Canada", "ON": "en Ontario", "QC": "au Québec", "AB": "en Alberta", "BC": "en Colombie-Britannique",
@@ -396,8 +415,11 @@ def build(job):
     """job: {request:{...}, doc:{approved json}, today:'YYYY-MM-DD'} -> (pptx_bytes, meta)"""
     req, doc = job["request"], job["doc"]
     lang = "FR" if req.get("language") == "FR" else "EN"
+    cama = (doc.get("program") or req.get("program")) == "CAMA"
     T = TXT.get(lang) or TXT["EN"]
-    prs = Presentation(os.path.join(TEMPLATES, f"roadmap_{lang.lower()}.pptx"))
+    if cama:
+        T = {**T, **CAMA_TXT[lang]}
+    prs = Presentation(os.path.join(TEMPLATES, f"roadmap_{'cama_' if cama else ''}{lang.lower()}.pptx"))
     S = [shapes_by_name(s) for s in prs.slides]
     name = f"{req.get('first_name', '').strip()} {req.get('last_name', '').strip()}".strip()
     today = datetime.date.fromisoformat(job.get("today") or datetime.date.today().isoformat())
@@ -638,12 +660,13 @@ def build(job):
     SUB = T["live"]["sub"] if job.get("live") else T["sub"]
     long_title = len(T["invest_title"].format(role=role_in)) > 52   # longer titles wrap onto the price tags
     set_lines(s15["title"], T["invest_title_short"] if long_title else T["invest_title"].format(role=role_in))
-    two = bool(job.get("live"))
+    two = bool(job.get("live")) or cama
     if two:
         # Call roadmaps (Dec 1, 2026; Africa included Dec 4): no self-paced on the call; guided and two certifications, centred.
         LT = T["live"]
         set_lines(s15["title"], LT["title2_short"] if len(LT["title2"].format(role=role_in)) > 52 else LT["title2"].format(role=role_in))
-        set_lines(s15["tier1_text"], LT["guided_text"])
+        if not cama:   # the CAMA deck carries its own guided-program text (exam fee, simulators, one coached resit)
+            set_lines(s15["tier1_text"], LT["guided_text"])
         c0, c1 = s15["tier0_card"], s15["tier1_card"]
         gap = c1.left - (c0.left + c0.width)
         dx = (c0.left + (s15["pay_band"].width - (2 * c0.width + gap)) // 2) - c1.left
@@ -653,6 +676,8 @@ def build(job):
             elif k.startswith(("tier1_", "tier2_")):
                 sh.left = sh.left + dx
     af = pr.get("region") == "AF"
+    if cama:
+        drop.append(14)   # proof slide: no CAMA results yet (Christian, Dec 6, 2026)
     if af and not two:
         # Africa ladder (Nov 28): self-paced, self-paced + weekly group coaching, full guided program.
         # The debrief discount applies to the full program only; the two lower tiers show one fixed price.

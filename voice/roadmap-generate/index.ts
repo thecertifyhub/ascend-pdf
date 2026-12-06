@@ -84,6 +84,19 @@ async function resumeText(req: any, model: string): Promise<string> {
   return text;
 }
 
+// CAMA roadmap (Dec 6, 2026): a lead who already holds the CMRP gets a CAMA roadmap. Holding = the credential is listed,
+// not "CMRP candidate", "in progress", "preparing", "en cours"... The reviewer can switch the program (review page).
+export function holdsCmrp(text: string): boolean {
+  const re = /\bCMRP\b|Certified Maintenance (?:and|&) Reliability Professional/gi;
+  const NOT = /(candidate|candidat|in progress|en cours|preparing|préparation|preparation|pursuing|studying|expected|ongoing|planned|prévu|vis[ée]|target|objectif|aspiring|working toward|towards)/i;
+  let m: RegExpExecArray | null, held = false;
+  while ((m = re.exec(text))) {
+    const around = text.slice(Math.max(0, m.index - 45), m.index + m[0].length + 45);
+    if (!NOT.test(around)) { held = true; break; }
+  }
+  return held;
+}
+
 async function run(id: string) {
   const { data: req } = await sb.from("roadmap_requests").select("*").eq("id", id).single();
   if (!req) throw new Error("request not found");
@@ -96,7 +109,7 @@ async function run(id: string) {
   }
   const [{ data: settings }, { data: rules }, { data: roles }, { data: wages }, { data: outlook }, { data: prices }] = await Promise.all([
     sb.from("roadmap_machine_settings").select("*").eq("id", 1).single(),
-    sb.from("generator_rules").select("*").eq("active", true).order("version", { ascending: false }).limit(1).single(),
+    sb.from("generator_rules").select("*").eq("active", true).eq("program", "CMRP").order("version", { ascending: false }).limit(1).single(),
     sb.from("role_map").select("*"),
     sb.from("market_wages").select("*"),
     sb.from("market_outlook").select("*"),
@@ -108,6 +121,15 @@ async function run(id: string) {
   const model = settings?.generator_model || "claude-opus-5-5";
   const lang = req.language === "FR" ? "FR" : "EN";
   const text = await resumeText(req, model);
+  const program: "CMRP" | "CAMA" = req.program === "CAMA" || req.program === "CMRP" ? req.program : (holdsCmrp(text) ? "CAMA" : "CMRP");
+  // CAMA rules overlay: versioned in the repo next to this file (cama_rules.md), read from the same commit
+  let camaRules: { rules_text: string; version: string } | null = null;
+  if (program === "CAMA") {
+    const r = await fetch(new URL("./cama_rules.md", import.meta.url));
+    if (!r.ok) throw new Error("CAMA roadmap: cannot read cama_rules.md (" + r.status + ")");
+    const t = await r.text();
+    camaRules = { rules_text: t, version: (t.match(/version (\d+)/) || [])[1] || "1" };
+  }
 
   // Codes are Canadian NOC codes; US rows (region "US", BLS data) reuse the NOC code of the equivalent occupation.
   const occupations = [...new Map((wages || []).filter((w: any) => w.region !== "US").map((w: any) => [w.occupation_code, w.occupation_title])).entries()]
@@ -131,12 +153,12 @@ async function run(id: string) {
     resume_text: text,
   };
   const extra = `\n\n## Extra output keys (code uses them to pick market rows)\n- current_occupation_code: the code from available_occupations for the person's CURRENT job at their real level (trade or technician code unless an engineering degree or licence is in the resume). It must be the same occupation, not a related one: a design or engineering technician is not a tradesperson, an electrical technician is not an industrial electrician. If no listed code is the same occupation, return null with a flag (code "no_current_occupation"). Classify the current job the way Statistics Canada NOC 2021 would: by duties and level, not by title words. An engineering graduate working as a maintenance, repair, reliability or plant engineer is in the engineering code of their discipline (mechanical 21301, electrical 21310). An industrial, manufacturing, production, process, methods or planning engineer is 21321. A team lead or supervisor who directs production workers is in the matching production supervisor code when it is listed; one who directs maintenance tradespeople is 72020. A plant, operations or production manager in manufacturing is 90010.\n- current_title_key: the key from available_job_titles whose title is the SAME job as the person's CURRENT job (same title and same kind of work, e.g. an operations manager in manufacturing is "operations_manager"), or null when none is the same job. Never pick a higher or lower job.\n- in_role: true if the person still holds their most recent job today (no end date, or "Present"/"Current"/"Aujourd'hui"); false if that job has a past end date or the resume or note says they are between jobs. When false, today.current_title and today.employer describe the most recent job and add a flag (code "not_in_role").\n- current_country: two-letter country code of where the person works (or last worked).\n- market_regions: 1 or 2 codes from available_market_regions matching the target location (and a second region only if the form or note names one). "CA" means Canada national. "US" means United States national (use it for any target location in the US; there are no US state rows). Empty if the target location is outside Canada and the US (flag "no_market_data").\npillars[].name is always the English pillar name exactly as listed (it is a key, not shown). Write all lead-facing text in ${lang === "FR" ? "French" : "English"}.`;
-  const system = rules!.rules_text + extra;
+  const system = rules!.rules_text + extra + (camaRules ? "\n\n" + camaRules.rules_text : "");
 
   const byFam = (f: string) => (roles || []).find((r: any) => r.family === f);
   const family = byFam(req.target_family);
   const base = [{ type: "text", text: JSON.stringify(input) }];
-  let out = normalize(await getJson(model, system, base), lang);
+  let out = normalize(await getJson(model, system, base), lang, program);
   const fixLabel = (o: any) => {
     const t = o?.target; if (t && familyLabel(t.target_role_label)) t.target_role_label = familyLabel(t.target_role_label);
     const sv = o?.script_vars; if (sv && familyLabel(sv.target_role)) sv.target_role = familyLabel(sv.target_role);   // spoken in the narration
@@ -144,7 +166,7 @@ async function run(id: string) {
   };
   out = fixLabel(out);
   const fam = family || byFam(out?.target?.target_family);
-  const profile: number[] = fam?.dimension_profile || [];
+  const profile: number[] = (program === "CAMA" ? fam?.cama_profile : fam?.dimension_profile) || [];
 
   // Wage slide (rules of Nov 24, 2026):
   // 1. The slide is always about the role the lead asked for. It never switches to another role.
@@ -243,14 +265,14 @@ async function run(id: string) {
     .concat((outlook || []).flatMap((o: any) => [o.openings, o.seekers, o.retirement_openings].filter(Boolean).map(String)))
     .concat([...(wages || []), ...(outlook || [])].flatMap((x: any) => String(x.period || "").match(/\d{4}/g) || []));
 
-  const ctx = { language: lang as "EN" | "FR", profile, resumeText: text, firstName: req.first_name, lastName: req.last_name, marketNumbers };
+  const ctx = { language: lang as "EN" | "FR", profile, resumeText: text, firstName: req.first_name, lastName: req.last_name, marketNumbers, program };
   let issues: Issue[] = checkOutput(out, ctx);
   let retried = false;
   const firstIssues = issues.length;
   if (issues.length) {
     retried = true;
     out = normalize(await getJson(model, system, [...base,
-      { type: "text", text: "Your previous JSON:\n" + JSON.stringify(out) + "\n\nThese checks failed. Fix only these fields and return the full corrected JSON object:\n" + issues.map((i) => `- ${i.field}: ${i.reason}`).join("\n") }]), lang);
+      { type: "text", text: "Your previous JSON:\n" + JSON.stringify(out) + "\n\nThese checks failed. Fix only these fields and return the full corrected JSON object:\n" + issues.map((i) => `- ${i.field}: ${i.reason}`).join("\n") }]), lang, program);
     out = fixLabel(out);
     issues = checkOutput(out, ctx);
   }
@@ -280,7 +302,7 @@ async function run(id: string) {
   if (gapsHourly.some((g) => g <= 0)) flags.push({ code: "pay_cut_blocked", red: true, reason: "a non-positive gap reached the wage slide" });
   if (mb.variant === "gap" && gapsHourly.length && !roi) flags.push({ code: "roi_hidden", reason: "annual gap under 5,000, payback line not shown" });
   if (req.in_mr === false) flags.push({ code: "not_in_mr", reason: "lead says they do not work in maintenance or reliability today" });
-  if (fam && out?.pillars?.length === 5) out.expected_dimensions = selectDimensions(profile, out.pillars.map((p: any) => p.score));
+  if (fam && out?.pillars?.length === 5) out.expected_dimensions = selectDimensions(profile, out.pillars.map((p: any) => p.score), program);
   (out.pillars || []).forEach((p: any) => { if (Number.isInteger(p.score)) p.status = bandOf(p.score); });
 
   // Slide 2 wording: "Today, you work as" only when the lead still holds the job; otherwise "Your most recent role was".
@@ -291,14 +313,15 @@ async function run(id: string) {
 
   const draft = {
     ...out,
+    program,
     market: { ...mb, periods: [...new Set(mb.rows.flatMap((r: any) => [r.current?.period, r.target?.period]).filter(Boolean))] },
     demand: { national: national || null, provincial, ...(usOutlook ? { us: usOutlook } : {}) },
     roi,
     prices: priceRow || null,
-    meta: { model, generator_version: rules!.version, retried, first_pass_issues: firstIssues, checks_failed: issues.length },
+    meta: { model, generator_version: rules!.version, cama_rules_version: camaRules?.version ?? null, retried, first_pass_issues: firstIssues, checks_failed: issues.length },
   };
   await sb.from("roadmap_drafts").upsert({ request_id: id, json_generated: draft, flags, generated_at: new Date().toISOString() });
-  await sb.from("roadmap_requests").update({ status: "to_review", generator_version: rules!.version, target_family: fam?.family || req.target_family, market_regions: mb.regions, error: null, updated_at: new Date().toISOString() }).eq("id", id);
+  await sb.from("roadmap_requests").update({ status: "to_review", program, generator_version: rules!.version, target_family: fam?.family || req.target_family, market_regions: mb.regions, error: null, updated_at: new Date().toISOString() }).eq("id", id);
 }
 
 Deno.serve(async (r) => {
