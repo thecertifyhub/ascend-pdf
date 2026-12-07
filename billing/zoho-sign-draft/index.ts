@@ -119,6 +119,28 @@ Deno.serve(async (req) => {
           page: f.page_no, x: f.x_coord, y: f.y_coord, w: f.abs_width, h: f.abs_height, value: f.field_value ?? null, font: f.text_property ?? null })) }));
       return json({ status: j.requests?.request_status, actions: acts });
     }
+    // Tag test: renders the given HTML, creates a throwaway draft (Christian + info@ as recipients, never sent),
+    // reports which fields Zoho placed and whether they are mandatory, then deletes the draft.
+    if (b.action === "tag_test" && b.html) {
+      const pdfKey = await secret("pdf_service_key");
+      const pr = await fetch(PDF_URL, { method: "POST", headers: { "Content-Type": "application/json", "X-Api-Key": pdfKey ?? "" },
+        body: JSON.stringify({ html: String(b.html), filename: "tag_test.pdf" }) });
+      if (!pr.ok) throw new Error("PDF service: " + pr.status);
+      const pdf = new Uint8Array(await pr.arrayBuffer());
+      const token = await accessToken();
+      const fd = new FormData();
+      fd.append("file", new Blob([pdf], { type: "application/pdf" }), "tag_test.pdf");
+      fd.append("data", JSON.stringify({ requests: { request_name: "TAG TEST (delete)", is_sequential: true, actions: [
+        { recipient_name: "Test One", recipient_email: "info@thecertifyhub.com", action_type: "SIGN", signing_order: 1, verify_recipient: false },
+        { recipient_name: "Test Two", recipient_email: "christian.dimene@thecertifyhub.com", action_type: "SIGN", signing_order: 2, verify_recipient: false } ] } }));
+      const zr = await fetch(SIGN + "/requests", { method: "POST", headers: { Authorization: "Zoho-oauthtoken " + token }, body: fd });
+      const zj = await zr.json();
+      const rid = zj.requests?.request_id;
+      const fields = (zj.requests?.actions ?? []).flatMap((a: any) => (a.fields ?? []).map((f: any) => ({ r: a.signing_order, type: f.field_type_name, mandatory: f.is_mandatory })));
+      let deleted: unknown = null;
+      if (rid) { const d = await fetch(SIGN + "/requests/" + rid + "/delete", { method: "PUT", headers: { Authorization: "Zoho-oauthtoken " + token } }); deleted = (await d.json())?.status ?? d.status; }
+      return json({ code: zj.code, message: zj.message, fields, deleted });
+    }
     if (b.action === "pdf" && b.request_id) {
       const token = await accessToken();
       const r = await fetch(SIGN + "/requests/" + encodeURIComponent(String(b.request_id)) + "/pdf", { headers: { Authorization: "Zoho-oauthtoken " + token } });
