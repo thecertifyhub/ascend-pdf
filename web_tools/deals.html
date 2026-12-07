@@ -133,6 +133,23 @@
   .pay th { font-size:11.5px; }
   .pay tr.late td { background:var(--overdue-pale); }
   .err { color:var(--overdue); font-size:12px; }
+  /* referral credit form (Dec 7, 2026) */
+  .rbtn { background:var(--green); color:#fff; border:0; border-radius:8px; padding:9px 14px; font:700 13px 'DM Sans', sans-serif; cursor:pointer; }
+  .rbtn.ghost { background:#fff; color:var(--green); border:1.5px solid var(--green); }
+  .rbtn[disabled] { opacity:.5; cursor:default; }
+  .rform { border:1px solid var(--line); border-radius:10px; padding:14px; background:#fcfbf8; margin-top:10px; }
+  .rform label { display:block; font-size:12px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin:10px 0 4px; }
+  .rform input, .rform select { width:100%; padding:9px 10px; border:1.5px solid var(--line); border-radius:8px; font:inherit; font-size:14px; background:#fff; }
+  .rform .two { display:grid; grid-template-columns:1fr 110px; gap:10px; }
+  .rform .chk { display:flex; gap:8px; align-items:center; font-size:13.5px; margin-top:12px; text-transform:none; letter-spacing:0; color:var(--ink, #111); font-weight:400; }
+  .rform .chk input { width:auto; }
+  .rform .acts { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  .rprev { margin-top:14px; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff; }
+  .rprev .sb { padding:8px 12px; font-size:13px; border-bottom:1px solid var(--line); background:#f4f7f5; }
+  .rprev iframe { width:100%; height:520px; border:0; display:block; }
+  .rmsg { margin-top:10px; font-size:13.5px; }
+  .rmsg.ok { color:var(--green); font-weight:700; } .rmsg.bad { color:var(--overdue); font-weight:700; }
+  .credit-sub { font-size:11.5px; color:var(--green); font-weight:600; }
   .gate { max-width:420px; margin:80px auto; background:#fff; border:1px solid var(--line); border-radius:12px; padding:26px; text-align:center; }
   .gate h2 { font-family:'Fraunces', Georgia, serif; font-weight:600; margin-bottom:8px; }
   .gate input { width:100%; padding:11px; border:1.5px solid var(--line); border-radius:8px; margin:14px 0 10px; font:inherit; }
@@ -141,7 +158,7 @@
 </style>
 </head>
 <body>
-<header><h1>Deals</h1><small id="stamp">Read only</small></header>
+<header><h1>Deals</h1><small id="stamp">Loading</small></header>
 <main id="app"></main>
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer" aria-hidden="true"></aside>
@@ -281,7 +298,7 @@
     ]).then(function (res) { deals = res[0] || [];
       var L = res[2] || {}; ledgerSynced = L.synced || null; ledgerMissing = L.missing || null; checks = res[3];
       ledger = (L.rows || []).map(function (r) { return { date: r[0], amount: Number(r[1]), currency: r[2], email: r[3] || "", kind: r[4], fee: r[5] == null ? null : Number(r[5]) }; });
-      emailMarket = {}; deals.forEach(function (d) { if (d.email && d.market) emailMarket[String(d.email).toLowerCase()] = d.market; }); document.getElementById("stamp").textContent = "Read only. Updated " + new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) + (ledgerSynced ? ", Stripe synced " + new Date(ledgerSynced).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) : ". Stripe not synced yet"); render(); })
+      emailMarket = {}; deals.forEach(function (d) { if (d.email && d.market) emailMarket[String(d.email).toLowerCase()] = d.market; }); document.getElementById("stamp").textContent = "Updated " + new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) + (ledgerSynced ? ", Stripe synced " + new Date(ledgerSynced).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) : ". Stripe not synced yet"); render(); if (reopenId) { var rid = reopenId; reopenId = null; setTimeout(function () { open(rid); }, 50); } })
       .catch(function (e) { if (/not authorised/i.test(e.message)) { try { localStorage.removeItem(KEY_STORE); } catch (x) {} return gate("This key is not valid. Enter the current key."); }
         app.innerHTML = '<div class="empty">Could not load the deals: ' + esc(e.message) + '. <a href="#" id="retry">Retry</a></div>';
         document.getElementById("retry").onclick = function (ev) { ev.preventDefault(); load(); }; });
@@ -535,7 +552,9 @@
       else if (r.status === "Waived") st = '<span class="badge b-none">Waived</span>';
       else if (r.failed_at) st = '<span class="badge b-over">Failed</span><div class="err">' + esc(r.last_error || "") + (r.next_attempt_on ? "<br>Retry " + d8(r.next_attempt_on) : "") + "</div>";
       else st = '<span class="badge ' + (late ? "b-over" : "b-pipe") + '">' + (late ? "Overdue" : "Scheduled") + "</span>";
-      return "<tr" + (late ? ' class="late"' : "") + "><td>" + esc(r.label || (r.kind === "deposit" ? "Deposit" : "Payment " + r.n)) + "</td><td>" + d8(r.due) + '</td><td class="num money">' + money(r.amount, d.currency) + "</td><td>" + st + "</td></tr>";
+      return "<tr" + (late ? ' class="late"' : "") + "><td>" + esc(r.label || (r.kind === "deposit" ? "Deposit" : "Payment " + r.n)) + "</td><td>" + d8(r.due) + '</td><td class="num money">' + (Number(r.credit) > 0
+        ? money(Number(r.amount) - Number(r.credit), d.currency) + '<div class="credit-sub">' + money(r.amount, d.currency) + " less " + money(r.credit, d.currency) + " referral credit</div>"
+        : money(r.amount, d.currency)) + "</td><td>" + st + "</td></tr>";
     }).join("");
     if (Number(d.deposit_outside) > 0) rows = "<tr><td>Deposit (paid at registration)</td><td>" + d8(toTO(d.deposit_date)) + '</td><td class="num money">' + money(d.deposit_outside, d.currency) + '</td><td><span class="badge b-ok">Paid</span></td></tr>' + rows;
     var progs = (d.programs || []).map(function (x) { return "<div>" + esc(x.name || x.product) + ", starts " + d8(x.start) + "</div>"; }).join("");
@@ -562,9 +581,84 @@
         '<div class="k">Frequency</div><div>' + esc(d.frequency || "-") + "</div>" +
         '<div class="k">Next payment</div><div>' + (d.next_due ? d8(d.next_due) + ", " + money(d.next_amount, d.currency) : "None") + "</div></div></div>" +
       '<div class="sec"><h3>Payment schedule</h3><table class="pay"><thead><tr><th>Payment</th><th>Due</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>' +
-        (rows || '<tr><td colspan="4" class="empty">No payment on record.</td></tr>') + "</tbody></table></div></div>";
+        (rows || '<tr><td colspan="4" class="empty">No payment on record.</td></tr>') + "</tbody></table></div>" +
+      '<div class="sec"><h3>Referral credits</h3><div id="refList" class="note" style="margin-top:0">Loading...</div>' +
+        '<button class="rbtn ghost" id="refOpen" style="margin-top:10px">Add referral credit</button><div id="refForm"></div></div></div>';
     drawer.querySelector(".x").onclick = close;
+    referralSection(d);
     drawer.classList.add("on"); scrim.classList.add("on"); drawer.setAttribute("aria-hidden", "false"); drawer.scrollTop = 0;
+  }
+
+  // ---- referral credit (Dec 7, 2026): credit on the referrer's next payment(s) + thank-you email ----
+  var reopenId = null;
+  function rpc(name, body) {
+    return fetch(SB + "/rest/v1/rpc/" + name, { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j && (j.message || j.hint)) || ("Error " + r.status)); return j; }); });
+  }
+  function referralSection(d) {
+    var list = document.getElementById("refList"), btn = document.getElementById("refOpen"), box = document.getElementById("refForm"), opts = null;
+    rpc("deals_referral_options", { p_key: key(), p_engagement: d.id }).then(function (o) {
+      opts = o;
+      var cr = (o.credits || []).map(function (c) { return "<div>" + money(c.amount, c.currency) + (c.referee ? " for referring " + esc(c.referee) : "") + ", " + d8(toTO(c.at)) + "</div>"; }).join("");
+      list.innerHTML = (cr || "No referral credit yet.") + (Number(o.credit_left) > 0 ? '<div style="margin-top:4px"><b>Credit not used yet: ' + money(o.credit_left, o.currency) + "</b></div>" : "");
+      if (o.subscription_only) { btn.disabled = true; list.innerHTML += '<div class="err" style="margin-top:6px">This client is still on an old Stripe subscription: ask Claude to move the deal to v8 before adding a credit.</div>'; }
+    }).catch(function (e) { list.innerHTML = '<span class="err">' + esc(e.message) + "</span>"; btn.disabled = true; });
+    btn.onclick = function () {
+      if (!opts) return;
+      btn.style.display = "none";
+      var cands = (opts.candidates || []).filter(function (c) { return !c.credited; });
+      box.innerHTML = '<div class="rform">' +
+        '<label for="rSearch">Referee (the client they referred)</label><input id="rSearch" placeholder="Type a name to filter">' +
+        '<select id="rRef" size="6" style="margin-top:6px"></select>' +
+        '<label for="rName">Referee name in the email</label><input id="rName" placeholder="First name">' +
+        '<div class="two"><div><label for="rAmt">Credit</label><input id="rAmt" type="number" min="1" step="1" value="' + Number(opts.default_amount || 200) + '"></div>' +
+        '<div><label for="rCur">Currency</label><select id="rCur"><option' + (opts.currency === "CAD" ? " selected" : "") + '>CAD</option><option' + (opts.currency === "USD" ? " selected" : "") + ">USD</option></select></div></div>" +
+        '<label class="chk"><input type="checkbox" id="rSend" checked> Send the thank-you email to ' + esc(opts.referrer.name) + " (" + esc(opts.referrer.language) + ")</label>" +
+        '<div class="acts"><button class="rbtn ghost" id="rPrev">Preview the email</button><button class="rbtn" id="rSave" disabled>Save the credit</button><button class="rbtn ghost" id="rCancel">Cancel</button></div>' +
+        '<div id="rMsg" class="rmsg"></div><div id="rPrevBox"></div></div>';
+      var sel = document.getElementById("rRef"), q = document.getElementById("rSearch"), nm = document.getElementById("rName"),
+          amt = document.getElementById("rAmt"), cur = document.getElementById("rCur"), send = document.getElementById("rSend"),
+          save = document.getElementById("rSave"), msg = document.getElementById("rMsg"), pv = document.getElementById("rPrevBox");
+      function fill() {
+        var f = q.value.trim().toLowerCase();
+        sel.innerHTML = cands.filter(function (c) { return !f || String(c.name).toLowerCase().indexOf(f) >= 0; }).map(function (c) {
+          return '<option value="' + c.engagement_id + '" data-first="' + esc(c.first_name || "") + '">' + esc(c.name) + " &middot; " + esc(c.product || "") + " &middot; " + d8(c.created) + "</option>"; }).join("");
+      }
+      function dirty() { save.disabled = true; pv.innerHTML = ""; msg.textContent = ""; msg.className = "rmsg"; }
+      fill(); q.oninput = fill;
+      sel.onchange = function () { var o = sel.options[sel.selectedIndex]; if (o) nm.value = o.getAttribute("data-first") || ""; dirty(); };
+      [nm, amt, cur, send].forEach(function (el) { el.oninput = dirty; el.onchange = dirty; });
+      document.getElementById("rCancel").onclick = function () { box.innerHTML = ""; btn.style.display = ""; };
+      function check() {
+        if (!sel.value) { msg.className = "rmsg bad"; msg.textContent = "Pick the referee in the list."; return false; }
+        if (!(Number(amt.value) > 0)) { msg.className = "rmsg bad"; msg.textContent = "Enter a credit above 0."; return false; }
+        if (!nm.value.trim()) { msg.className = "rmsg bad"; msg.textContent = "Enter the referee's name for the email."; return false; }
+        return true;
+      }
+      document.getElementById("rPrev").onclick = function () {
+        if (!check()) return;
+        msg.className = "rmsg"; msg.textContent = "Building the preview...";
+        rpc("deals_referral_preview", { p_key: key(), p_engagement: d.id, p_amount: Number(amt.value), p_currency: cur.value, p_referee_name: nm.value.trim() }).then(function (m) {
+          if (m.error) throw new Error(m.error);
+          msg.className = "rmsg"; msg.innerHTML = "Where the credit goes: " + m.applied;
+          pv.innerHTML = send.checked ? '<div class="rprev"><div class="sb"><b>To:</b> ' + esc(m.to_email) + "<br><b>Subject:</b> " + esc(m.subject) + '</div><iframe id="rFrame" title="Email preview"></iframe></div>' : "";
+          if (send.checked) document.getElementById("rFrame").srcdoc = m.html;
+          save.disabled = false;
+          save.textContent = send.checked ? "Save the credit and send the email" : "Save the credit (no email)";
+        }).catch(function (e) { msg.className = "rmsg bad"; msg.textContent = e.message; });
+      };
+      save.onclick = function () {
+        if (!check()) return;
+        save.disabled = true; msg.className = "rmsg"; msg.textContent = "Saving...";
+        rpc("deals_referral_add", { p_key: key(), p_engagement: d.id, p_referee: sel.value, p_amount: Number(amt.value), p_currency: cur.value,
+                                    p_referee_name: nm.value.trim(), p_send: send.checked, p_note: null }).then(function (r) {
+          pv.innerHTML = "";
+          msg.className = "rmsg ok";
+          msg.innerHTML = "Credit saved. " + esc(r.applied ? r.applied.replace(/<[^>]+>/g, "") : "") + (r.email_queued ? " The thank-you email goes out within 2 minutes." : " No email sent.");
+          reopenId = d.id; load();
+        }).catch(function (e) { save.disabled = false; msg.className = "rmsg bad"; msg.textContent = e.message; });
+      };
+    };
   }
 
   load();
