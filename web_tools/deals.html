@@ -51,8 +51,7 @@
   .kpi .v { font-family:'Fraunces', Georgia, serif; font-size:23px; margin-top:4px; font-variant-numeric:tabular-nums; }
   .kpi .s { font-size:12.5px; color:var(--body); margin-top:3px; }
   .kpi .s.exact { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
-  .fc-c .net { margin-top:8px; font-weight:600; color:var(--green); font-variant-numeric:tabular-nums; }
-  .fc-c .net span { font-weight:400; color:var(--muted); font-size:12px; }
+  .fc-c.net .v { color:#4f8a6e; }
   .ck { border-radius:10px; padding:11px 15px; margin:0 0 14px; font-size:13.5px; border:1px solid var(--line); background:var(--white); }
   .ck-ok { border-color:#b9d6c4; background:#eef6f1; color:var(--green); }
   .ck-off { color:var(--muted); }
@@ -443,14 +442,14 @@
     function forecastPanel() {
       var got = 0, gotN = 0, gotFee = 0, past = fr.a < t, rate = feeRate();
       if (past) ledger.forEach(function (x) { if (x.date >= fr.a && x.date <= t && x.date <= fr.b) { got += conv(x.amount, x.currency); gotFee += conv(x.fee || 0, x.currency); if (x.kind === "charge") gotN++; } });
-      var netEst = '<div class="net">Net est. ' + dmoney(got - gotFee + sched * (1 - rate)) + ' <span>after Stripe fees (your average ' + (rate * 100).toFixed(1) + "%" + (past ? ", actual on money already in" : "") + ")</span></div>";
+      var netEst = cell("Expected, net (est.)", dmoney(got - gotFee + sched * (1 - rate)), "after Stripe fees, at your average Stripe cost of " + (rate * 100).toFixed(1) + "%" + (past ? " (actual fees on money already in)" : ""), "big net");
       function seg(list) { return '<div class="seg mini">' + list.map(function (x) { return '<button data-a="' + x[0] + '"' + (view.ahead === x[0] ? ' class="on"' : "") + ">" + x[1] + "</button>"; }).join("") + "</div>"; }
       function cell(label, val, sub, cls) { return '<div class="fc-c' + (cls ? " " + cls : "") + '"><div class="l">' + label + '</div><div class="v">' + val + '</div><div class="s">' + sub + "</div></div>"; }
       return '<div class="fc"><div class="hd"><div><b>Cash forecast</b><span>' + shortDate(fr.a) + " to " + shortDate(fr.b) + '</span></div>' +
         '<div class="fc-pick" id="ahead"><div class="g"><span>Rolling</span>' + seg(ROLL) + '</div><div class="g"><span>Calendar</span>' + seg(CAL) + "</div></div></div>" +
         '<div class="fc-grid">' +
           // a range that starts today has nothing collected yet: Expected is the scheduled total, shown once
-          cell("Expected, gross", dmoney(got + sched), (past ? "collected so far + still scheduled" : schedN + " scheduled payments, pipeline excluded") + netEst, "big") +
+          cell("Expected, gross", dmoney(got + sched), (past ? "collected so far + still scheduled" : schedN + " scheduled payments, pipeline excluded"), "big") + netEst +
           (past ? cell("Collected so far", dmoney(got), gotN + " payments in Stripe") + cell("Still scheduled", dmoney(sched), schedN + " payments, pipeline excluded") : "") +
           cell("Uncertain", dmoney(unsure), unsureN + " first installments of new clients", unsureN ? "red" : "") +
           (lateN ? cell("Late in this range", dmoney(late), lateN + " overdue payments, not in Expected", "red") : "") +
