@@ -235,7 +235,7 @@
   function payments(d) {   // every payment received: {date, amount} in the deal's currency
     var out = [];
     if (Number(d.deposit_outside) > 0) out.push({ date: toTO(d.deposit_date || d.created_at), amount: Number(d.deposit_outside) });
-    (d.rows || []).forEach(function (r) { if (r.status === "Paid") out.push({ date: toTO(r.paid_at) || r.due, amount: Number(r.amount) }); });
+    (d.rows || []).forEach(function (r) { if (r.status === "Paid") out.push({ date: r.due, amount: Number(r.amount) }); });
     return out;
   }
   // Money actually received, read from Stripe (stripe_ledger): {date, amount, currency, email, kind}
@@ -424,13 +424,13 @@
     function checksPanel() {
       if (!checks) return '<div class="ck ck-off">Checks could not be loaded. Reload the page.</div>';
       var all = checks.issues || [], from = d8(checks.from);
-      if (!all.length) return '<div class="ck ck-ok"><b>All checks pass.</b> Every Stripe payment since ' + from + " is on a deal schedule, every paid row has its Stripe payment, and every deal adds up.</div>";
+      if (!all.length) return '<div class="ck ck-ok"><b>All checks pass.</b> For every client, the money received in Stripe equals what the deals show as paid, and every deal adds up.</div>";
       var cash = all.filter(function (x) { return x.sev === 1; }), round = all.filter(function (x) { return x.sev !== 1; });
       function list(xs) { return "<ul>" + xs.map(function (x) { return "<li><b>" + esc(x.who || x.email) + "</b>" + (x.d ? ' <span class="when">' + d8(x.d) + "</span>" : "") + ": " + esc(x.msg) + "</li>"; }).join("") + "</ul>"; }
-      return '<details class="ck ck-bad"' + (view.ckOpen ? " open" : "") + ' id="ck"><summary><b>' + all.length + " check" + (all.length > 1 ? "s" : "") + " to fix</b>: " +
-        (cash.length ? cash.length + " on money received" : "") + (cash.length && round.length ? ", " : "") + (round.length ? round.length + " on amounts and deal values" : "") +
-        '<span class="why">Stripe payments since ' + from + " compared with the deal schedules</span></summary>" +
-        (cash.length ? "<h4>Money received</h4>" + list(cash) : "") + (round.length ? "<h4>Amounts and deal values</h4>" + list(round) : "") +
+      return '<details class="ck ck-bad"' + (view.ckOpen ? " open" : "") + ' id="ck"><summary><b>Checks</b>: " +
+        (cash.length ? cash.length + " to fix" : "") + (cash.length && round.length ? ", " : "") + (round.length ? round.length + " under 5 $ (rounding)" : "") +
+        '<span class="why">Per client: money received in Stripe against what the deals show as paid, and each deal value against its schedule</span></summary>' +
+        (cash.length ? "<h4>To fix</h4>" + list(cash) : "") + (round.length ? "<h4>Under 5 $ (rounding)</h4>" + list(round) : "") +
         (ledgerMissing && ledgerMissing.length ? '<p class="when">Not checked yet: lost disputes (the Stripe key needs ' + esc(ledgerMissing.join(", ")) + ").</p>" : "") + "</details>";
     }
     function forecastPanel() {
@@ -523,7 +523,7 @@
     function m2(v) { return money(v, d.currency) + (other ? '<div class="sub">&asymp; ' + dmoney(conv(v, d.currency)) + "</div>" : ""); }
     var rows = (d.rows || []).map(function (r) {
       var late = r.status === "Pending" && r.due && r.due < t, st;
-      if (r.status === "Paid") st = '<span class="badge b-ok">Paid</span><div class="sub">' + d8(toTO(r.paid_at)) + "</div>";
+      if (r.status === "Paid") st = '<span class="badge b-ok">Paid</span>';   // Dec 6, 2026: a paid row carries no date (upgrades roll earlier payments into one row); real dates are in Stripe
       else if (r.status === "Waived") st = '<span class="badge b-none">Waived</span>';
       else if (r.failed_at) st = '<span class="badge b-over">Failed</span><div class="err">' + esc(r.last_error || "") + (r.next_attempt_on ? "<br>Retry " + d8(r.next_attempt_on) : "") + "</div>";
       else st = '<span class="badge ' + (late ? "b-over" : "b-pipe") + '">' + (late ? "Overdue" : "Scheduled") + "</span>";
