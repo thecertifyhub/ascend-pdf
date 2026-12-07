@@ -66,7 +66,9 @@ Deno.serve(async (req) => {
     }
 
     if (b.action === "draft") {
-      const html = String(b.html ?? "");
+      // Signature tags must end with "*" or Zoho makes the field optional (Ahail, Dec 7, 2026: completed without a signature).
+      // Fixed here so every generator file, old or new, produces required signature fields.
+      const html = String(b.html ?? "").replace(/\{\{(Signature|S):(Recipient\d+|R\d+)(?!\*)/g, "{{$1:$2*");
       if (html.length < 500) return json({ error: "Generate the preview first." }, 400);
       const { data: info, error: iErr } = await sb.rpc("zoho_sign_draft_info", { p_email: b.email ?? "" });
       if (iErr) throw new Error(iErr.message);

@@ -519,8 +519,8 @@ function closingSections(n,d,termination){
   s+=h2((n++)+'. Governing Law')+'<p>This Agreement shall be governed by and construed in accordance with the laws of the Province of Ontario, Canada, without regard to conflict of law principles.</p>';
   s+=h2((n++)+'. Entire Agreement')+'<p>This Agreement constitutes the entire agreement between the parties and supersedes all prior discussions. Any modifications must be in writing and signed by both parties.</p>';
   s+='<div class="keep-together">'+h2((n++)+'. Signatures')+
-    '<div class="signature-grid"><div class="sig-card"><div class="label">Consultant</div><div class="party-name">The Certify Hub International Inc.</div><div class="sig-line"><strong>Signature</strong>'+zs('Signature:Recipient2','          ')+'</div><div class="sig-line"><strong>Name</strong>'+zs('Fullname:Recipient2','    ')+'</div><div class="sig-line"><strong>Title</strong>'+zs('Jobtitle:Recipient2','    ')+'</div><div class="sig-line"><strong>Date</strong>'+zs('Signdate:Recipient2','')+'</div></div>'+
-    '<div class="sig-card"><div class="label">Client</div><div class="party-name">'+esc(d.name)+'</div><div class="sig-line"><strong>Signature</strong>'+zs('Signature:Recipient1','          ')+'</div><div class="sig-line"><strong>Name</strong>'+zs('Fullname:Recipient1','    ')+'</div><div class="sig-line"><strong>Date</strong>'+zs('Signdate:Recipient1','')+'</div></div></div>'+
+    '<div class="signature-grid"><div class="sig-card"><div class="label">Consultant</div><div class="party-name">The Certify Hub International Inc.</div><div class="sig-line"><strong>Signature</strong>'+zs('Signature:Recipient2*','          ')+'</div><div class="sig-line"><strong>Name</strong>'+zs('Fullname:Recipient2','    ')+'</div><div class="sig-line"><strong>Title</strong>'+zs('Jobtitle:Recipient2','    ')+'</div><div class="sig-line"><strong>Date</strong>'+zs('Signdate:Recipient2','')+'</div></div>'+
+    '<div class="sig-card"><div class="label">Client</div><div class="party-name">'+esc(d.name)+'</div><div class="sig-line"><strong>Signature</strong>'+zs('Signature:Recipient1*','          ')+'</div><div class="sig-line"><strong>Name</strong>'+zs('Fullname:Recipient1','    ')+'</div><div class="sig-line"><strong>Date</strong>'+zs('Signdate:Recipient1','')+'</div></div></div>'+
     '<div class="zs-stamp">{{ST:R2}}</div></div>';
   return s;
 }
@@ -591,7 +591,7 @@ function annex(p,idx,total){
       '<p><strong>Failure to meet any of the above requirements renders the '+label+' void.</strong></p>';
   }
   s+=h2((n++)+'. Commitment &amp; Approval')+'<p>By approving this Program Operating Protocol, the Client confirms understanding of the program structure, commitment to disciplined participation, and agreement to operate within the structured weekly model.</p>'+
-    '<div class="keep-together"><p><strong>Reviewed and Approved By</strong></p><div class="signature-grid"><div class="sig-card"><div class="label">Client Approval</div><div class="party-name">'+esc(currentDeal.name)+'</div><div class="sig-line"><strong>Name</strong>'+zs('Fullname:Recipient1','    ')+'</div><div class="sig-line"><strong>Date</strong>'+zs('Signdate:Recipient1','')+'</div><div class="sig-line"><strong>Signature</strong>'+zs('Signature:Recipient1','          ')+'</div></div></div></div>';
+    '<div class="keep-together"><p><strong>Reviewed and Approved By</strong></p><div class="signature-grid"><div class="sig-card"><div class="label">Client Approval</div><div class="party-name">'+esc(currentDeal.name)+'</div><div class="sig-line"><strong>Name</strong>'+zs('Fullname:Recipient1','    ')+'</div><div class="sig-line"><strong>Date</strong>'+zs('Signdate:Recipient1','')+'</div><div class="sig-line"><strong>Signature</strong>'+zs('Signature:Recipient1*','          ')+'</div></div></div></div>';
   s+='</div>'+footer(tag+', Program Operating Protocol | Confidential')+'</section>';
   return s;
 }
