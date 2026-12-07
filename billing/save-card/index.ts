@@ -43,7 +43,11 @@ async function payRow(rid: string) {
   }
   const cur = String(e.currency ?? "CAD");
   const name = [c.first_name, c.last_name].filter(Boolean).join(" ");
-  const { data: q, error } = await sb.from("quick_charges").insert({ email: String(c.email).toLowerCase(), name, amount: r.amount, currency: cur,
+  // Referral credit (Dec 7, 2026): the client pays the row amount minus any credit applied to it.
+  const { data: credit } = await sb.rpc("row_credit", { p_row: r.id });
+  const due = Math.round((Number(r.amount) - Number(credit ?? 0)) * 100) / 100;
+  if (!(due > 0)) return new Response(null, { status: 303, headers: { Location: "https://ascendleadershipgroup.ca/payment-received/?lang=" + (fr ? "fr" : "en") } });
+  const { data: q, error } = await sb.from("quick_charges").insert({ email: String(c.email).toLowerCase(), name, amount: due, currency: cur,
     product: "OTHER", lang: fr ? "FR" : "EN", stripe_customer: cus, note: "row:" + r.id, engagement_id: e.id }).select("id").single();
   if (error) throw new Error(error.message);
   const label = (r.label ?? "Payment") + " | " + (e.product_name ?? "Ascend Leadership Group");
@@ -51,7 +55,7 @@ async function payRow(rid: string) {
     mode: "payment", customer: cus!,
     "line_items[0][quantity]": "1",
     "line_items[0][price_data][currency]": cur.toLowerCase(),
-    "line_items[0][price_data][unit_amount]": String(Math.round(Number(r.amount) * 100)),
+    "line_items[0][price_data][unit_amount]": String(Math.round(due * 100)),
     "line_items[0][price_data][product_data][name]": label,
     "payment_method_types[0]": "card",
     "payment_intent_data[setup_future_usage]": "off_session",

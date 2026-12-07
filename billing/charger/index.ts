@@ -49,8 +49,16 @@ async function loadRow(id: string) {
   const { data } = await sb.from("p3b_installments")
     .select("*, e:p3b_engagements!inner(id, billing_mode, product, product_name, currency, program_start_date, access_sent_at, status, self_paced, client_id, c:p3b_clients!inner(id, email, first_name, last_name, language, stripe_customer_id, zoho_customer_id))")
     .eq("id", id).single();
+  if (data) {
+    // Referral credit (Dec 7, 2026): credit = share of the client's credit on a Pending row, or the credit used on a Paid row.
+    const { data: cr } = await sb.rpc("row_credit", { p_row: id });
+    (data as any).credit = Number(cr ?? 0);
+    (data as any).due = Math.round((Number((data as any).amount) - Number(cr ?? 0)) * 100) / 100;
+  }
   return data as any;
 }
+const creditNote = (row: any, fr: boolean) => Number(row.credit) > 0
+  ? (fr ? ", après votre crédit de recommandation de " : ", after your referral credit of ") + money(Number(row.credit), row.e.currency ?? "CAD", fr) : "";
 
 async function outbox(row: any, type: string, to: string, subject: string, html: string) {
   await sb.from("cadence_outbox").insert({ engagement_id: row.engagement_id, program: "BILLING", type, to_email: to, bcc: [], lead_email: row.e.c.email,
@@ -69,7 +77,7 @@ const sig = (fr: boolean) => "<p>" + (fr ? "Cordialement," : "Best regards,") + 
 
 // ---- the client could not be charged: payment link now, retries announced ----
 function failedEmail(row: any, s: any) {
-  const c = row.e.c, fr = c.language === "FR", amt = money(Number(row.amount), row.e.currency ?? "CAD", fr);
+  const c = row.e.c, fr = c.language === "FR", amt = money(Number(row.due), row.e.currency ?? "CAD", fr);
   const lbl = fr ? frLabel(row.label ?? "") : (row.label ?? "");
   const btn = '<p style="margin:22px 0"><a href="' + row.hosted_invoice_url + '" style="background:#245741;color:#fff;padding:12px 26px;border-radius:6px;text-decoration:none;font-weight:bold">'
     + (fr ? "Effectuer le paiement" : "Complete the payment") + "</a></p>";
@@ -89,7 +97,7 @@ function failedEmail(row: any, s: any) {
 async function alert(row: any, s: any, subject: string, body: string) {
   const c = row.e.c;
   await outbox(row, "billing_alert", s.alert_email, subject + ": " + c.first_name + " " + c.last_name,
-    wrap("<p><b>" + c.first_name + " " + c.last_name + "</b> (" + c.email + ")<br>" + (row.label ?? "") + ", " + money(Number(row.amount), row.e.currency ?? "CAD", false)
+    wrap("<p><b>" + c.first_name + " " + c.last_name + "</b> (" + c.email + ")<br>" + (row.label ?? "") + ", " + money(Number(row.due), row.e.currency ?? "CAD", false)
       + ", due " + row.due_date + "</p><p>" + body + "</p>"));
 }
 
@@ -113,8 +121,8 @@ async function chargeIdFor(row: any) {
 }
 
 function paidEmail(row: any, receipt: string | null) {
-  const c = row.e.c, fr = c.language === "FR", amt = money(Number(row.amount), row.e.currency ?? "CAD", fr);
-  const lbl = fr ? frLabel(row.label ?? "") : (row.label ?? "");
+  const c = row.e.c, fr = c.language === "FR", amt = money(Number(row.due), row.e.currency ?? "CAD", fr);
+  const lbl = (fr ? frLabel(row.label ?? "") : (row.label ?? "")) + creditNote(row, fr);
   const btn = receipt ? '<p style="margin:22px 0"><a href="' + receipt + '" style="background:#245741;color:#fff;padding:12px 26px;border-radius:6px;text-decoration:none;font-weight:bold">'
     + (fr ? "Télécharger le reçu" : "Download receipt") + "</a></p>" : "";
   return {
@@ -131,6 +139,10 @@ async function afterPaid(rowId: string, sendEmail = true) {
   const s = await settings();
   const row = await loadRow(rowId);
   if (!row || row.payment_status !== "Paid") return;
+  if (!row.recorded_at && !(Number(row.due) > 0)) {
+    await sb.from("p3b_installments").update({ recorded_at: new Date().toISOString(), notified_at: row.notified_at ?? new Date().toISOString() }).eq("id", row.id);
+    row.recorded_at = new Date().toISOString();
+  }
   if (!row.recorded_at) {
     const { charge, url } = await chargeIdFor(row);
     if (sendEmail && !row.notified_at) {
@@ -140,7 +152,7 @@ async function afterPaid(rowId: string, sendEmail = true) {
     }
     if (s.record_hook && charge) {
       const r = await fetch(s.record_hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-        row_id: row.id, engagement_id: row.engagement_id, label: row.label, kind: row.kind, amount: Number(row.amount), currency: row.e.currency ?? "CAD",
+        row_id: row.id, engagement_id: row.engagement_id, label: row.label, kind: row.kind, amount: Number(row.due), credit: Number(row.credit), currency: row.e.currency ?? "CAD",
         paid_at: row.paid_at, charge_id: charge, stripe_invoice_id: row.stripe_invoice_id, product_name: row.e.product_name,
         email: row.e.c.email, first_name: row.e.c.first_name, last_name: row.e.c.last_name, language: row.e.c.language,
         zoho_customer_id: row.e.c.zoho_customer_id }) });
@@ -174,6 +186,11 @@ async function charge(rowId: string, manual = false) {
   if (row.payment_status !== "Pending") return { row: rowId, result: "not pending (" + row.payment_status + ")" };
   if (row.e.billing_mode !== "rows" || row.e.status !== "active") return { row: rowId, result: "engagement not billed by rows / not active" };
   const c = row.e.c, cur = String(row.e.currency ?? "CAD").toLowerCase();
+  if (!(Number(row.due) > 0)) {   // fully covered by a referral credit: nothing to charge
+    await sb.from("p3b_installments").update({ payment_status: "Paid", paid_at: new Date().toISOString(), last_error: null }).eq("id", row.id).eq("payment_status", "Pending");
+    await afterPaid(row.id);
+    return { row: rowId, result: "paid by referral credit" };
+  }
   let hasCard = !!c.stripe_customer_id;
   if (hasCard) {
     try {
@@ -186,7 +203,7 @@ async function charge(rowId: string, manual = false) {
     if (row.last_error !== "no card on file") {
       await sb.from("p3b_installments").update({ last_error: "no card on file", last_attempt_at: new Date().toISOString() }).eq("id", row.id);
       const link = "https://jbncsigalbtfwkxpgwso.supabase.co/functions/v1/save-card?r=" + row.id;
-      const fr = c.language === "FR", amt = money(Number(row.amount), row.e.currency ?? "CAD", fr), lbl = fr ? frLabel(row.label ?? "") : (row.label ?? "");
+      const fr = c.language === "FR", amt = money(Number(row.due), row.e.currency ?? "CAD", fr), lbl = fr ? frLabel(row.label ?? "") : (row.label ?? "");
       const btn = '<p style="margin:22px 0"><a href="' + link + '" style="background:#245741;color:#fff;padding:12px 26px;border-radius:6px;text-decoration:none;font-weight:bold">' + (fr ? "Payer en toute sécurité" : "Pay securely") + "</a></p>";
       await outbox(row, "billing_due_link", c.email, fr ? "Votre paiement est dû aujourd'hui" : "Your payment is due today", wrap(fr
         ? "<p>Bonjour " + c.first_name + ",</p><p>Conformément à votre entente de service, votre paiement de <strong>" + amt + "</strong> (" + lbl + ") est dû aujourd'hui. Vous pouvez le régler en toute sécurité par carte avec le lien ci-dessous.</p>" + btn
@@ -202,14 +219,14 @@ async function charge(rowId: string, manual = false) {
   try {
     if (row.stripe_invoice_id) inv = await stripe("invoices/" + row.stripe_invoice_id);
     if (!inv || ["void", "uncollectible"].includes(inv.status)) {
-      const desc = (row.label ?? "Payment") + " | " + (row.e.product_name ?? "");
+      const desc = (row.label ?? "Payment") + " | " + (row.e.product_name ?? "") + (Number(row.credit) > 0 ? " | referral credit " + money(Number(row.credit), row.e.currency ?? "CAD", false) + " applied" : "");
       inv = await stripe("invoices", {
         customer: c.stripe_customer_id, collection_method: "charge_automatically", auto_advance: "false", currency: cur,
         pending_invoice_items_behavior: "exclude", description: desc,
         "metadata[source]": "charger", "metadata[row_id]": row.id, "metadata[engagement_id]": row.engagement_id,
       }, "inv-" + row.id);
       await stripe("invoiceitems", { customer: c.stripe_customer_id, invoice: inv.id, currency: cur,
-        amount: String(Math.round(Number(row.amount) * 100)), description: desc, "metadata[row_id]": row.id }, "ii-" + row.id);
+        amount: String(Math.round(Number(row.due) * 100)), description: desc, "metadata[row_id]": row.id }, "ii-" + row.id);
       inv = await stripe("invoices/" + inv.id + "/finalize", { auto_advance: "false" }, "fin-" + row.id);
       await sb.from("p3b_installments").update({ stripe_invoice_id: inv.id, hosted_invoice_url: inv.hosted_invoice_url }).eq("id", row.id);
       row.hosted_invoice_url = inv.hosted_invoice_url;
