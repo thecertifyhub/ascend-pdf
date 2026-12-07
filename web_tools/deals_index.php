@@ -596,6 +596,10 @@
     return fetch(SB + "/rest/v1/rpc/" + name, { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j && (j.message || j.hint)) || ("Error " + r.status)); return j; }); });
   }
+  function niceName(n) {
+    return String(n || "").trim().split(/\s+/).map(function (w) {
+      return w.length > 1 && w === w.toUpperCase() ? w.charAt(0) + w.slice(1).toLowerCase() : w; }).join(" ");
+  }
   function referralSection(d) {
     var list = document.getElementById("refList"), btn = document.getElementById("refOpen"), box = document.getElementById("refForm"), opts = null;
     rpc("deals_referral_options", { p_key: key(), p_engagement: d.id }).then(function (o) {
@@ -611,11 +615,11 @@
       box.innerHTML = '<div class="rform">' +
         '<label for="rSearch">Referee (the client they referred)</label><input id="rSearch" placeholder="Type a name to filter">' +
         '<select id="rRef" size="6" style="margin-top:6px"></select>' +
-        '<label for="rName">Referee name in the email</label><input id="rName" placeholder="First name">' +
+        '<label for="rName">Referee name in the email</label><input id="rName" placeholder="Full name">' +
         '<div class="two"><div><label for="rAmt">Credit</label><input id="rAmt" type="number" min="1" step="1" value="' + Number(opts.default_amount || 200) + '"></div>' +
         '<div><label for="rCur">Currency</label><select id="rCur"><option' + (opts.currency === "CAD" ? " selected" : "") + '>CAD</option><option' + (opts.currency === "USD" ? " selected" : "") + ">USD</option></select></div></div>" +
         '<label class="chk"><input type="checkbox" id="rSend" checked> Send the thank-you email to ' + esc(opts.referrer.name) + " (" + esc(opts.referrer.language) + ")</label>" +
-        '<div class="acts"><button class="rbtn ghost" id="rPrev">Preview the email</button><button class="rbtn" id="rSave" disabled>Save the credit</button><button class="rbtn ghost" id="rCancel">Cancel</button></div>' +
+        '<div class="acts"><button class="rbtn ghost" id="rPrev">Preview the email</button><button class="rbtn" id="rSave">Save the credit</button><button class="rbtn ghost" id="rCancel">Cancel</button></div>' +
         '<div id="rMsg" class="rmsg"></div><div id="rPrevBox"></div></div>';
       var sel = document.getElementById("rRef"), q = document.getElementById("rSearch"), nm = document.getElementById("rName"),
           amt = document.getElementById("rAmt"), cur = document.getElementById("rCur"), send = document.getElementById("rSend"),
@@ -623,11 +627,12 @@
       function fill() {
         var f = q.value.trim().toLowerCase();
         sel.innerHTML = cands.filter(function (c) { return !f || String(c.name).toLowerCase().indexOf(f) >= 0; }).map(function (c) {
-          return '<option value="' + c.engagement_id + '" data-first="' + esc(c.first_name || "") + '">' + esc(c.name) + " &middot; " + esc(c.product || "") + " &middot; " + d8(c.created) + "</option>"; }).join("");
+          return '<option value="' + c.engagement_id + '" data-name="' + esc(niceName(c.name)) + '">' + esc(c.name) + "</option>"; }).join("");
       }
-      function dirty() { save.disabled = true; pv.innerHTML = ""; msg.textContent = ""; msg.className = "rmsg"; }
+      var previewed = false;
+      function dirty() { previewed = false; save.disabled = false; save.textContent = "Save the credit"; pv.innerHTML = ""; msg.textContent = ""; msg.className = "rmsg"; }
       fill(); q.oninput = fill;
-      sel.onchange = function () { var o = sel.options[sel.selectedIndex]; if (o) nm.value = o.getAttribute("data-first") || ""; dirty(); };
+      sel.onchange = function () { var o = sel.options[sel.selectedIndex]; if (o) nm.value = o.getAttribute("data-name") || ""; dirty(); };
       [nm, amt, cur, send].forEach(function (el) { el.oninput = dirty; el.onchange = dirty; });
       document.getElementById("rCancel").onclick = function () { box.innerHTML = ""; btn.style.display = ""; };
       function check() {
@@ -636,7 +641,7 @@
         if (!nm.value.trim()) { msg.className = "rmsg bad"; msg.textContent = "Enter the referee's name for the email."; return false; }
         return true;
       }
-      document.getElementById("rPrev").onclick = function () {
+      function preview() {
         if (!check()) return;
         msg.className = "rmsg"; msg.textContent = "Building the preview...";
         rpc("deals_referral_preview", { p_key: key(), p_engagement: d.id, p_amount: Number(amt.value), p_currency: cur.value, p_referee_name: nm.value.trim() }).then(function (m) {
@@ -644,12 +649,15 @@
           msg.className = "rmsg"; msg.innerHTML = "Where the credit goes: " + m.applied;
           pv.innerHTML = send.checked ? '<div class="rprev"><div class="sb"><b>To:</b> ' + esc(m.to_email) + "<br><b>Subject:</b> " + esc(m.subject) + '</div><iframe id="rFrame" title="Email preview"></iframe></div>' : "";
           if (send.checked) document.getElementById("rFrame").srcdoc = m.html;
-          save.disabled = false;
-          save.textContent = send.checked ? "Save the credit and send the email" : "Save the credit (no email)";
+          save.disabled = false; previewed = true;
+          save.textContent = send.checked ? "Confirm: save and send" : "Confirm: save (no email)";
+          save.scrollIntoView({ behavior: "smooth", block: "center" });
         }).catch(function (e) { msg.className = "rmsg bad"; msg.textContent = e.message; });
-      };
+      }
+      document.getElementById("rPrev").onclick = preview;
       save.onclick = function () {
         if (!check()) return;
+        if (!previewed) { preview(); return; }   // the email is always seen before it goes out
         save.disabled = true; msg.className = "rmsg"; msg.textContent = "Saving...";
         rpc("deals_referral_add", { p_key: key(), p_engagement: d.id, p_referee: sel.value, p_amount: Number(amt.value), p_currency: cur.value,
                                     p_referee_name: nm.value.trim(), p_send: send.checked, p_note: null }).then(function (r) {
