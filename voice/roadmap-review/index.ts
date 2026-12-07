@@ -223,7 +223,10 @@ Deno.serve(async (r) => {
     await logEdits();
     const note = String(body.note || "").trim();
     const newNote = note ? [req.note, "Reviewer instruction: " + note].filter(Boolean).join("\n") : req.note;
-    await sb.from("roadmap_requests").update({ status: "received", attempts: 0, error: null, note: newNote, review_note: note || req.review_note, updated_at: now() }).eq("id", id);
+    // roadmap type switch (Dec 6, 2026): CMRP or CAMA, set by hand; the generator follows roadmap_requests.program when set
+    const prog = ["CMRP", "CAMA"].includes(body.program) ? body.program : undefined;
+    await sb.from("roadmap_requests").update({ status: "received", attempts: 0, error: null, note: newNote, review_note: note || req.review_note, updated_at: now(),
+      ...(prog ? { program: prog } : {}) }).eq("id", id);
     await sb.from("roadmap_drafts").update({ json_approved: null }).eq("request_id", id);
     const gen = await fetch(URL_ + "/functions/v1/roadmap-generate", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + SERVICE }, body: JSON.stringify({ request_id: id }) });
     return json({ message: gen.ok ? "Regenerating. Back on the list in about 2 minutes." : "Queued, but the generator did not answer: " + gen.status });

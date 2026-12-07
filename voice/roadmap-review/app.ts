@@ -260,7 +260,7 @@ export const APP_JS = String.raw`/* Ascend roadmap review page. Loaded by the sh
     state.doc = clone(state.orig);
     var doc = state.doc, lang = req.language === "FR" ? "FR" : "EN";
 
-    wrap.appendChild(el("div", { class: "top" }, [el("h1", { text: req.first_name + " " + req.last_name }), el("div", {}, [el("span", { class: "pill", text: req.language }), el("span", { class: "pill", text: req.source }), el("span", { class: "pill", text: req.status })])]));
+    wrap.appendChild(el("div", { class: "top" }, [el("h1", { text: req.first_name + " " + req.last_name }), el("div", {}, [el("span", { class: "pill", text: req.language }), el("span", { class: "pill", text: req.source }), el("span", { class: "pill" + (doc.program === "CAMA" ? " amber" : ""), text: doc.program === "CAMA" ? "CAMA roadmap" : "CMRP roadmap" }), el("span", { class: "pill", text: req.status })])]));
     if (req.error) wrap.appendChild(el("div", { class: "card" }, [el("span", { class: "pill red", text: "error" }), " " + req.error]));
     if (["ready_to_export", "video_ready", "sent"].indexOf(req.status) >= 0) wrap.appendChild(deliveryCard(req));
 
@@ -271,6 +271,17 @@ export const APP_JS = String.raw`/* Ascend roadmap review page. Loaded by the sh
     var cols = el("div", { class: "cols" }), side = el("div", { class: "side" }), main = el("div");
     cols.appendChild(side); cols.appendChild(main); wrap.appendChild(cols);
     var host = wrap; wrap = side;
+
+    /* Dec 6, 2026: which roadmap the lead gets. CAMA = for a lead who already holds the CMRP. Switching regenerates the draft. */
+    (function () {
+      var cur = doc.program === "CAMA" ? "CAMA" : "CMRP", other = cur === "CAMA" ? "CMRP" : "CAMA";
+      var forced = req.program === "CMRP" || req.program === "CAMA";
+      wrap.appendChild(el("div", { class: "card" }, [el("h3", { text: "Roadmap type" }),
+        el("div", { html: "This draft is a <b>" + cur + " roadmap</b>" + (forced ? " (set by hand)." : " (chosen automatically: " + (cur === "CAMA" ? "the CMRP was found on the resume" : "no CMRP found on the resume") + ").") }),
+        el("div", { class: "msg", text: "CAMA roadmap: for a lead who already holds the CMRP (5 asset management pillars, CAMA offers). CMRP roadmap: for everyone else." }),
+        el("div", { style: "margin-top:8px" }, [el("button", { text: "Switch to " + other + " and regenerate", title: "Redoes the whole draft as a " + other + " roadmap (hand edits are discarded)",
+          onclick: function () { if (confirm("Regenerate " + req.first_name + "'s draft as a " + other + " roadmap? Your hand edits on this draft are discarded.")) act("regenerate", { program: other, note: "" }); } })])]));
+    })();
 
     wrap.appendChild(profileCard(doc.profile_summary || (d.json_generated || {}).profile_summary));
 
