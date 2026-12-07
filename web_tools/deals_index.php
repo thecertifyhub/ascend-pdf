@@ -414,9 +414,9 @@
       return '<div class="fc"><div class="hd"><div><b>Cash forecast</b><span>' + shortDate(fr.a) + " to " + shortDate(fr.b) + '</span></div>' +
         '<div class="fc-pick" id="ahead"><div class="g"><span>Rolling</span>' + seg(ROLL) + '</div><div class="g"><span>Calendar</span>' + seg(CAL) + "</div></div></div>" +
         '<div class="fc-grid">' +
-          cell("Expected", dmoney(got + sched), past ? "collected so far + still scheduled" : "scheduled payments", "big") +
-          (past ? cell("Collected so far", dmoney(got), gotN + " payments in Stripe") : "") +
-          cell("Still scheduled", dmoney(sched), schedN + " payments, pipeline excluded") +
+          // a range that starts today has nothing collected yet: Expected is the scheduled total, shown once
+          cell("Expected", dmoney(got + sched), past ? "collected so far + still scheduled" : schedN + " scheduled payments, pipeline excluded", "big") +
+          (past ? cell("Collected so far", dmoney(got), gotN + " payments in Stripe") + cell("Still scheduled", dmoney(sched), schedN + " payments, pipeline excluded") : "") +
           cell("Uncertain", dmoney(unsure), unsureN + " first installments of new clients", unsureN ? "red" : "") +
           (lateN ? cell("Late in this range", dmoney(late), lateN + " overdue payments, not in Expected", "red") : "") +
         "</div></div>";
