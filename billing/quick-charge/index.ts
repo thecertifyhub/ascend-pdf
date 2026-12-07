@@ -141,6 +141,29 @@ async function onCompleted(s: any) {
     }
     return;
   }
+  // Client confirmation with the Stripe receipt (Dec 7, 2026), same wording as the billing payment confirmation
+  try {
+    const fr = row.lang === "FR", n = Number(row.amount), cur = String(row.currency ?? "CAD").toUpperCase();
+    const amt = fr ? n.toLocaleString("fr-CA", { minimumFractionDigits: n % 1 ? 2 : 0 }) + " $" + (cur === "USD" ? " US" : "")
+                   : "$" + n.toLocaleString("en-CA", { minimumFractionDigits: n % 1 ? 2 : 0 }) + " " + cur;
+    const label = row.product && row.product !== "OTHER" && PRODUCTS[row.product] ? " (" + PRODUCTS[row.product][fr ? "FR" : "EN"] + ")" : "";
+    let receipt: string | null = null;
+    const chId = typeof pi.latest_charge === "string" ? pi.latest_charge : pi.latest_charge?.id;
+    if (chId) { try { receipt = (await stripe("charges/" + chId)).receipt_url ?? null; } catch (_) { /* sent without the button */ } }
+    const { data: sigHtml } = await sb.rpc("email_sig_html", { p_lang: fr ? "FR" : "EN", p_cta: true });
+    const first = String(row.name ?? "").trim().split(/\s+/)[0] ?? "";
+    const btn = receipt ? '<p style="margin:22px 0"><a href="' + receipt + '" style="background:#245741;color:#fff;padding:12px 26px;border-radius:6px;text-decoration:none;font-weight:bold">'
+      + (fr ? "Télécharger le reçu" : "Download receipt") + "</a></p>" : "";
+    await sb.from("cadence_outbox").insert({
+      program: "BILLING", type: "quick_charge_receipt", to_email: row.email, bcc: [], lead_email: row.email,
+      subject: fr ? "Confirmation de paiement" : "Payment confirmation",
+      html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:640px">'
+        + (fr ? "<p>Bonjour " + first + ",</p><p>Nous confirmons la réception de votre paiement de <strong>" + amt + "</strong>" + label + ".</p>" + btn + "<p>Merci de votre confiance.</p><p>Cordialement,<br><br>"
+              : "<p>Hi " + first + ",</p><p>We confirm that we have received your payment of <strong>" + amt + "</strong>" + label + ".</p>" + btn + "<p>Thank you for your trust.</p><p>Best regards,<br><br>")
+        + (sigHtml ?? "") + "</p></div>",
+      send_date: new Date().toISOString().slice(0, 10), scheduled_for: new Date().toISOString(),
+    });
+  } catch (e) { console.error("quick charge receipt email", e); }
   await sb.from("cadence_outbox").insert({
     program: "BILLING", type: "quick_charge_paid", to_email: "info@thecertifyhub.com", bcc: [],
     lead_email: row.email,
