@@ -51,6 +51,15 @@
   .kpi .l { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; font-weight:600; }
   .kpi .v { font-family:'Fraunces', Georgia, serif; font-size:23px; margin-top:4px; font-variant-numeric:tabular-nums; }
   .kpi .s { font-size:12.5px; color:var(--body); margin-top:3px; }
+  .kpi .s.exact { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+  .ck { border-radius:10px; padding:11px 15px; margin:0 0 14px; font-size:13.5px; border:1px solid var(--line); background:var(--white); }
+  .ck-ok { border-color:#b9d6c4; background:#eef6f1; color:var(--green); }
+  .ck-off { color:var(--muted); }
+  .ck-bad { border-color:#efc6b3; background:var(--overdue-pale); }
+  .ck summary { cursor:pointer; color:#8a3a14; }
+  .ck .why { color:var(--muted); margin-left:8px; font-size:12.5px; }
+  .ck h4 { margin:12px 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); }
+  .ck ul { margin:0 0 0 18px; } .ck li { margin:3px 0; color:var(--ink); } .ck .when { color:var(--muted); font-size:12.5px; }
   .kpi.warn .v { color:var(--overdue); }
   .delta { font-weight:700; }
   .delta.up { color:var(--green); } .delta.down { color:var(--overdue); }
@@ -142,7 +151,7 @@
   var ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpibmNzaWdhbGJ0ZndreHBnd3NvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyMDUxODcsImV4cCI6MjA5Mjc4MTE4N30.KML-1uKz7J0YYy0Z3Y8VHZhcrPRd9AR8PqdqbUaP9LY";
   var KEY_STORE = "dbKey", PREF = "dbPrefs", FX_STORE = "dbFx", FX_FALLBACK = 1.39;
   var app = document.getElementById("app");
-  var deals = [], ledger = [], ledgerSynced = null, fx = { rate: FX_FALLBACK, date: null, live: false };
+  var deals = [], ledger = [], ledgerSynced = null, checks = null, ledgerMissing = null, fx = { rate: FX_FALLBACK, date: null, live: false };
   var view = { q: "", chip: "all", billing: "all", sort: "date", dir: -1, preset: "all", from: "", to: "", disp: "CAD", ahead: "1m" };
   var ROLL = [["7d", "7D"], ["1m", "1M"], ["3m", "3M"], ["6m", "6M"], ["1y", "1Y"]];
   var CAL = [["tm", "This month"], ["rm", "Rest of month"], ["nm", "Next month"], ["tq", "This quarter"], ["rq", "Rest of quarter"], ["nq", "Next quarter"]];
@@ -265,10 +274,13 @@
         .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.message || ("Error " + r.status)); return j; }); }),
       loadFx(),
       fetch(SB + "/rest/v1/rpc/deals_ledger", { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify({ p_key: k }) })
+        .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+      // Dec 6, 2026: reconciliation of Stripe money with the deal schedules
+      fetch(SB + "/rest/v1/rpc/deals_checks", { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify({ p_key: k }) })
         .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
     ]).then(function (res) { deals = res[0] || [];
-      var L = res[2] || {}; ledgerSynced = L.synced || null;
-      ledger = (L.rows || []).map(function (r) { return { date: r[0], amount: Number(r[1]), currency: r[2], email: r[3] || "", kind: r[4] }; });
+      var L = res[2] || {}; ledgerSynced = L.synced || null; ledgerMissing = L.missing || null; checks = res[3];
+      ledger = (L.rows || []).map(function (r) { return { date: r[0], amount: Number(r[1]), currency: r[2], email: r[3] || "", kind: r[4], fee: r[5] == null ? null : Number(r[5]) }; });
       emailMarket = {}; deals.forEach(function (d) { if (d.email && d.market) emailMarket[String(d.email).toLowerCase()] = d.market; }); document.getElementById("stamp").textContent = "Read only. Updated " + new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) + (ledgerSynced ? ", Stripe synced " + new Date(ledgerSynced).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) : ". Stripe not synced yet"); render(); })
       .catch(function (e) { if (/not authorised/i.test(e.message)) { try { localStorage.removeItem(KEY_STORE); } catch (x) {} return gate("This key is not valid. Enter the current key."); }
         app.innerHTML = '<div class="empty">Could not load the deals: ' + esc(e.message) + '. <a href="#" id="retry">Retry</a></div>';
@@ -277,14 +289,17 @@
 
   // ---- numbers for a period ----
   function stats(p) {
-    var s = { sales: 0, salesN: 0, collected: 0, collectedN: 0, pipe: 0, pipeN: 0, pipeSigned: 0 };
+    var s = { sales: 0, salesN: 0, collected: 0, collectedN: 0, pipe: 0, pipeN: 0, pipeSigned: 0, nat: {}, fees: 0, feesKnown: true };
     deals.forEach(function (d) {
       if (d.status === "cancelled") return;
       var sd = saleDate(d);
       if (sd && inP(sd, p)) { s.sales += conv(d.total, d.currency); s.salesN++; }
       if (!sd && inP(toTO(d.created_at), p)) { s.pipe += conv(d.total, d.currency); s.pipeN++; if (d.stage === "committed") s.pipeSigned++; }
     });
-    ledger.forEach(function (x) { if (inP(x.date, p)) { s.collected += conv(x.amount, x.currency); if (x.kind === "charge") s.collectedN++; } });
+    ledger.forEach(function (x) { if (inP(x.date, p)) { s.collected += conv(x.amount, x.currency); if (x.kind === "charge") s.collectedN++;
+      // exact amounts as Stripe holds them (no conversion), and Stripe fees
+      s.nat[x.currency] = Math.round(((s.nat[x.currency] || 0) + x.amount) * 100) / 100;
+      if (x.fee == null) s.feesKnown = false; else s.fees += conv(x.fee, x.currency); } });
     return s;
   }
   var MARKETS = [["Canada", "#245741"], ["United States", "#4f7fb0"], ["Africa & international", "#c9a24a"]];
@@ -406,6 +421,18 @@
         if (r.due >= fr.a && r.due < t && r.due <= fr.b) { late += conv(r.amount, d.currency); lateN++; } });
       if (d.overdue) overN++; });
     function cnt(fn) { return base.filter(fn).length; }
+    function checksPanel() {
+      if (!checks) return '<div class="ck ck-off">Checks could not be loaded. Reload the page.</div>';
+      var all = checks.issues || [], from = d8(checks.from);
+      if (!all.length) return '<div class="ck ck-ok"><b>All checks pass.</b> Every Stripe payment since ' + from + " is on a deal schedule, every paid row has its Stripe payment, and every deal adds up.</div>";
+      var cash = all.filter(function (x) { return x.sev === 1; }), round = all.filter(function (x) { return x.sev !== 1; });
+      function list(xs) { return "<ul>" + xs.map(function (x) { return "<li><b>" + esc(x.who || x.email) + "</b>" + (x.d ? ' <span class="when">' + d8(x.d) + "</span>" : "") + ": " + esc(x.msg) + "</li>"; }).join("") + "</ul>"; }
+      return '<details class="ck ck-bad"' + (view.ckOpen ? " open" : "") + ' id="ck"><summary><b>' + all.length + " check" + (all.length > 1 ? "s" : "") + " to fix</b>: " +
+        (cash.length ? cash.length + " on money received" : "") + (cash.length && round.length ? ", " : "") + (round.length ? round.length + " on amounts and deal values" : "") +
+        '<span class="why">Stripe payments since ' + from + " compared with the deal schedules</span></summary>" +
+        (cash.length ? "<h4>Money received</h4>" + list(cash) : "") + (round.length ? "<h4>Amounts and deal values</h4>" + list(round) : "") +
+        (ledgerMissing && ledgerMissing.length ? '<p class="when">Not checked yet: lost disputes (the Stripe key needs ' + esc(ledgerMissing.join(", ")) + ").</p>" : "") + "</details>";
+    }
     function forecastPanel() {
       var got = 0, gotN = 0, past = fr.a < t;
       if (past) ledger.forEach(function (x) { if (x.date >= fr.a && x.date <= t && x.date <= fr.b) { got += conv(x.amount, x.currency); if (x.kind === "charge") gotN++; } });
@@ -452,10 +479,12 @@
       '<div class="seg" id="disp"><button data-c="CAD"' + (view.disp === "CAD" ? ' class="on"' : "") + '>CAD</button><button data-c="USD"' + (view.disp === "USD" ? ' class="on"' : "") + ">USD</button></div></div>" +
       '<div class="kpis">' +
         '<div class="kpi"><div class="l">Sales</div><div class="v">' + dmoney(s.sales) + '</div><div class="s">' + s.salesN + " deal(s)" + (sp ? delta(s.sales, sp.sales) + vs : "") + "</div></div>" +
-        '<div class="kpi"><div class="l">Collected</div><div class="v">' + dmoney(s.collected) + '</div><div class="s">' + s.collectedN + " payment(s)" + (sp ? delta(s.collected, sp.collected) + vs : "") + "</div></div>" +
+        '<div class="kpi"><div class="l">Collected</div><div class="v">' + dmoney(s.collected) + '</div><div class="s">' + s.collectedN + " payment(s)" + (sp ? delta(s.collected, sp.collected) + vs : "") + "</div>" +
+          '<div class="s exact">' + (Object.keys(s.nat).sort().map(function (c) { return money(s.nat[c], c); }).join(" + ") || "Nothing received") + " in Stripe</div>" +
+          (s.collectedN && s.feesKnown ? '<div class="s exact">Stripe fees ' + money(s.fees, view.disp) + ", net " + money(s.collected - s.fees, view.disp) + "</div>" : "") + "</div>" +
         '<div class="kpi"><div class="l">Pipeline</div><div class="v">' + dmoney(s.pipe) + '</div><div class="s">' + s.pipeN + " deal(s) not yet a sale" + (s.pipeSigned ? ", " + s.pipeSigned + " signed with no payment yet" : "") + "</div></div>" +
         (overN ? '<div class="kpi warn"><div class="l">Overdue</div><div class="v">' + dmoney(overAmt) + '</div><div class="s">' + overN + " deal(s)</div></div>" : "") +
-      "</div>" + forecastPanel() + marketsPanel(p) +
+      "</div>" + checksPanel() + forecastPanel() + marketsPanel(p) +
       '<div class="chart"><div class="hd"><b>Sales and collected by month, in ' + view.disp + '</b><div class="legend"><span><i style="background:#c9b98f"></i>Sales</span><span><i style="background:#245741"></i>Collected</span></div></div>' + chart(p) + "</div>" +
       '<div class="bar"><input type="search" id="q" placeholder="Search a name, email or program" value="' + esc(view.q) + '">' +
       '<select id="bill"><option value="all">All billing</option>' + bills.map(function (b) { return "<option" + (view.billing === b ? " selected" : "") + ">" + esc(b) + "</option>"; }).join("") + "</select></div>" +
@@ -466,6 +495,7 @@
       "</table></div>" +
       '<p class="note">Collected: money actually received in Stripe in the period (charges, less refunds), read from Stripe every 30 minutes; payments made outside Stripe are not counted. Pipeline: deals entered in the period that are not yet a sale. Sales: a deal counts on the date it has both a signed agreement and its first payment received in Stripe, at full value (deals entered before the e-signature go-live count as signed once paid). Cash forecast: for the range you pick (rolling ranges start today, calendar ranges are whole months or quarters), money already collected in Stripe in the range plus unpaid payments still scheduled in it, on every deal except the pipeline (no payment and no signature); until a new client pays his first installment (a deposit does not count), the payments up to and including it are flagged as uncertain; upgrades and upsells from clients who have already paid installments in Stripe are not. Overdue: every open deal, counted from today. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
 
+    var ck = document.getElementById("ck"); if (ck) ck.addEventListener("toggle", function () { view.ckOpen = ck.open; });
     app.querySelectorAll("#presets button").forEach(function (b) { b.onclick = function () { view.preset = b.getAttribute("data-p");
       if (view.preset === "range" && !view.from) { view.from = todayISO().slice(0, 8) + "01"; view.to = todayISO(); } savePrefs(); render(); }; });
     var f = document.getElementById("from"), tto = document.getElementById("to");
