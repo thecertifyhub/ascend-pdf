@@ -99,7 +99,14 @@ async function chargeIdFor(row: any) {
     if (row.stripe_invoice_id) { const inv = await stripe("invoices/" + row.stripe_invoice_id); return { charge: inv.charge ?? null, url: inv.hosted_invoice_url ?? null }; }
     if (row.quick_charge_id) {
       const { data: q } = await sb.from("quick_charges").select("payment_intent").eq("id", row.quick_charge_id).single();
-      if (q?.payment_intent) { const pi = await stripe("payment_intents/" + q.payment_intent); return { charge: pi.latest_charge ?? null, url: null }; }
+      if (q?.payment_intent) {
+        // Paid through a pay link (Checkout): no Stripe invoice, so the receipt is the charge's receipt page (Dec 7, 2026).
+        const pi = await stripe("payment_intents/" + q.payment_intent);
+        const chId = typeof pi.latest_charge === "string" ? pi.latest_charge : pi.latest_charge?.id ?? null;
+        let url: string | null = null;
+        if (chId) { try { const ch = await stripe("charges/" + chId); url = ch.receipt_url ?? null; } catch (_) { /* email goes without the button */ } }
+        return { charge: chId, url };
+      }
     }
   } catch (_) { /* recorded later by the catch-up */ }
   return { charge: null, url: null };
