@@ -109,6 +109,23 @@ Deno.serve(async (req) => {
         replaced_previous: info.existing_request && info.existing_request !== rid ? info.existing_request : null,
         pages: pr.headers.get("X-Pages") });
     }
+    // Read-only checks of a sent request (Dec 7, 2026): its fields, and the signed PDF (base64).
+    if (b.action === "inspect" && b.request_id) {
+      const token = await accessToken();
+      const r = await fetch(SIGN + "/requests/" + encodeURIComponent(String(b.request_id)), { headers: { Authorization: "Zoho-oauthtoken " + token } });
+      const j = await r.json();
+      const acts = (j.requests?.actions ?? []).map((a: any) => ({ name: a.recipient_name, email: a.recipient_email, status: a.action_status,
+        signed: a.signed_time ?? null, fields: (a.fields ?? []).map((f: any) => ({ type: f.field_type_name, label: f.field_label, mandatory: f.is_mandatory,
+          page: f.page_no, x: f.x_coord, y: f.y_coord, w: f.abs_width, h: f.abs_height, value: f.field_value ?? null, font: f.text_property ?? null })) }));
+      return json({ status: j.requests?.request_status, actions: acts });
+    }
+    if (b.action === "pdf" && b.request_id) {
+      const token = await accessToken();
+      const r = await fetch(SIGN + "/requests/" + encodeURIComponent(String(b.request_id)) + "/pdf", { headers: { Authorization: "Zoho-oauthtoken " + token } });
+      const buf = new Uint8Array(await r.arrayBuffer());
+      let s = ""; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      return json({ status: r.status, type: r.headers.get("content-type"), b64: btoa(s) });
+    }
     return json({ error: "unknown action" }, 400);
   } catch (e) {
     console.error(e);
