@@ -5,6 +5,9 @@
 // POST {"action":"sync", secret, full?}   full=true reads the whole Stripe history; otherwise the last 3 days
 //                                         before the previous sync (pg_cron every 30 minutes, stripe_ledger_kick()).
 // secret = pr_settings.engine_secret. Stripe key: STRIPE_SECRET_KEY.
+// Dec 6, 2026 (Deals is the money source of truth): each charge and refund also carries its Stripe fee and net (from its
+// balance transaction, needs Balance read on the key), and lost disputes come in as negatives (needs Disputes read).
+// When the key lacks one of those permissions, the sync still runs and last_result says what is missing.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -43,7 +46,15 @@ async function sync(full: boolean) {
   const base: Record<string, string> = { limit: "100" };
   if (since) base["created[gte]"] = String(since);
 
-  const charges = await listAll("charges", base, [["expand[]", "data.customer"]]);
+  const missing: string[] = [];
+  let charges: any[];
+  try { charges = await listAll("charges", base, [["expand[]", "data.customer"], ["expand[]", "data.balance_transaction"]]); }
+  catch (e) {
+    if (!/permission|balance/i.test(String((e as Error).message))) throw e;
+    missing.push("Balance read (fees)");
+    charges = await listAll("charges", base, [["expand[]", "data.customer"]]);
+  }
+  const bt = (x: any) => (x && typeof x === "object" ? x : null);
   const rows: any[] = [];
   for (const c of charges) {
     if (c.status !== "succeeded" || !c.paid || !c.livemode) continue;
@@ -53,11 +64,19 @@ async function sync(full: boolean) {
       customer_id: cust?.id ?? (typeof c.customer === "string" ? c.customer : null),
       email: (cust?.email ?? c.billing_details?.email ?? c.receipt_email ?? null)?.toLowerCase() ?? null,
       name: cust?.name ?? c.billing_details?.name ?? null, description: c.description ?? null, charge_id: c.id,
+      // fee and net in the currency the money was settled in (CAD or USD for this account)
+      fee: bt(c.balance_transaction) ? major(c.balance_transaction.fee) : null, net: bt(c.balance_transaction) ? major(c.balance_transaction.net) : null,
+      settle_currency: bt(c.balance_transaction) ? String(c.balance_transaction.currency).toUpperCase() : null,
       synced_at: new Date().toISOString(),
     });
   }
 
-  const refunds = await listAll("refunds", base, [["expand[]", "data.charge"]]);
+  let refunds: any[];
+  try { refunds = await listAll("refunds", base, [["expand[]", "data.charge"], ["expand[]", "data.balance_transaction"]]); }
+  catch (e) {
+    if (!/permission|balance/i.test(String((e as Error).message))) throw e;
+    refunds = await listAll("refunds", base, [["expand[]", "data.charge"]]);
+  }
   for (const f of refunds) {
     if (f.status !== "succeeded") continue;
     const ch = f.charge && typeof f.charge === "object" ? f.charge : null;
@@ -67,7 +86,27 @@ async function sync(full: boolean) {
       customer_id: typeof ch?.customer === "string" ? ch.customer : (ch?.customer?.id ?? null),
       email: (ch?.billing_details?.email ?? ch?.receipt_email ?? null)?.toLowerCase() ?? null,
       name: ch?.billing_details?.name ?? null, description: "Refund" + (ch?.description ? ": " + ch.description : ""),
-      charge_id: ch?.id ?? (typeof f.charge === "string" ? f.charge : null), synced_at: new Date().toISOString(),
+      charge_id: ch?.id ?? (typeof f.charge === "string" ? f.charge : null),
+      fee: bt(f.balance_transaction) ? major(f.balance_transaction.fee) : null, net: bt(f.balance_transaction) ? major(f.balance_transaction.net) : null,
+      settle_currency: bt(f.balance_transaction) ? String(f.balance_transaction.currency).toUpperCase() : null,
+      synced_at: new Date().toISOString(),
+    });
+  }
+
+  // lost disputes: the money (and the dispute fee) leaves the account
+  let disputes: any[] = [];
+  try { disputes = await listAll("disputes", base, [["expand[]", "data.charge"]]); }
+  catch (e) { if (!/permission/i.test(String((e as Error).message))) throw e; missing.push("Disputes read"); }
+  for (const d of disputes) {
+    if (d.status !== "lost" || !d.livemode) continue;
+    const ch = d.charge && typeof d.charge === "object" ? d.charge : null;
+    rows.push({
+      id: d.id, kind: "dispute", occurred_at: iso(d.created), amount: -major(d.amount), currency: String(d.currency).toUpperCase(),
+      customer_id: typeof ch?.customer === "string" ? ch.customer : (ch?.customer?.id ?? null),
+      email: (ch?.billing_details?.email ?? ch?.receipt_email ?? null)?.toLowerCase() ?? null,
+      name: ch?.billing_details?.name ?? null, description: "Lost dispute" + (ch?.description ? ": " + ch.description : ""),
+      charge_id: ch?.id ?? (typeof d.charge === "string" ? d.charge : null), fee: null, net: null, settle_currency: null,
+      synced_at: new Date().toISOString(),
     });
   }
 
@@ -75,7 +114,7 @@ async function sync(full: boolean) {
     const { error } = await sb.from("stripe_ledger").upsert(rows.slice(i, i + 500), { onConflict: "id" });
     if (error) throw new Error(error.message);
   }
-  const result = { full, charges: charges.length, refunds: refunds.length, stored: rows.length };
+  const result = { full, charges: charges.length, refunds: refunds.length, disputes: disputes.length, stored: rows.length, ...(missing.length ? { missing_permissions: missing } : {}) };
   await sb.from("stripe_ledger_state").update({ last_sync: new Date().toISOString(), last_result: result }).eq("id", 1);
   return result;
 }
