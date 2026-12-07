@@ -423,10 +423,10 @@
     function checksPanel() {
       if (!checks) return '<div class="ck ck-off">Checks could not be loaded. Reload the page.</div>';
       var all = checks.issues || [], from = d8(checks.from);
-      if (!all.length) return '<div class="ck ck-ok"><b>All checks pass.</b> For every client, the money received in Stripe equals what the deals show as paid, and every deal adds up.</div>";
+      if (!all.length) return '<div class="ck ck-ok"><b>All checks pass.</b> For every client, the money received in Stripe equals what the deals show as paid, and every deal adds up.</div>';
       var cash = all.filter(function (x) { return x.sev === 1; }), round = all.filter(function (x) { return x.sev !== 1; });
       function list(xs) { return "<ul>" + xs.map(function (x) { return "<li><b>" + esc(x.who || x.email) + "</b>" + (x.d ? ' <span class="when">' + d8(x.d) + "</span>" : "") + ": " + esc(x.msg) + "</li>"; }).join("") + "</ul>"; }
-      return '<details class="ck ck-bad"' + (view.ckOpen ? " open" : "") + ' id="ck"><summary><b>Checks</b>: " +
+      return '<details class="ck ck-bad"' + (view.ckOpen ? " open" : "") + ' id="ck"><summary><b>Checks</b>: ' +
         (cash.length ? cash.length + " to fix" : "") + (cash.length && round.length ? ", " : "") + (round.length ? round.length + " under 5 $ (rounding)" : "") +
         '<span class="why">Per client: money received in Stripe against what the deals show as paid, and each deal value against its schedule</span></summary>' +
         (cash.length ? "<h4>To fix</h4>" + list(cash) : "") + (round.length ? "<h4>Under 5 $ (rounding)</h4>" + list(round) : "") +
