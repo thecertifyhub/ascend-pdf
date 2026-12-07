@@ -52,6 +52,8 @@
   .kpi .v { font-family:'Fraunces', Georgia, serif; font-size:23px; margin-top:4px; font-variant-numeric:tabular-nums; }
   .kpi .s { font-size:12.5px; color:var(--body); margin-top:3px; }
   .kpi .s.exact { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+  .fc-c .net { margin-top:8px; font-weight:600; color:var(--green); font-variant-numeric:tabular-nums; }
+  .fc-c .net span { font-weight:400; color:var(--muted); font-size:12px; }
   .ck { border-radius:10px; padding:11px 15px; margin:0 0 14px; font-size:13.5px; border:1px solid var(--line); background:var(--white); }
   .ck-ok { border-color:#b9d6c4; background:#eef6f1; color:var(--green); }
   .ck-off { color:var(--muted); }
@@ -288,6 +290,12 @@
   }
 
   // ---- numbers for a period ----
+  // Dec 6, 2026: your average Stripe cost (fees / gross) over the last 180 days of charges, for the net estimates of the forecast
+  function feeRate() {
+    var since = new Date(Date.now() - 180 * 86400000).toISOString().slice(0, 10), g = 0, f = 0;
+    ledger.forEach(function (x) { if (x.kind === "charge" && x.fee != null && x.date >= since) { g += conv(x.amount, x.currency); f += conv(x.fee, x.currency); } });
+    return g > 0 ? f / g : 0.032;
+  }
   function stats(p) {
     var s = { sales: 0, salesN: 0, collected: 0, collectedN: 0, pipe: 0, pipeN: 0, pipeSigned: 0, nat: {}, fees: 0, feesKnown: true };
     deals.forEach(function (d) {
@@ -434,15 +442,16 @@
         (ledgerMissing && ledgerMissing.length ? '<p class="when">Not checked yet: lost disputes (the Stripe key needs ' + esc(ledgerMissing.join(", ")) + ").</p>" : "") + "</details>";
     }
     function forecastPanel() {
-      var got = 0, gotN = 0, past = fr.a < t;
-      if (past) ledger.forEach(function (x) { if (x.date >= fr.a && x.date <= t && x.date <= fr.b) { got += conv(x.amount, x.currency); if (x.kind === "charge") gotN++; } });
+      var got = 0, gotN = 0, gotFee = 0, past = fr.a < t, rate = feeRate();
+      if (past) ledger.forEach(function (x) { if (x.date >= fr.a && x.date <= t && x.date <= fr.b) { got += conv(x.amount, x.currency); gotFee += conv(x.fee || 0, x.currency); if (x.kind === "charge") gotN++; } });
+      var netEst = '<div class="net">Net est. ' + dmoney(got - gotFee + sched * (1 - rate)) + ' <span>after Stripe fees (your average ' + (rate * 100).toFixed(1) + "%" + (past ? ", actual on money already in" : "") + ")</span></div>";
       function seg(list) { return '<div class="seg mini">' + list.map(function (x) { return '<button data-a="' + x[0] + '"' + (view.ahead === x[0] ? ' class="on"' : "") + ">" + x[1] + "</button>"; }).join("") + "</div>"; }
       function cell(label, val, sub, cls) { return '<div class="fc-c' + (cls ? " " + cls : "") + '"><div class="l">' + label + '</div><div class="v">' + val + '</div><div class="s">' + sub + "</div></div>"; }
       return '<div class="fc"><div class="hd"><div><b>Cash forecast</b><span>' + shortDate(fr.a) + " to " + shortDate(fr.b) + '</span></div>' +
         '<div class="fc-pick" id="ahead"><div class="g"><span>Rolling</span>' + seg(ROLL) + '</div><div class="g"><span>Calendar</span>' + seg(CAL) + "</div></div></div>" +
         '<div class="fc-grid">' +
           // a range that starts today has nothing collected yet: Expected is the scheduled total, shown once
-          cell("Expected", dmoney(got + sched), past ? "collected so far + still scheduled" : schedN + " scheduled payments, pipeline excluded", "big") +
+          cell("Expected, gross", dmoney(got + sched), (past ? "collected so far + still scheduled" : schedN + " scheduled payments, pipeline excluded") + netEst, "big") +
           (past ? cell("Collected so far", dmoney(got), gotN + " payments in Stripe") + cell("Still scheduled", dmoney(sched), schedN + " payments, pipeline excluded") : "") +
           cell("Uncertain", dmoney(unsure), unsureN + " first installments of new clients", unsureN ? "red" : "") +
           (lateN ? cell("Late in this range", dmoney(late), lateN + " overdue payments, not in Expected", "red") : "") +
@@ -479,9 +488,10 @@
       '<div class="seg" id="disp"><button data-c="CAD"' + (view.disp === "CAD" ? ' class="on"' : "") + '>CAD</button><button data-c="USD"' + (view.disp === "USD" ? ' class="on"' : "") + ">USD</button></div></div>" +
       '<div class="kpis">' +
         '<div class="kpi"><div class="l">Sales</div><div class="v">' + dmoney(s.sales) + '</div><div class="s">' + s.salesN + " deal(s)" + (sp ? delta(s.sales, sp.sales) + vs : "") + "</div></div>" +
-        '<div class="kpi"><div class="l">Collected</div><div class="v">' + dmoney(s.collected) + '</div><div class="s">' + s.collectedN + " payment(s)" + (sp ? delta(s.collected, sp.collected) + vs : "") + "</div>" +
-          '<div class="s exact">' + (Object.keys(s.nat).sort().map(function (c) { return money(s.nat[c], c); }).join(" + ") || "Nothing received") + " in Stripe</div>" +
-          (s.collectedN && s.feesKnown ? '<div class="s exact">Stripe fees ' + money(s.fees, view.disp) + ", net " + money(s.collected - s.fees, view.disp) + "</div>" : "") + "</div>" +
+        '<div class="kpi"><div class="l">Collected, gross</div><div class="v">' + dmoney(s.collected) + '</div><div class="s">' + s.collectedN + " payment(s)" + (sp ? delta(s.collected, sp.collected) + vs : "") + "</div>" +
+          '<div class="s exact">' + (Object.keys(s.nat).sort().map(function (c) { return money(s.nat[c], c); }).join(" + ") || "Nothing received") + " in Stripe</div></div>" +
+        '<div class="kpi"><div class="l">Collected, net</div><div class="v">' + (s.feesKnown ? dmoney(s.collected - s.fees) : "-") + '</div><div class="s">' +
+          (s.feesKnown ? "What reaches your bank, after " + money(s.fees, view.disp) + " of Stripe fees" : "Stripe fees not read yet") + "</div></div>" +
         '<div class="kpi"><div class="l">Pipeline</div><div class="v">' + dmoney(s.pipe) + '</div><div class="s">' + s.pipeN + " deal(s) not yet a sale" + (s.pipeSigned ? ", " + s.pipeSigned + " signed with no payment yet" : "") + "</div></div>" +
         (overN ? '<div class="kpi warn"><div class="l">Overdue</div><div class="v">' + dmoney(overAmt) + '</div><div class="s">' + overN + " deal(s)</div></div>" : "") +
       "</div>" + checksPanel() + forecastPanel() + marketsPanel(p) +
@@ -493,7 +503,7 @@
       (rows || '<tr><td colspan="8" class="empty">No deal in this period.</td></tr>') + "</tbody>" +
       (list.length ? '<tfoot><tr><td colspan="3">' + list.length + " deal(s), in " + view.disp + '</td><td class="num money">' + dmoney(tt) + '</td><td class="num money">' + dmoney(tp) + '</td><td class="num money">' + dmoney(to) + "</td><td colspan=\"2\"></td></tr></tfoot>" : "") +
       "</table></div>" +
-      '<p class="note">Collected: money actually received in Stripe in the period (charges, less refunds), read from Stripe every 30 minutes; payments made outside Stripe are not counted. Pipeline: deals entered in the period that are not yet a sale. Sales: a deal counts on the date it has both a signed agreement and its first payment received in Stripe, at full value (deals entered before the e-signature go-live count as signed once paid). Cash forecast: for the range you pick (rolling ranges start today, calendar ranges are whole months or quarters), money already collected in Stripe in the range plus unpaid payments still scheduled in it, on every deal except the pipeline (no payment and no signature); until a new client pays his first installment (a deposit does not count), the payments up to and including it are flagged as uncertain; upgrades and upsells from clients who have already paid installments in Stripe are not. Overdue: every open deal, counted from today. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
+      '<p class="note">Collected, gross: money actually received in Stripe in the period (charges, less refunds), read from Stripe every 30 minutes, days counted in Toronto time; payments made outside Stripe are not counted. Collected, net: gross less the Stripe fees on those payments, what reaches your bank. Net est. in the forecast: scheduled payments less your average Stripe cost over the last 180 days. Pipeline: deals entered in the period that are not yet a sale. Sales: a deal counts on the date it has both a signed agreement and its first payment received in Stripe, at full value (deals entered before the e-signature go-live count as signed once paid). Cash forecast: for the range you pick (rolling ranges start today, calendar ranges are whole months or quarters), money already collected in Stripe in the range plus unpaid payments still scheduled in it, on every deal except the pipeline (no payment and no signature); until a new client pays his first installment (a deposit does not count), the payments up to and including it are flagged as uncertain; upgrades and upsells from clients who have already paid installments in Stripe are not. Overdue: every open deal, counted from today. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
 
     var ck = document.getElementById("ck"); if (ck) ck.addEventListener("toggle", function () { view.ckOpen = ck.open; });
     app.querySelectorAll("#presets button").forEach(function (b) { b.onclick = function () { view.preset = b.getAttribute("data-p");
