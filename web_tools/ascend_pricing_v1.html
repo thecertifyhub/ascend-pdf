@@ -60,11 +60,12 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 </div>
 <script>
 {
-// Prices: roadmap_prices (Supabase). guided and two_certs are the discounted prices; the list price adds the 500 roadmap discount.
+// Prices: guided from roadmap_prices (the list price adds the 500 roadmap discount). Two certifications: the Certification
+// Pathways sheets (Dec 8, 2026): bundle price, deposit always applies, then 9 monthly payments, complete within 12 months.
 const P={
- CA:{cur:"CAD",guided:3900,two:7000,corp:5400,n:6,freq:"biweekly"},
- US:{cur:"USD",guided:3300,two:5900,corp:null,n:6,freq:"biweekly"},
- AF:{cur:"USD",guided:2800,two:5000,corp:null,n:4,freq:"monthly"}
+ CA:{cur:"CAD",guided:3900,two:7000,twoDep:1500,corp:5400,n:6,freq:"biweekly"},
+ US:{cur:"USD",guided:3300,two:6000,twoDep:1400,corp:null,n:6,freq:"biweekly"},
+ AF:{cur:"USD",guided:2800,two:5000,twoDep:1100,corp:null,n:4,freq:"monthly"}
 };
 const DIS=500,DEP=200,TWO_N=9;
 let lang="EN",reg="CA";
@@ -74,7 +75,9 @@ const T={
  EN:{title:"Pricing and payment structure",today:"Today",reg:{CA:"Canada",US:"United States",AF:"Africa"},
   indivH:"Individual",
   gd:"Full guided program",gdD:["Weekly 1-on-1 coaching","Exam fee included","Resume and LinkedIn analysis","Pass guarantee"],
-  tc:"Two certifications",tcD:["Everything in the guided program","A second certification to go further","Done-for-you resume and LinkedIn rewrite"],
+  tc:"Two certifications",tcSub:"Pick any two among CMRP, CAMA and PMP, in any order.",tcPer:"{p} per certification, versus {i} each on their own",tcSave:"Save {s}",
+  tcDep:"Deposit to start",tcMon:"Then monthly",tcIn:"Complete within",tcMonths:"12 months",
+  tcFree:"Included free: Resume & LinkedIn repositioning, a {v} service, at no cost with the bundle.",tcExam:"Each certification keeps its pass guarantee. Exam registration fees are not included in the bundle.",
   rec:"Recommended",withd:"with your roadmap discount",listL:"list price",
   startH:"How to start",
   fullH:"Full price",fullP:"{n} installments. Exam fee included.",
@@ -93,13 +96,14 @@ const T={
   corpYes:"If your employer approves: your {d} is refunded to you, or credited to the company invoice. Your choice.",
   corpNo:"If approval does not come through: you are enrolled at the individual rate, with every deposit benefit above.",
   either:"Either way, the {d} works for you.",
-  twoRef:"Two certifications, for your reference: {d} deposit, then the balance of {b} spread over {n} monthly payments of {i}.",
   copy:"Copy quote",copied:"Copied",
-  note:"Wording from the live roadmap page; prices from the roadmap price table. Payments are rounded up to the dollar, as on the roadmap. The two-certification payment plan is not shown on the roadmap: it is for your reference."},
+  note:"Wording from the live roadmap page; prices from the roadmap price table. Payments are rounded up to the dollar, as on the roadmap. Two certifications: prices and plan from the Certification Pathways sheet."},
  FR:{title:"Tarifs et modalités de paiement",today:"Aujourd'hui",reg:{CA:"Canada",US:"États-Unis",AF:"Afrique"},
   indivH:"Individuel",
   gd:"Programme accompagné complet",gdD:["Accompagnement individuel chaque semaine","Frais d'examen inclus","Analyse du CV et du profil LinkedIn","Garantie de réussite"],
-  tc:"Deux certifications",tcD:["Tout le programme accompagné","Une deuxième certification pour aller plus loin","Réécriture du CV et du profil LinkedIn"],
+  tc:"Deux certifications",tcSub:"Deux au choix parmi le CMRP, le CAMA et le PMP, dans l'ordre de votre choix.",tcPer:"{p} par certification, au lieu de {i} chacune séparément",tcSave:"Économie de {s}",
+  tcDep:"Dépôt pour commencer",tcMon:"Puis par mois",tcIn:"À compléter en",tcMonths:"12 mois",
+  tcFree:"Inclus sans frais : repositionnement du CV et du profil LinkedIn, un service de {v}, offert avec le forfait.",tcExam:"Chaque certification conserve sa garantie de réussite. Les frais d'inscription aux examens ne sont pas inclus dans le forfait.",
   rec:"Recommandé",withd:"avec la remise de votre feuille de route",listL:"prix courant",
   startH:"Pour commencer",
   fullH:"Prix courant",fullP:"{n} versements. Frais d'examen inclus.",
@@ -118,9 +122,8 @@ const T={
   corpYes:"Si votre employeur approuve : vos {d} vous sont remboursés, ou crédités sur la facture de l'entreprise. À votre choix.",
   corpNo:"Si l'approbation n'arrive pas : vous êtes inscrit au tarif individuel, avec tous les avantages du dépôt ci-dessus.",
   either:"Dans tous les cas, vos {d} travaillent pour vous.",
-  twoRef:"Deux certifications, pour votre référence : dépôt de {d}, puis le solde de {b} réparti en {n} paiements mensuels de {i}.",
   copy:"Copier l'offre",copied:"Copié",
-  note:"Formulation de la page de feuille de route en direct; prix tirés de la table de prix des feuilles de route. Les paiements sont arrondis au dollar supérieur, comme sur la feuille de route. Le plan de paiement des deux certifications n'apparaît pas sur la feuille de route : il est pour votre référence."}
+  note:"Formulation de la page de feuille de route en direct; prix tirés de la table de prix des feuilles de route. Les paiements sont arrondis au dollar supérieur, comme sur la feuille de route. Deux certifications : prix et plan tirés de la fiche Parcours de certification."}
 };
 // Same money format as the live roadmap: EN "$3,900 CAD", FR "3 900 $" (CAD) or "3 300 $ US" (USD).
 function money(n,c){const v=Number(n);
@@ -140,16 +143,20 @@ function render(){
  document.querySelectorAll("[data-l]").forEach(b=>b.setAttribute("aria-selected",b.dataset.l==lang));
  document.getElementById("tabs").innerHTML=Object.keys(P).map(k=>`<button role="tab" data-r="${k}" aria-selected="${k==reg}">${esc(t.reg[k])}</button>`).join("");
  const d=money(DEP,c),s=money(DIS,c),bal=p.guided-DEP,inst=Math.ceil(bal/p.n),fq=t[p.freq];
- const tbal=p.two-DEP,tinst=Math.ceil(tbal/TWO_N);
+ const tMon=Math.round((p.two-p.twoDep)/TWO_N),tSave=p.guided*2-p.two,tPer=Math.round(p.two/2);
+ const tLines=[`${t.tcDep}${lang=="FR"?" : ":": "}${money(p.twoDep,c)}`,`${t.tcMon}${lang=="FR"?" : ":": "}${money(tMon,c)} × ${TWO_N}`,`${t.tcIn} ${t.tcMonths}`];
  const deps=[fill(t.dep1,{d}),fill(t.dep2,{s,p:money(p.guided,c)}),fill(t.dep3,{b:money(bal,c),n:p.n,freq:fq,i:money(inst,c)}),t.dep4,t.dep5];
  const tier=(name,list,price,desc,rec,q)=>`<section class="card tier${rec?" rec":""}">${rec?`<span class="tag">${esc(t.rec)}</span>`:""}<h4>${esc(name)}</h4>
   <div class="price">${esc(money(price,c))}</div><p class="was"><s>${esc(money(list,c))}</s> ${esc(t.withd)}</p>${lis(desc)}
   <button class="copy" data-q="${q}">${esc(t.copy)}</button></section>`;
- let html=`<h3>${esc(t.indivH)}</h3><div class="grid">${tier(t.gd,p.guided+DIS,p.guided,t.gdD,true,"g")}${tier(t.tc,p.two+DIS,p.two,t.tcD,false,"b")}</div>
+ let html=`<h3>${esc(t.indivH)}</h3><div class="grid">${tier(t.gd,p.guided+DIS,p.guided,t.gdD,true,"g")}<section class="card tier"><span class="tag">${esc(fill(t.tcSave,{s:money(tSave,c)}))}</span><h4>${esc(t.tc)}</h4>
+  <div class="price">${esc(money(p.two,c))}</div><p class="was">${esc(fill(t.tcPer,{p:money(tPer,c),i:money(p.guided,c)}))}</p>
+  <p style="margin:10px 0 0">${esc(t.tcSub)}</p>${lis(tLines,"ticks")}
+  <p class="ref" style="margin-top:6px">${esc(fill(t.tcFree,{v:money(750,c)}))} ${esc(t.tcExam)}</p>
+  <button class="copy" data-q="b">${esc(t.copy)}</button></section></div>
   <h3>${esc(t.startH)}</h3><div class="grid">
    <section class="card"><h4>${esc(t.fullH)}</h4><div class="price">${esc(money(p.guided+DIS,c))}</div><p class="was">${esc(fill(t.fullP,{n:2}))}</p></section>
    <section class="card dep"><span class="kicker">${esc(t.depK)}</span><h4>${esc(fill(t.depH,{s}))}</h4><p class="was">${esc(t.depP)}</p>${lis(deps,"ticks")}<p class="deadline">${esc(fill(t.dl,{date:D}))}</p></section></div>
-  <p class="ref">${esc(fill(t.twoRef,{d,b:money(tbal,c),n:TWO_N,i:money(tinst,c)}))}</p>
   <div class="band"><h4>${esc(t.bandA)}</h4><p>${esc(t.bandAP)}</p></div>`;
  if(p.corp){
   html+=`<h3>${esc(t.corpH)}</h3><div class="grid">
@@ -162,7 +169,7 @@ function render(){
  const head=(name,list,price)=>`${name}${col}${money(price,c)} ${t.withd} (${t.listL} ${money(list,c)})`;
  window._q={
   g:[head(t.gd,p.guided+DIS,p.guided),...t.gdD.map(x=>"- "+x),"",fill(t.depH,{s}),...deps.map(x=>"- "+x),fill(t.dl,{date:D}),"",`${t.bandA}${col}${t.bandAP}`].join("\n"),
-  b:[head(t.tc,p.two+DIS,p.two),...t.tcD.map(x=>"- "+x),"",fill(t.twoRef,{d,b:money(tbal,c),n:TWO_N,i:money(tinst,c)}).replace(/^[^:]+:\s*/,""),fill(t.dl,{date:D})].join("\n"),
+  b:[`${t.tc}${col}${money(p.two,c)}`,fill(t.tcPer,{p:money(tPer,c),i:money(p.guided,c)})+". "+fill(t.tcSave,{s:money(tSave,c)})+".",t.tcSub,...tLines.map(x=>"- "+x),fill(t.tcFree,{v:money(750,c)}),t.tcExam].join("\n"),
   c:p.corp?[`${t.corpH}, ${t.gd}${col}${money(p.corp,c)}${t.plusTax}`,...t.corpL.map(x=>"- "+x),"",fill(t.corpDepH,{d}),"- "+fill(t.corpYes,{d}),"- "+t.corpNo,fill(t.either,{d}),fill(t.dl,{date:D})].join("\n"):""
  };
  try{localStorage.setItem("pl_lang",lang);localStorage.setItem("pl_reg",reg)}catch(e){}
