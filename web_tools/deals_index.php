@@ -151,6 +151,20 @@
   .rmsg { margin-top:10px; font-size:13.5px; }
   .rmsg.ok { color:var(--green); font-weight:700; } .rmsg.bad { color:var(--overdue); font-weight:700; }
   .credit-sub { font-size:11.5px; color:var(--green); font-weight:600; }
+  /* schedule editor (Dec 8, 2026) */
+  .sch td { padding:6px 4px; font-size:13px; border-bottom:1px solid #f0ede6; vertical-align:middle; }
+  .sch input[type=date] { width:140px; padding:6px 7px; border:1.5px solid var(--line); border-radius:7px; font:inherit; font-size:13px; }
+  .sch input.amt { width:96px; padding:6px 7px; border:1.5px solid var(--line); border-radius:7px; font:inherit; font-size:13px; text-align:right; }
+  .sch input.chg { border-color:var(--green); background:var(--green-pale); }
+  .sch tr.paid td { color:var(--muted); }
+  .sch tr.gone td { text-decoration:line-through; color:var(--muted); }
+  .sch .rm { border:0; background:none; color:var(--overdue); font-size:18px; cursor:pointer; padding:0 4px; }
+  .sch .lock { font-size:11px; color:var(--muted); }
+  .schsum { margin-top:10px; font-size:13.5px; padding:9px 12px; border-radius:8px; background:#f4f7f5; }
+  .schsum.bad { background:var(--overdue-pale); color:var(--overdue); font-weight:700; }
+  .schshift { display:flex; gap:8px; align-items:center; margin-top:10px; font-size:13px; flex-wrap:wrap; }
+  .schshift input { width:70px; padding:6px 7px; border:1.5px solid var(--line); border-radius:7px; font:inherit; }
+  .schres { margin-top:10px; font-size:13px; } .schres li { margin-left:18px; }
   .gate { max-width:420px; margin:80px auto; background:#fff; border:1px solid var(--line); border-radius:12px; padding:26px; text-align:center; }
   .gate h2 { font-family:'Fraunces', Georgia, serif; font-weight:600; margin-bottom:8px; }
   .gate input { width:100%; padding:11px; border:1.5px solid var(--line); border-radius:8px; margin:14px 0 10px; font:inherit; }
@@ -582,11 +596,13 @@
         '<div class="k">Frequency</div><div>' + esc(d.frequency || "-") + "</div>" +
         '<div class="k">Next payment</div><div>' + (d.next_due ? d8(d.next_due) + ", " + money(d.next_amount, d.currency) : "None") + "</div></div></div>" +
       '<div class="sec"><h3>Payment schedule</h3><table class="pay"><thead><tr><th>Payment</th><th>Due</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>' +
-        (rows || '<tr><td colspan="4" class="empty">No payment on record.</td></tr>') + "</tbody></table></div>" +
+        (rows || '<tr><td colspan="4" class="empty">No payment on record.</td></tr>') + "</tbody></table>" +
+        (d.billing === "v8" && (d.rows || []).some(function (r) { return r.status === "Pending"; }) ? '<button class="rbtn ghost" id="schOpen" style="margin-top:10px">Edit schedule</button><div id="schForm"></div>' : "") + "</div>" +
       '<div class="sec"><h3>Referral credits</h3><div id="refList" class="note" style="margin-top:0">Loading...</div>' +
         '<button class="rbtn ghost" id="refOpen" style="margin-top:10px">Add referral credit</button><div id="refForm"></div></div></div>';
     drawer.querySelector(".x").onclick = close;
     referralSection(d);
+    if (document.getElementById("schOpen")) scheduleSection(d);
     drawer.classList.add("on"); scrim.classList.add("on"); drawer.setAttribute("aria-hidden", "false"); drawer.scrollTop = 0;
   }
 
@@ -667,6 +683,92 @@
           reopenId = d.id; load();
         }).catch(function (e) { save.disabled = false; msg.className = "rmsg bad"; msg.textContent = e.message; });
       };
+    };
+  }
+
+  // ---- schedule editor (Dec 8, 2026): change dates and amounts of the payments left, add or remove one; the total left must not change ----
+  function scheduleSection(d) {
+    var btn = document.getElementById("schOpen"), box = document.getElementById("schForm");
+    btn.onclick = function () {
+      btn.style.display = "none"; box.innerHTML = '<div class="rform">Loading...</div>';
+      rpc("deals_schedule_get", { p_key: key(), p_engagement: d.id }).then(function (g) {
+        if (!g.editable) { box.innerHTML = '<div class="rform"><span class="err">' + esc(g.reason || "This deal cannot be edited.") + "</span></div>"; return; }
+        var today = g.today, cur = g.currency, paid = [], ed = [];
+        (g.rows || []).forEach(function (r) {
+          if (r.status === "Pending") ed.push({ id: r.id, label: r.label, due: r.due, amount: Number(r.amount), od: r.due, oa: Number(r.amount), lock: r.lock_amount || null, credit: Number(r.credit || 0), remove: false });
+          else paid.push(r);
+        });
+        var must = ed.reduce(function (s, r) { return s + r.oa; }, 0), checked = false;
+        function r2(v) { return Math.round(Number(v) * 100) / 100; }
+        function left() { return r2(ed.reduce(function (s, r) { return s + (r.remove ? 0 : (Number(r.amount) || 0)); }, 0)); }
+        function draw() {
+          var trs = paid.map(function (r) { return '<tr class="paid"><td>' + esc(r.label || "Payment") + "</td><td>" + d8(r.due) + '</td><td class="num">' + money(r.amount, cur) + "</td><td>" + esc(r.status) + "</td></tr>"; }).join("") +
+            ed.map(function (r, i) {
+              if (r.remove) return '<tr class="gone"><td>' + esc(r.label || "New payment") + "</td><td>" + d8(r.due) + '</td><td class="num">' + money(r.amount, cur) + '</td><td><button class="rbtn ghost" data-undo="' + i + '" style="padding:4px 8px">Undo</button></td></tr>';
+              return "<tr><td>" + esc(r.label || "New payment") + (r.credit > 0 ? '<div class="credit-sub">' + money(r.credit, cur) + " referral credit</div>" : "") + "</td>" +
+                '<td><input type="date" data-d="' + i + '" value="' + esc(r.due || "") + '" min="' + (r.od && r.od < today ? r.od : today) + '"' + (r.id && r.due !== r.od ? ' class="chg"' : "") + "></td>" +
+                '<td class="num"><input class="amt' + (r.id && Number(r.amount) !== r.oa ? " chg" : "") + '" type="number" step="0.01" min="0.01" data-a="' + i + '" value="' + r.amount + '"' + (r.lock ? ' disabled title="' + esc(r.lock) + '"' : "") + ">" + (r.lock ? '<div class="lock">' + esc(r.lock) + "</div>" : "") + "</td>" +
+                "<td>" + (r.lock ? "" : '<button class="rm" title="Remove this payment" data-rm="' + i + '">&times;</button>') + "</td></tr>";
+            }).join("");
+          var L = left(), diff = r2(L - must);
+          box.innerHTML = '<div class="rform"><table class="sch" style="width:100%"><tbody>' + trs + "</tbody></table>" +
+            '<div class="acts" style="margin-top:8px"><button class="rbtn ghost" id="schAdd">Add a payment</button></div>' +
+            '<div class="schshift">Move dates by <input type="number" id="schDays" step="1" placeholder="days"> days, from <select id="schFrom">' +
+              ed.map(function (r, i) { return r.remove ? "" : '<option value="' + i + '">' + esc(r.label || "New payment") + " (" + d8(r.due) + ")</option>"; }).join("") +
+              '</select> onward <button class="rbtn ghost" id="schShift" style="padding:6px 10px">Apply</button></div>' +
+            '<div class="schsum' + (Math.abs(diff) > 0.004 ? " bad" : "") + '">Payments left: <b>' + money(L, cur) + "</b>. They must add up to " + money(must, cur) +
+              (Math.abs(diff) > 0.004 ? ". Difference: " + (diff > 0 ? "+" : "") + money(diff, cur) : ". Adds up.") + "</div>" +
+            '<label for="schNote">Note (why, for the log)</label><input id="schNote" placeholder="Optional" value="' + esc(noteVal) + '">' +
+            '<div class="acts"><button class="rbtn" id="schSave">Check the changes</button><button class="rbtn ghost" id="schCancel">Cancel</button></div>' +
+            '<div id="schMsg" class="rmsg"></div><div id="schRes" class="schres"></div></div>';
+          box.querySelectorAll("input[data-d]").forEach(function (el) { el.onchange = function () { ed[+el.getAttribute("data-d")].due = el.value; dirty(); }; });
+          box.querySelectorAll("input[data-a]").forEach(function (el) { el.onchange = function () { ed[+el.getAttribute("data-a")].amount = r2(el.value); dirty(); }; });
+          box.querySelectorAll("button[data-rm]").forEach(function (b) { b.onclick = function () { var i = +b.getAttribute("data-rm"); if (ed[i].id) ed[i].remove = true; else ed.splice(i, 1); dirty(); }; });
+          box.querySelectorAll("button[data-undo]").forEach(function (b) { b.onclick = function () { ed[+b.getAttribute("data-undo")].remove = false; dirty(); }; });
+          document.getElementById("schAdd").onclick = function () {
+            var last = ed.filter(function (r) { return !r.remove && r.due; }).map(function (r) { return r.due; }).sort().pop() || today;
+            ed.push({ id: null, label: null, due: addDays(last < today ? today : last, 14), amount: 0, od: null, oa: 0, lock: null, credit: 0, remove: false }); dirty();
+          };
+          document.getElementById("schShift").onclick = function () {
+            var n = parseInt(document.getElementById("schDays").value, 10), from = +document.getElementById("schFrom").value;
+            if (!n) return;
+            var start = ed[from] && ed[from].due;
+            ed.forEach(function (r) { if (!r.remove && r.due && start && r.due >= start) r.due = addDays(r.due, n); }); dirty();
+          };
+          document.getElementById("schCancel").onclick = function () { box.innerHTML = ""; btn.style.display = ""; };
+          document.getElementById("schSave").onclick = save;
+          document.getElementById("schNote").oninput = function () { noteVal = this.value; };
+          if (checked && lastRes) showRes(lastRes);
+        }
+        var lastRes = null, noteVal = "";
+        function dirty() { checked = false; lastRes = null; draw(); }
+        function payload() { return ed.map(function (r) { return { id: r.id, due: r.due, amount: r.remove ? r.oa : r.amount, remove: r.remove }; }); }
+        function showRes(res) {
+          var msg = document.getElementById("schMsg"), out = document.getElementById("schRes"), sv = document.getElementById("schSave");
+          if (res.nothing) { msg.className = "rmsg"; msg.textContent = "Nothing changed."; return; }
+          msg.className = "rmsg"; msg.textContent = "Check the new schedule, then confirm.";
+          out.innerHTML = "<b>Changes</b><ul>" + (res.changes || []).map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul>" +
+            '<b>New schedule</b><table class="pay" style="margin-top:4px"><tbody>' + (res.rows || []).map(function (r) {
+              return "<tr><td>" + esc(r.label || "Payment") + "</td><td>" + d8(r.due) + '</td><td class="num money">' + money(r.amount, cur) + "</td><td>" + esc(r.status === "Pending" ? "Scheduled" : r.status) + "</td></tr>"; }).join("") + "</tbody></table>" +
+            '<div class="note">Reminders and charges follow the new dates and amounts automatically. The client is not emailed about the change.</div>';
+          sv.textContent = "Confirm: save the schedule";
+          sv.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        function save() {
+          var msg = document.getElementById("schMsg"), sv = document.getElementById("schSave");
+          if (Math.abs(r2(left() - must)) > 0.004) { msg.className = "rmsg bad"; msg.textContent = "The payments left must add up to " + money(must, cur) + " before you can save."; return; }
+          if (ed.some(function (r) { return !r.remove && (!r.due || !(Number(r.amount) > 0)); })) { msg.className = "rmsg bad"; msg.textContent = "Every payment needs a date and an amount above 0 (or remove it)."; return; }
+          var note = noteVal;
+          sv.disabled = true; msg.className = "rmsg"; msg.textContent = checked ? "Saving..." : "Checking...";
+          rpc("deals_schedule_save", { p_key: key(), p_engagement: d.id, p_rows: payload(), p_note: note || null, p_dry: !checked }).then(function (res) {
+            sv.disabled = false;
+            if (!checked) { if (res.nothing) { msg.textContent = "Nothing changed."; return; } checked = true; lastRes = res; showRes(res); return; }
+            msg.className = "rmsg ok"; msg.textContent = "Schedule saved."; document.getElementById("schRes").innerHTML = "";
+            reopenId = d.id; load();
+          }).catch(function (e) { sv.disabled = false; msg.className = "rmsg bad"; msg.textContent = e.message; });
+        }
+        draw();
+      }).catch(function (e) { box.innerHTML = '<div class="rform"><span class="err">' + esc(e.message) + "</span></div>"; });
     };
   }
 
