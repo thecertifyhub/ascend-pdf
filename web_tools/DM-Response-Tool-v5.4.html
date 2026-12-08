@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>DM Response Tool v5.4 — Ascend Leadership Group</title>
+<script src="https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F5F4F0;--surface:#FFFFFF;--surface2:#F0EDE8;--border:#E8E4DC;--border2:#D8D3C8;
+  --green:#2D6A4F;--green-dim:rgba(45,106,79,0.08);--green-glow:rgba(45,106,79,0.15);
+  --gold:#C9A84C;--gold-dim:rgba(201,168,76,0.1);--text:#1A1A1A;--muted:#6B7280;
+  --muted2:#4B5563;--error:#DC2626;--radius:7px;
+  --ink:#1A1A1A;--line:#E8E4DC;
+  --mono:'DM Mono',monospace;--sans:'DM Sans',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.5;min-height:100vh;overflow:hidden;}
+.topbar{height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:#2D6A4F;border-bottom:1px solid #1f4f3a;position:sticky;top:0;z-index:200;gap:12px;}
+.brand{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:700;white-space:nowrap;}
+.brand-mark{width:26px;height:26px;border-radius:6px;background:rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;}
+.brand-mark svg{width:14px;height:14px;stroke:white;fill:none;stroke-width:2;}
+.brand-name{color:white;}
+.brand-sep{color:rgba(255,255,255,0.3);margin:0 2px;}
+.brand-sub{color:#C9A84C;font-weight:600;font-size:13px;}
+.topbar-right{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.cal-pill{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,0.3);font-family:var(--mono);font-size:11px;color:rgba(255,255,255,0.7);transition:all 0.2s;}
+.cal-pill.connected{border-color:#C9A84C;color:#C9A84C;background:rgba(201,168,76,0.15);}
+.cal-dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,0.4);flex-shrink:0;}
+.cal-pill.connected .cal-dot{background:#C9A84C;}
+.btn{padding:6px 14px;border-radius:var(--radius);border:none;font-family:var(--sans);font-size:13px;font-weight:600;cursor:pointer;transition:all 0.15s;white-space:nowrap;}
+.btn-outline{background:transparent;color:white;border:1px solid rgba(255,255,255,0.4);}
+.btn-outline:hover{border-color:white;}
+.btn-ghost{background:transparent;color:rgba(255,255,255,0.7);padding:6px 10px;font-size:16px;}
+.btn-ghost:hover{color:white;}
+.layout{display:grid;grid-template-columns:1fr 1fr;height:calc(100vh - 52px);}
+.pane{overflow-y:auto;padding:22px 22px 100px;}
+.pane-left{border-right:1px solid var(--border);}
+.pane-label{font-size:10px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);margin-bottom:18px;}
+.field{margin-bottom:16px;}
+.field-label{display:block;font-size:11px;font-weight:700;color:var(--muted2);letter-spacing:0.4px;margin-bottom:6px;}
+.req{color:var(--gold);}
+textarea,input[type="text"],input[type="password"],select{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:var(--sans);font-size:13px;padding:9px 12px;outline:none;transition:border-color 0.15s,box-shadow 0.15s;}
+textarea{resize:vertical;}
+textarea:focus,input:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 3px var(--green-glow);}
+textarea.mono{font-family:var(--mono);font-size:12.5px;line-height:1.65;min-height:148px;}
+input:disabled{opacity:0.4;cursor:not-allowed;background:#f0ede8;}
+.city-wrap{position:relative;}
+.city-drop{position:absolute;top:calc(100% + 3px);left:0;right:0;background:white;border:1px solid var(--border2);border-radius:var(--radius);z-index:50;max-height:200px;overflow-y:auto;display:none;box-shadow:0 8px 24px rgba(0,0,0,0.12);}
+.city-drop.open{display:block;}
+.city-opt{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;cursor:pointer;font-size:13px;gap:8px;}
+.city-opt:hover{background:var(--bg);}
+.city-opt-tz{font-family:var(--mono);font-size:10px;color:var(--muted);}
+.tz-hint{font-size:11px;color:var(--muted);margin-top:5px;}
+.detect-row{display:flex;align-items:center;gap:8px;margin-bottom:14px;font-size:11px;color:var(--muted);}
+.lang-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;font-family:var(--mono);}
+.lang-badge.en{background:var(--green-dim);color:var(--green);border:1px solid rgba(45,106,79,0.2);}
+.lang-badge.fr{background:var(--gold-dim);color:var(--gold);border:1px solid rgba(201,168,76,0.25);}
+.slots-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:16px;}
+.slots-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.slots-card-title{font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);}
+.slot-row{display:flex;align-items:center;gap:8px;padding:5px 0;font-family:var(--mono);font-size:12px;}
+.slot-row+.slot-row{border-top:1px solid var(--border);}
+.slot-badge{font-size:9px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;padding:2px 7px;border-radius:3px;min-width:76px;text-align:center;}
+.slot-badge.am{background:var(--gold-dim);color:var(--gold);border:1px solid rgba(201,168,76,0.2);}
+.slot-badge.pm{background:var(--green-dim);color:var(--green);border:1px solid rgba(45,106,79,0.2);}
+.slots-empty{font-size:12px;color:var(--muted);font-family:var(--mono);}
+.status-line{padding:8px 12px;border-radius:var(--radius);font-family:var(--mono);font-size:12px;margin-bottom:12px;display:none;}
+.status-line.err{background:#FEF2F2;color:var(--error);border:1px solid #FECACA;}
+.status-line.ok{background:#F0FDF4;color:#166534;border:1px solid #BBF7D0;}
+.status-line.info{background:var(--surface2);color:var(--muted2);border:1px solid var(--border);}
+.gen-bar{position:fixed;bottom:0;left:0;width:50%;padding:16px 22px 20px;background:linear-gradient(to top,#F5F4F0 60%,transparent);z-index:100;}
+.btn-gen{width:100%;padding:11px;border:none;border-radius:var(--radius);background:var(--green);color:white;font-family:var(--sans);font-size:14px;font-weight:600;cursor:pointer;transition:all 0.15s;display:flex;align-items:center;justify-content:center;gap:7px;}
+.btn-gen:hover{opacity:0.9;transform:translateY(-1px);}
+.btn-gen:disabled{opacity:0.4;cursor:not-allowed;transform:none;}
+.output-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:10px;}
+.output-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.chip{padding:2px 8px;border-radius:4px;font-size:10px;font-family:var(--mono);font-weight:600;background:var(--surface2);border:1px solid var(--border2);color:var(--muted);}
+.chip.hi{border-color:rgba(45,106,79,0.3);color:var(--green);background:var(--green-dim);}
+.chip.warn{border-color:rgba(201,168,76,0.3);color:var(--gold);background:var(--gold-dim);}
+.copy-btn{display:flex;align-items:center;gap:5px;padding:5px 11px;border-radius:var(--radius);border:1px solid var(--border2);background:transparent;color:var(--muted);font-family:var(--sans);font-size:12px;font-weight:600;cursor:pointer;transition:all 0.15s;}
+.copy-btn:hover{border-color:var(--green);color:var(--green);}
+.copy-btn.done{border-color:var(--green);color:var(--green);background:var(--green-dim);}
+.output-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;font-family:var(--mono);font-size:13px;line-height:1.75;white-space:pre-wrap;word-break:break-word;min-height:220px;color:var(--text);}
+.output-box.has-content{border-color:rgba(45,106,79,0.25);}
+.placeholder{color:var(--muted);font-style:italic;font-family:var(--sans);font-size:13px;}
+@keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
+.loading-text{animation:pulse 1.4s ease-in-out infinite;color:var(--muted2);}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,0.3);border-top-color:white;border-radius:50%;animation:_spin 0.65s linear infinite;}
+@keyframes _spin{to{transform:rotate(360deg);}}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);backdrop-filter:blur(4px);z-index:500;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 0.2s;}
+.overlay.open{opacity:1;pointer-events:all;}
+.modal-wide{width:720px}
+.lib-fills{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-bottom:6px}
+.lib-fills .field{margin-bottom:0}
+.lib-langs{display:flex;gap:6px;margin:14px 0 4px}
+.lib-lang{padding:5px 14px;border-radius:6px;border:1px solid var(--border2);background:var(--surface);font-family:var(--sans);font-size:12px;font-weight:600;color:var(--muted2);cursor:pointer}
+.lib-lang.on{border-color:var(--green);background:var(--green);color:#fff}
+.lib-msg{border:1px solid var(--border2);border-radius:9px;margin-top:14px;overflow:hidden}
+.lib-head{display:flex;align-items:center;gap:10px;padding:9px 13px;background:var(--surface);border-bottom:1px solid var(--border2)}
+.lib-num{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--green);padding:3px 8px;border-radius:4px;white-space:nowrap}
+.lib-name{font-size:13px;font-weight:700;color:var(--text)}
+.lib-when{flex:1;font-size:11px;color:var(--muted);text-align:right;line-height:1.4}
+.lib-body{white-space:pre-wrap;font-family:var(--mono);font-size:12.5px;line-height:1.65;padding:13px;color:var(--text);background:#fff}
+.lib-body .ph{background:var(--gold-dim);color:#8a6d1f;border-radius:3px;padding:0 3px;font-weight:700}
+.lib-foot{display:flex;align-items:center;gap:10px;padding:8px 13px;border-top:1px solid var(--border2);background:var(--surface)}
+.lib-note{flex:1;font-size:11px;color:var(--muted);line-height:1.45}
+.lib-copy{padding:4px 12px;border-radius:5px;border:1px solid var(--border2);background:#fff;color:var(--muted2);font-family:var(--sans);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}
+.lib-copy:hover{border-color:var(--green);color:var(--green)}
+.lib-copy.done{border-color:var(--green);background:var(--green);color:#fff}
+.lib-rule{border:1px solid var(--gold);background:var(--gold-dim);border-radius:8px;padding:10px 13px;font-size:12px;line-height:1.55;color:var(--text);margin-bottom:4px}
+.lib-after{border-top:2px solid var(--border2);margin-top:18px;padding-top:12px;font-size:12px;line-height:1.55;color:var(--muted2)}
+.modal{background:white;border:1px solid var(--border);border-radius:12px;padding:28px;width:500px;max-width:95vw;max-height:92vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.15);}
+.modal-title{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:600;margin-bottom:4px;color:var(--green);}
+.modal-sub{font-size:12px;color:var(--muted);margin-bottom:22px;line-height:1.6;}
+.modal-footer{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;padding-top:16px;border-top:1px solid var(--border);}
+.setup-box{background:#FFFBEA;border:1px solid #FDE68A;border-radius:var(--radius);padding:12px 14px;font-size:12px;color:#92400E;line-height:1.65;margin-bottom:22px;}
+.setup-box code{background:rgba(146,64,14,0.1);padding:1px 5px;border-radius:3px;font-family:var(--mono);font-size:11px;}
+.setup-box a{color:#92400E;}
+.divider{border:none;border-top:1px solid var(--border);margin:16px 0;}
+.section-head{font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin-bottom:14px;}
+.btn-modal-cancel{background:transparent;color:var(--muted);border:1px solid var(--border);padding:7px 18px;}
+.btn-modal-save{background:var(--green);color:white;font-weight:700;padding:7px 18px;}
+.btn-modal-save:hover{opacity:0.9;}
+.esc-card{border:2px solid var(--error);border-radius:10px;background:rgba(200,40,40,.05);padding:18px 20px}
+.esc-head{display:flex;align-items:center;gap:13px;margin-bottom:6px;padding-bottom:13px;border-bottom:1px solid rgba(200,40,40,.25)}
+.esc-icon{flex:0 0 auto;width:42px;height:42px}
+.esc-icon svg{width:42px;height:42px;display:block}
+.esc-htxt{min-width:0}
+.esc-stop{font-size:21px;font-weight:800;letter-spacing:.03em;color:var(--error);line-height:1.15}
+.esc-title{font-size:13.5px;font-weight:600;color:var(--ink);margin-top:3px}
+.esc-badge{background:var(--error);color:#fff;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 9px;border-radius:5px}
+.esc-why{font-size:13px;line-height:1.55;margin:14px 0}
+.esc-step{font-size:13px;line-height:1.6;margin-bottom:10px;padding-left:22px;position:relative}
+.esc-step b{display:inline-block;margin-left:-22px;width:22px}
+.esc-wa{font-family:var(--mono);font-size:13px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:9px 11px;margin:7px 0 12px;user-select:all}
+.esc-note{font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
+.dp{border:1px solid var(--border2);border-radius:8px;background:var(--surface);padding:11px 13px;margin-bottom:14px}
+.dp-title{font-size:10px;font-family:var(--mono);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.dp-row{display:flex;gap:10px;font-size:12px;line-height:1.5;padding:2px 0}
+.dp-k{flex:0 0 92px;color:var(--muted);font-family:var(--mono);font-size:11px}
+.dp-v{flex:1;min-width:0;color:var(--text);word-break:break-word}
+.val-card{border:2px solid var(--error);border-radius:10px;background:rgba(200,40,40,.05);padding:16px 18px}
+.val-head{font-size:15px;font-weight:800;letter-spacing:.03em;color:var(--error);margin-bottom:8px}
+.val-why{font-size:13px;line-height:1.55;margin-bottom:10px}
+.val-list{margin:0;padding-left:20px;font-size:13px;line-height:1.6}
+.flag-btn{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:5px;border:1px solid var(--border2);background:var(--surface);color:var(--muted2);font-family:var(--sans);font-size:11px;font-weight:600;cursor:pointer;transition:all .15s}
+.flag-btn:hover:not(:disabled){border-color:var(--gold);color:var(--gold)}
+.flag-btn.done{border-color:var(--gold);color:var(--gold);background:var(--gold-dim)}
+.flag-btn:disabled{opacity:.6;cursor:default}
+.fm-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;margin-top:6px}
+.fm-txt{font-size:12.5px;line-height:1.5;color:var(--muted)}
+.fm-txt b{color:var(--ink);display:block;font-size:13.5px;margin-bottom:2px}
+.acct-pill{font-size:11px;font-weight:700;letter-spacing:.05em;padding:4px 10px;border-radius:20px;white-space:nowrap}
+.acct-pill.ca{background:#fff;color:var(--green)}
+.acct-pill.us{background:#C9A84C;color:#2b2208}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-mark"><svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
+    <span class="brand-name">Ascend</span>
+    <span class="brand-sep">/</span>
+    <span class="brand-sub">DM Response Tool</span>
+  </div>
+  <div class="topbar-right">
+    <span class="acct-pill" id="acctPill"></span>
+    <div class="cal-pill" id="calPill"><div class="cal-dot"></div><span id="calPillText">Calendar disconnected</span></div>
+    <button class="btn btn-outline" id="calBtn" onclick="connectCalendar()">Connect Calendar</button>
+    <button class="btn btn-outline" onclick="openLibrary()">Message Library</button>
+    <button class="btn btn-ghost" onclick="openSettings()">⚙</button>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="pane pane-left">
+    <div class="pane-label">Input</div>
+
+    <div class="field">
+      <label class="field-label">Full conversation thread <span class="req">*</span></label>
+      <textarea id="msgInput" class="mono" placeholder="Paste the whole LinkedIn conversation here, both sides, oldest to newest..." oninput="onMsgChange()"></textarea>
+    </div>
+
+
+    <div class="field">
+      <label class="field-label">Lead's timezone <span class="req">*</span></label>
+      <select id="tzSelect" onchange="onTzSelect()"></select>
+      <div style="margin-top:8px;" class="city-wrap">
+        <input type="text" id="cityInput" placeholder="Type city for other timezones..." autocomplete="off" spellcheck="false" oninput="onCityType()" onfocus="onCityType()" onblur="hideDrop()" disabled>
+        <div class="city-drop" id="cityDrop"></div>
+      </div>
+      <div class="tz-hint" id="tzHint">Select a Canadian timezone, or choose "Other city" to type manually.</div>
+    </div>
+
+    <div class="slots-card" id="slotsCard" style="display:none">
+      <div class="slots-card-header">
+        <span class="slots-card-title">Available Slots</span>
+        <span style="font-size:10px;font-family:var(--mono);color:var(--muted)" id="slotsTzLabel"></span>
+      </div>
+      <div id="slotsBody"><div class="slots-empty">Connect calendar to load slots...</div></div>
+    </div>
+
+    <div class="status-line" id="statusLine"></div>
+  </div>
+
+  <div class="pane">
+    <div class="output-header">
+      <div class="pane-label" style="margin-bottom:0">Reply</div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="output-meta" id="outputMeta"></div>
+        <button class="flag-btn" id="flagBtn" onclick="flagGeneration()" style="display:none"><span id="flagLabel">Flag for review</span></button>
+        <button class="copy-btn" id="copyBtn" onclick="copyOutput()" style="display:none">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1h1a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h1v-1z"/><path d="M9.5 1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-1a.5.5 0 0 1 .5-.5h3zm-3-1A1.5 1.5 0 0 0 5 1.5v1A1.5 1.5 0 0 0 6.5 4h3A1.5 1.5 0 0 0 11 2.5v-1A1.5 1.5 0 0 0 9.5 0h-3z"/></svg>
+          <span id="copyLabel">Copy</span>
+        </button>
+      </div>
+    </div>
+    <div class="dp" id="detectPanel" style="display:none"></div>
+    <div class="output-box" id="outputBox"><span class="placeholder">Your ready-to-send reply will appear here.</span></div>
+  </div>
+</div>
+
+<div class="gen-bar">
+  <button class="btn-gen" id="genBtn" onclick="generate()" disabled>
+    <span id="genBtnInner">Generate Reply</span>
+  </button>
+</div>
+
+<div class="overlay" id="libraryOverlay">
+  <div class="modal modal-wide">
+    <div class="modal-title">Message Library</div>
+    <div class="modal-sub" id="libSub"></div>
+    <div class="lib-rule"><b>Copy it exactly.</b> Change nothing but the name, the day, the time and the timezone. Anything the library does not cover is an escalation, not a message you write.</div>
+    <div class="lib-langs" id="libLangs"></div>
+    <div class="lib-fills">
+      <div class="field"><label class="field-label">First name</label><input type="text" id="libName" placeholder="Henry" oninput="renderLibrary()"></div>
+      <div class="field"><label class="field-label">Day</label><input type="text" id="libDay" placeholder="Tuesday" oninput="renderLibrary()"></div>
+      <div class="field"><label class="field-label">Time</label><input type="text" id="libTime" placeholder="10:00 AM" oninput="renderLibrary()"></div>
+      <div class="field"><label class="field-label">Timezone</label><input type="text" id="libTz" placeholder="EST" oninput="renderLibrary()"></div>
+      <div class="field" style="grid-column:1/3"><label class="field-label">Email (Message 4, Canada only)</label><input type="text" id="libEmail" placeholder="name@example.com" oninput="renderLibrary()"></div>
+    </div>
+    <div id="libMsgs"></div>
+    <div class="lib-after"><b>After Message 4, that is the last message you ever send that lead.</b> No reminder about the resume, no check-in before the session, nothing. The lead is the Founder&#39;s from here.</div>
+    <div class="modal-footer">
+      <button class="btn btn-modal-cancel" onclick="closeLibrary()">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="settingsOverlay">
+  <div class="modal">
+    <div class="modal-title">Settings</div>
+    <div class="modal-sub">API keys are stored locally in your browser only — never sent anywhere.</div>
+    <div class="setup-box">
+      <strong>Azure setup (one-time):</strong><br>
+      1. Register an app at <a href="https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps" target="_blank">portal.azure.com</a> — type: SPA<br>
+      2. Add redirect URI: <code id="redirectDisplay">loading...</code><br>
+      3. Grant delegated permission: <code>Calendars.Read</code>
+    </div>
+    <div class="section-head">Anthropic</div>
+    <div class="field">
+      <label class="field-label">API Key</label>
+      <input type="password" id="sAnthropicKey" placeholder="sk-ant-...">
+    </div>
+    <div class="field">
+      <label class="field-label">Model</label>
+      <input type="text" id="sModel" placeholder="claude-sonnet-5-5">
+    </div>
+    <hr class="divider">
+    <div class="section-head">Microsoft Azure Calendar</div>
+    <div class="field">
+      <label class="field-label">Azure App Client ID</label>
+      <input type="text" id="sClientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+    </div>
+    <div class="field">
+      <label class="field-label">Tenant ID <span style="color:var(--muted);font-weight:400">(leave blank for "organizations")</span></label>
+      <input type="text" id="sTenantId" placeholder="organizations">
+    </div>
+    <div class="section-head">Account</div>
+    <div class="field">
+      <label class="field-label">This station sends from</label>
+      <select id="sAccount">
+        <option value="CA">Canada account (Christian), ASCEND-OPS</option>
+        <option value="US">US account (Simone), her station</option>
+      </select>
+      <div class="tz-hint">Set once per station. On Christian's own computer, switch to US only while drafting replies for Simone's account.</div>
+    </div>
+    <hr class="divider">
+    <div class="section-head">Review logging</div>
+    <div class="field">
+      <label class="field-label">Log endpoint URL</label>
+      <input type="text" id="sLogUrl" placeholder="https://....supabase.co/functions/v1/dm-log">
+    </div>
+    <div class="field">
+      <label class="field-label">Log key</label>
+      <input type="password" id="sLogKey" placeholder="shared key">
+      <div class="tz-hint">Every generation is logged and reaches Christian in one daily summary. Nothing is blocked and nothing waits.</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-modal-cancel" onclick="closeSettings()">Cancel</button>
+      <button class="btn btn-modal-save" onclick="saveSettings()">Save Settings</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const CITIES=[
+  {n:'Toronto',tz:'America/Toronto',r:'Canada'},{n:'Mississauga',tz:'America/Toronto',r:'Canada'},
+  {n:'Ottawa',tz:'America/Toronto',r:'Canada'},{n:'Montreal',tz:'America/Toronto',r:'Canada'},
+  {n:'Quebec City',tz:'America/Toronto',r:'Canada'},{n:'Hamilton',tz:'America/Toronto',r:'Canada'},
+  {n:'London Ontario',tz:'America/Toronto',r:'Canada'},{n:'Kitchener',tz:'America/Toronto',r:'Canada'},
+  {n:'Calgary',tz:'America/Edmonton',r:'Canada'},{n:'Edmonton',tz:'America/Edmonton',r:'Canada'},
+  {n:'Vancouver',tz:'America/Vancouver',r:'Canada'},{n:'Surrey',tz:'America/Vancouver',r:'Canada'},
+  {n:'Winnipeg',tz:'America/Winnipeg',r:'Canada'},{n:'Halifax',tz:'America/Halifax',r:'Canada'},
+  {n:'Saskatoon',tz:'America/Regina',r:'Canada'},{n:'Regina',tz:'America/Regina',r:'Canada'},
+  {n:'New York',tz:'America/New_York',r:'USA'},{n:'Boston',tz:'America/New_York',r:'USA'},
+  {n:'Washington DC',tz:'America/New_York',r:'USA'},{n:'Atlanta',tz:'America/New_York',r:'USA'},
+  {n:'Miami',tz:'America/New_York',r:'USA'},{n:'Detroit',tz:'America/New_York',r:'USA'},
+  {n:'Chicago',tz:'America/Chicago',r:'USA'},{n:'Houston',tz:'America/Chicago',r:'USA'},
+  {n:'Dallas',tz:'America/Chicago',r:'USA'},{n:'Minneapolis',tz:'America/Chicago',r:'USA'},
+  {n:'Denver',tz:'America/Denver',r:'USA'},{n:'Phoenix',tz:'America/Phoenix',r:'USA'},
+  {n:'Los Angeles',tz:'America/Los_Angeles',r:'USA'},{n:'San Francisco',tz:'America/Los_Angeles',r:'USA'},
+  {n:'Seattle',tz:'America/Los_Angeles',r:'USA'},{n:'Portland',tz:'America/Los_Angeles',r:'USA'},
+  {n:'Lagos',tz:'Africa/Lagos',r:'Nigeria'},{n:'Abuja',tz:'Africa/Lagos',r:'Nigeria'},
+  {n:'Accra',tz:'Africa/Accra',r:'Ghana'},{n:'Abidjan',tz:'Africa/Abidjan',r:'Cote d\'Ivoire'},
+  {n:'Dakar',tz:'Africa/Dakar',r:'Senegal'},{n:'Douala',tz:'Africa/Douala',r:'Cameroon'},
+  {n:'Yaounde',tz:'Africa/Douala',r:'Cameroon'},{n:'Nairobi',tz:'Africa/Nairobi',r:'Kenya'},
+  {n:'Dubai',tz:'Asia/Dubai',r:'UAE'},{n:'Riyadh',tz:'Asia/Riyadh',r:'Saudi Arabia'},
+  {n:'Mumbai',tz:'Asia/Kolkata',r:'India'},{n:'Delhi',tz:'Asia/Kolkata',r:'India'},
+  {n:'Paris',tz:'Europe/Paris',r:'France'},{n:'London UK',tz:'Europe/London',r:'UK'},
+];
+
+const LS={get:k=>localStorage.getItem('alg_'+k)||'',set:(k,v)=>v&&localStorage.setItem('alg_'+k,v)};
+
+function openSettings(){
+  document.getElementById('sAnthropicKey').value=LS.get('anthropic_key');
+  document.getElementById('sModel').value=LS.get('model')||'claude-sonnet-5-5';
+  document.getElementById('sClientId').value=LS.get('client_id');
+  document.getElementById('sTenantId').value=LS.get('tenant_id')||'organizations';
+  document.getElementById('sAccount').value=getAccount();
+  document.getElementById('sLogUrl').value=LS.get('log_url');
+  document.getElementById('sLogKey').value=LS.get('log_key');
+  document.getElementById('redirectDisplay').textContent=window.location.origin+window.location.pathname;
+  document.getElementById('settingsOverlay').classList.add('open');
+}
+function closeSettings(){document.getElementById('settingsOverlay').classList.remove('open');}
+function saveSettings(){
+  LS.set('anthropic_key',document.getElementById('sAnthropicKey').value.trim());
+  LS.set('model',document.getElementById('sModel').value.trim()||'claude-sonnet-5-5');
+  LS.set('client_id',document.getElementById('sClientId').value.trim());
+  LS.set('tenant_id',document.getElementById('sTenantId').value.trim()||'organizations');
+  LS.set('log_url',document.getElementById('sLogUrl').value.trim());
+  LS.set('log_key',document.getElementById('sLogKey').value.trim());
+  const acct=document.getElementById('sAccount').value;
+  if(acct!==getAccount()){
+    localStorage.setItem('alg_account',acct);
+    renderAccount();buildTzOptions();
+  }
+  msalApp=null;closeSettings();showStatus('Settings saved.','ok',2500);
+  if(LS.get('client_id'))initMSAL();
+}
+document.getElementById('settingsOverlay').addEventListener('click',function(e){if(e.target===this)closeSettings();});
+
+const MSG_LIB={"CA": {"doc": "MSG-01 · Canada account. Message 1 goes out in English to everyone, including profiles written entirely in French. Messages 2, 3 and 4 follow the lead’s profile language.", "langs": ["en", "fr"], "msgs": [{"n": "Message 1", "name": "The Connection Request", "when": "With every connection request, from the day’s approved list", "note": "English to every lead. Do not adapt it to the person, the company, or the language of their profile.", "en": "Hi [First name]. I work with Maintenance & Reliability professionals around leadership progression. I Came across your profile and thought it would be good to connect.", "fr": null, "frNote": "English only. There is no French version of Message 1."}, {"n": "Message 2", "name": "The First DM", "when": "As soon as you see the lead has accepted, in the same window you spot it", "note": "The question sorts the lead into leadership or technical, which is what this tool needs. Do not soften it and do not add to it.", "en": "Thanks for connecting [First name]. I help M&R professionals get certified and move into leadership roles in North America.\n\nQuick question: with your experience, are you aiming to grow further into leadership… or mostly strengthening the technical side of your role right now?", "fr": "Merci pour la connexion [First name]. J’accompagne les professionnels de la maintenance et fiabilité dans leur certification et leur évolution vers des rôles de leadership en Amérique du Nord.\n\nQuestion rapide : avec votre expérience, cherchez-vous plutôt à évoluer vers des responsabilités de leadership… ou à renforcer davantage l’aspect technique de votre rôle pour le moment ?"}, {"n": "Message 3", "name": "The Email Request", "when": "The moment the lead picks one of the two slots", "note": "Only when the email is not already on the lead’s profile. Do not confirm the time yet, do not add a pleasantry, and do not mention the resume.", "en": "Perfect. What’s the best email to send the invite to?", "fr": "Parfait. Quelle est la meilleure adresse email pour vous envoyer l’invitation ?"}, {"n": "Message 4", "name": "The Booking Confirmation", "when": "After the booking is made in Zoho, in the lead’s own timezone", "note": "Only the CV is requested. Do not offer a LinkedIn profile as an alternative. In French, write the day and time in French: Tuesday 10:00am becomes mardi 10h00.", "en": "Perfect. Everything is confirmed for [day] at [time] ([TZ]). Looking forward to it.\n\nSo I can prepare and personalize your session properly, could you send me two things in advance:\n\n1. Your resume: you have received a confirmation email at [email], simply reply to it with your most recent version attached.\n\n2. What you are aiming for next in your career: strengthening your current role, targeting an internal promotion, or moving to a better position elsewhere?\n\nThe more context I have up front, the more precise and tailored your roadmap will be.\n\nLooking forward to speaking with you [day].\n\nNote: if you prefer to use a different email address, please let us know.", "fr": "Parfait. Tout est confirmé pour [day] à [time] ([TZ]). Au plaisir de m’entretenir avec vous.\n\nAfin de bien préparer et personnaliser votre séance, pourriez-vous me faire parvenir deux choses à l’avance :\n\n1. Votre CV : vous avez reçu un courriel de confirmation à l’adresse courriel [email], il vous suffira d’y répondre en joignant votre version la plus récente.\n\n2. Ce que vous visez pour la suite de votre carrière : renforcer votre rôle actuel, viser une promotion à l’interne, ou accéder à un meilleur poste ailleurs ?\n\nPlus j’ai de contexte au départ, plus votre feuille de route sera précise et adaptée à votre situation.\n\nAu plaisir de vous parler [day].\n\nNote : si vous souhaitez que nous utilisions une autre adresse email, merci de nous faire savoir."}]}, "US": {"doc": "MSG-02 · US account. English only, for every message and every lead, including profiles written entirely in French. Never paste a Canada message into the US account.", "langs": ["en"], "msgs": [{"n": "Message 1", "name": "The Connection Request", "when": "With every connection request, from 2. Approved - US", "note": "English to every lead. Do not adapt it to the person, the company, or the language of their profile.", "en": "Hi [First name]. I’m part of the team at Ascend Leadership Group, where we help Maintenance & Reliability professionals with leadership progression. Came across your profile and thought it would be good to connect."}, {"n": "Message 2", "name": "The First DM", "when": "As soon as you see the lead has accepted, in the same window you spot it", "note": "The question sorts the lead into leadership or technical, which is what this tool needs. Do not soften it and do not add to it.", "en": "Thanks for connecting [First name]. At Ascend, we help M&R professionals in the US get certified and move into leadership roles.\n\nQuick question: with your experience, are you aiming to grow further into leadership… or mostly strengthening the technical side of your role right now?"}, {"n": "Message 3", "name": "The Email Request", "when": "The moment the lead picks one of the two slots", "note": "One line, nothing added. Do not confirm the time yet, do not add a pleasantry, and do not mention the resume.", "en": "Perfect. What’s the best email to send the invite to?"}, {"n": "Message 4", "name": "The Booking Confirmation", "when": "After the booking is made through the US booking link, in the lead’s own timezone", "note": "Use the US booking link only. Never book a US lead through the Canada link.", "en": "Perfect. Everything is confirmed for [day] at [time] ([TZ]). Your session will be with Christian Dimene, our Principal Consultant.\n\nSo he can prepare and personalize your session properly, could you send two things in advance:\n\n1. Your resume: you have received a confirmation email, simply reply to it with your most recent version attached.\n\n2. What you are aiming for next in your career: strengthening your current role, targeting an internal promotion, or moving to a better position elsewhere? The more context he has up front, the more precise and tailored your roadmap will be.\n\nChristian is looking forward to speaking with you [day]."}]}};
+
+// MESSAGE LIBRARY UI. MSG-01 (Canada) and MSG-02 (US), verbatim from the
+// support documents, so the VA copies from the tool rather than a separate
+// file. Placeholders fill live from the fields in the modal.
+let libLang="en";
+
+function openLibrary(){
+  const lib=MSG_LIB[getAccount()];
+  if(lib.langs.indexOf(libLang)<0)libLang="en";
+  document.getElementById("libSub").textContent=lib.doc;
+  const lh=document.getElementById("libLangs");
+  lh.innerHTML=lib.langs.length<2?"":lib.langs.map(function(l){
+    return '<button class="lib-lang'+(l===libLang?" on":"")+'" onclick="setLibLang(&quot;'+l+'&quot;)">'
+      +(l==="fr"?"Français":"English")+"</button>";
+  }).join("");
+  renderLibrary();
+  document.getElementById("libraryOverlay").classList.add("open");
+}
+function closeLibrary(){document.getElementById("libraryOverlay").classList.remove("open");}
+function setLibLang(l){libLang=l;openLibrary();}
+
+function libFill(t){
+  const v={"[First name]":document.getElementById("libName").value.trim(),
+           "[day]":document.getElementById("libDay").value.trim(),
+           "[time]":document.getElementById("libTime").value.trim(),
+           "[TZ]":document.getElementById("libTz").value.trim(),
+           "[email]":document.getElementById("libEmail").value.trim()};
+  let out=t;
+  for(const k in v){if(v[k])out=out.split(k).join(v[k]);}
+  return out;
+}
+function renderLibrary(){
+  const lib=MSG_LIB[getAccount()];
+  document.getElementById("libMsgs").innerHTML=lib.msgs.map(function(m,i){
+    const body=m[libLang];
+    if(body===null||body===undefined){
+      return '<div class="lib-msg"><div class="lib-head"><span class="lib-num">'+m.n+"</span>"
+        +'<span class="lib-name">'+escHtml(m.name)+"</span></div>"
+        +'<div class="lib-body" style="color:var(--muted)">'
+        +escHtml(m.frNote||"Not available in this language.")+"</div></div>";
+    }
+    // Unfilled placeholders stay visible and highlighted so nothing ships half-done.
+    const shown=escHtml(libFill(body)).replace(/\[(First name|day|time|TZ|email)\]/g,'<span class="ph">[$1]</span>');
+    return '<div class="lib-msg">'
+      +'<div class="lib-head"><span class="lib-num">'+m.n+'</span><span class="lib-name">'+escHtml(m.name)+"</span>"
+      +'<span class="lib-when">'+escHtml(m.when)+"</span></div>"
+      +'<div class="lib-body">'+shown+"</div>"
+      +'<div class="lib-foot"><span class="lib-note">'+escHtml(m.note)+"</span>"
+      +'<button class="lib-copy" id="libCopy'+i+'" onclick="copyLibMsg('+i+')">Copy</button></div></div>';
+  }).join("");
+}
+async function copyLibMsg(i){
+  const lib=MSG_LIB[getAccount()];
+  const body=lib.msgs[i][libLang];
+  if(!body)return;
+  const txt=libFill(body);
+  const miss=txt.match(/\[(First name|day|time|TZ|email)\]/g);
+  if(miss&&!confirm("Still unfilled: "+miss.join(" ")+"\n\nCopy anyway?"))return;
+  try{await navigator.clipboard.writeText(txt);}
+  catch(e){const ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);
+    ta.select();document.execCommand("copy");ta.remove();}
+  const b=document.getElementById("libCopy"+i);
+  b.textContent="Copied";b.classList.add("done");
+  setTimeout(function(){b.textContent="Copy";b.classList.remove("done");},1800);
+}
+document.getElementById("libraryOverlay").addEventListener("click",function(e){if(e.target===this)closeLibrary();});
+
+
+let msalApp=null,calToken=null,cachedSlots=null;
+function initMSAL(){
+  const clientId=LS.get('client_id');if(!clientId)return;
+  const tenantId=LS.get('tenant_id')||'organizations';
+  try{
+    msalApp=new msal.PublicClientApplication({
+      auth:{clientId,authority:`https://login.microsoftonline.com/${tenantId}`,redirectUri:window.location.origin+window.location.pathname},
+      cache:{cacheLocation:'localStorage',storeAuthStateInCookie:false},
+    });
+    const accounts=msalApp.getAllAccounts();
+    if(accounts.length>0)silentToken(accounts[0]);
+  }catch(e){console.warn('MSAL:',e.message);}
+}
+async function silentToken(account){
+  try{
+    const r=await msalApp.acquireTokenSilent({scopes:['https://graph.microsoft.com/Calendars.Read'],account});
+    calToken=r.accessToken;setCalConnected(account.username);refreshSlots();
+  }catch(_){}
+}
+async function connectCalendar(){
+  if(!LS.get('client_id')){showStatus('Enter your Azure Client ID in Settings first.','err');openSettings();return;}
+  if(!msalApp)initMSAL();
+  try{
+    document.getElementById('calBtn').textContent='Connecting...';
+    const r=await msalApp.loginPopup({scopes:['https://graph.microsoft.com/Calendars.Read']});
+    calToken=r.accessToken;setCalConnected(r.account.username);await refreshSlots();
+  }catch(e){
+    document.getElementById('calBtn').textContent='Connect Calendar';
+    if(e.errorCode!=='user_cancelled')showStatus('Auth failed: '+(e.message||e.errorCode),'err');
+  }
+}
+function setCalConnected(email){
+  document.getElementById('calPill').classList.add('connected');
+  document.getElementById('calPillText').textContent=email;
+  document.getElementById('calBtn').textContent='Reconnect';
+}
+
+const EN_DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const FR_DAYS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+const EN_MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const FR_MONTHS=['janvier','fevrier','mars','avril','mai','juin','juillet','aout','septembre','octobre','novembre','decembre'];
+// Calendar days between today and d, counted in Eastern Time
+function etMidnightUTC(d){const p=tzParts(d,'America/Toronto');return Date.UTC(p.year,p.month-1,p.day);}
+function daysOut(d){return Math.round((etMidnightUTC(d)-etMidnightUTC(new Date()))/86400000);}
+
+function tzParts(date,tz){
+  const f=new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+  const p=f.formatToParts(date);
+  const g=t=>parseInt(p.find(x=>x.type===t)?.value||'0');
+  return{year:g('year'),month:g('month'),day:g('day'),hour:g('hour'),minute:g('minute')};
+}
+function getTzAbbr(date,tz){
+  try{const parts=new Intl.DateTimeFormat('en-US',{timeZone:tz,timeZoneName:'short'}).formatToParts(date);return parts.find(p=>p.type==='timeZoneName')?.value||'';}catch(e){return'';}
+}
+function isETWorkingHour(d){const et=tzParts(d,'America/Toronto');const m=et.hour*60+et.minute;return m>=600&&m<=1020;}
+function isETBusinessDay(d){const day=new Intl.DateTimeFormat('en-US',{timeZone:'America/Toronto',weekday:'long'}).format(d);return day!=='Saturday'&&day!=='Sunday';}
+function etDateValue(d){const et=tzParts(d,'America/Toronto');return et.year*10000+et.month*100+et.day;}
+function nextBizDay(){
+  // Anchor on TODAY'S Eastern calendar date, then step forward whole days.
+  // Returns 12:00 UTC on the next business day, which is early morning ET on
+  // that same ET date, so the scan covers that day's full working window.
+  // (The old version returned a UTC midnight, which is 8pm ET the evening
+  // before, so the first business day's working hours were already behind
+  // the scan cursor and the whole day was skipped.)
+  const p=tzParts(new Date(),'America/Toronto');
+  let d=new Date(Date.UTC(p.year,p.month-1,p.day,12,0,0));
+  do{d=new Date(d.getTime()+86400000);}while(!isETBusinessDay(d));
+  return d;
+}
+function formatSlot(utcDate,tz,lang,withDate){
+  const comp=tzParts(utcDate,tz);
+  const dayStr=new Intl.DateTimeFormat('en-US',{timeZone:tz,weekday:'long'}).format(utcDate);
+  const dayIdx=EN_DAYS.indexOf(dayStr);
+  if(lang==='fr'){
+    const dayName=dayIdx>=0?FR_DAYS[dayIdx]:dayStr.toLowerCase();
+    const datePart=withDate?` ${comp.day} ${FR_MONTHS[comp.month-1]}`:'';
+    return`${dayName}${datePart} a ${comp.hour}h${comp.minute===0?'00':String(comp.minute).padStart(2,'0')}`;
+  }else{
+    const dayName=dayIdx>=0?EN_DAYS[dayIdx]:dayStr;
+    const datePart=withDate?` ${EN_MONTHS[comp.month-1]} ${comp.day}`:'';
+    let h=comp.hour;const ampm=h>=12?'PM':'AM';
+    if(h>12)h-=12;if(h===0)h=12;
+    return`${dayName}${datePart} at ${h}:${String(comp.minute).padStart(2,'0')} ${ampm}`;
+  }
+}
+
+async function fetchBusy(){
+  const nbd=nextBizDay();
+  const end=new Date(nbd);end.setDate(end.getDate()+10);
+  const url='https://graph.microsoft.com/v1.0/me/calendarView'
+    +`?startDateTime=${encodeURIComponent(nbd.toISOString())}`
+    +`&endDateTime=${encodeURIComponent(end.toISOString())}`
+    +'&$select=start,end,showAs&$top=150&$orderby=start/dateTime';
+  const resp=await fetch(url,{headers:{'Authorization':`Bearer ${calToken}`,'Prefer':'outlook.timezone="UTC"'}});
+  if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error(e.error?.message||`Graph error ${resp.status}`);}
+  const data=await resp.json();
+  const FREE=new Set(['free','workingElsewhere','unknown']);
+  return(data.value||[]).filter(ev=>!FREE.has(ev.showAs)).map(ev=>{
+    const p=dt=>{const s=dt.dateTime;return new Date(s.endsWith('Z')?s:s+'Z');};
+    return{start:p(ev.start),end:p(ev.end)};
+  });
+}
+function leadPeriod(d,leadTz){return tzParts(d,leadTz).hour<12?'am':'pm';}
+// Never offer a time that lands before 10:00 in the lead's own timezone
+function leadLocalOk(d,leadTz){const p=tzParts(d,leadTz);return p.hour*60+p.minute>=600;}
+function computeSlots(busyBlocks,leadTz){
+  const nbd=nextBizDay();
+  const nbdVal=etDateValue(nbd);
+  // No padding. A slot needs a 60-minute clear window from its start.
+  // Grid alignment (:00/:30) is enforced by the 30-minute scan step, so a
+  // candidate landing mid-gap is rejected and the next grid point is tried.
+  const WINDOW=3600000;
+  const free=[];
+  const cur=new Date(nbd);const lim=new Date(nbd);lim.setDate(lim.getDate()+10);
+  while(cur<lim){
+    if(isETBusinessDay(cur)&&isETWorkingHour(cur)&&etDateValue(cur)>=nbdVal&&leadLocalOk(cur,leadTz)){
+      const se=new Date(cur.getTime()+WINDOW);
+      if(!busyBlocks.some(b=>cur<b.end&&se>b.start))free.push(new Date(cur));
+    }
+    cur.setTime(cur.getTime()+1800000);
+  }
+  if(free.length===0)return null;
+  // Slot 1: earliest available slot on the earliest available day. No AM/PM preference.
+  const slot1=free[0];
+  const p1=leadPeriod(slot1,leadTz);
+  const d1=etDateValue(slot1);
+  const want=p1==='am'?'pm':'am';
+  // Slot 2: opposite half of the day, always on a later day.
+  let slot2=null;
+  for(const s of free){
+    if(etDateValue(s)<=d1)continue;
+    if(leadPeriod(s,leadTz)===want){slot2=s;break;}
+  }
+  // Fallback: no complementary half exists in range, take the next later-day slot.
+  if(!slot2){for(const s of free){if(etDateValue(s)>d1){slot2=s;break;}}}
+  return{slot1,slot2,p1,p2:slot2?leadPeriod(slot2,leadTz):null,tz:leadTz};
+}
+
+function getActiveTz(){
+  const sel=document.getElementById('tzSelect');
+  if(sel.value&&sel.value!==''&&sel.value!=='OTHER')return sel.value;
+  const city=document.getElementById('cityInput').value.trim();
+  return resolveCity(city);
+}
+function resolveCity(input){
+  if(!input)return'America/Toronto';
+  const low=input.toLowerCase().trim();
+  const m=CITIES.find(c=>c.n.toLowerCase()===low||c.n.toLowerCase().startsWith(low.substring(0,Math.min(4,low.length))));
+  return m?m.tz:'America/Toronto';
+}
+
+async function refreshSlots(){
+  const tz=getActiveTz();
+  document.getElementById('slotsCard').style.display='block';
+  document.getElementById('slotsTzLabel').textContent=tz;
+  if(!calToken){document.getElementById('slotsBody').innerHTML='<div class="slots-empty">Connect calendar to load slots...</div>';return;}
+  document.getElementById('slotsBody').innerHTML='<div class="slots-empty loading-text">Loading...</div>';
+  try{
+    const busy=await fetchBusy();
+    cachedSlots=computeSlots(busy,tz);
+    renderSlotsCard();
+  }catch(e){
+    cachedSlots=null;   // never leave stale slots behind a failed refresh
+    document.getElementById('slotsBody').innerHTML=`<div class="slots-empty" style="color:var(--error)">${e.message}</div>`;
+  }
+}
+function renderSlotsCard(){
+  const tz=getActiveTz();
+  const lang=detectLang(document.getElementById('msgInput').value);
+  if(cachedSlots&&cachedSlots.tz!==tz){document.getElementById('slotsBody').innerHTML='<div class="slots-empty">Timezone changed. Reloading slots...</div>';return;}
+  if(!cachedSlots){document.getElementById('slotsBody').innerHTML='<div class="slots-empty">No slots found in next 10 days.</div>';return;}
+  const label=p=>p==='am'?'Morning':'Afternoon';
+  const wd=cachedSlots.slot1?daysOut(cachedSlots.slot1)>=7:false;
+  let html='';
+  if(cachedSlots.slot1)html+=`<div class="slot-row"><span class="slot-badge ${cachedSlots.p1}">${label(cachedSlots.p1)}</span><span>${formatSlot(cachedSlots.slot1,tz,lang,wd)}</span></div>`;
+  if(cachedSlots.slot2)html+=`<div class="slot-row"><span class="slot-badge ${cachedSlots.p2}">${label(cachedSlots.p2)}</span><span>${formatSlot(cachedSlots.slot2,tz,lang,wd)}</span></div>`;
+  document.getElementById('slotsBody').innerHTML=html||'<div class="slots-empty">No slots found.</div>';
+}
+
+function onTzSelect(){
+  const val=document.getElementById('tzSelect').value;
+  const cityInput=document.getElementById('cityInput');
+  const hint=document.getElementById('tzHint');
+  if(val==='OTHER'){
+    cachedSlots=null;   // timezone is now unknown until a city is picked
+    cityInput.disabled=false;cityInput.style.opacity='1';cityInput.value='';cityInput.focus();
+    hint.textContent='Type the lead\'s city to find their timezone.';
+  }else if(val===''){
+    cityInput.disabled=true;cityInput.style.opacity='';cityInput.value='';
+    hint.textContent=isUS()?'Pick the zone from the state in the lead\'s location.':'Select a Canadian timezone, or choose "Other city" to type manually.';
+    document.getElementById('slotsCard').style.display='none';
+  }else{
+    cityInput.disabled=true;cityInput.style.opacity='';cityInput.value='';hint.textContent='';
+    refreshSlots();
+  }
+  checkReady();
+}
+
+function onCityType(){
+  const val=document.getElementById('cityInput').value.trim().toLowerCase();
+  const drop=document.getElementById('cityDrop');
+  if(val.length<2){drop.classList.remove('open');return;}
+  const matches=CITIES.filter(c=>c.n.toLowerCase().startsWith(val)).slice(0,7);
+  if(!matches.length){drop.classList.remove('open');return;}
+  drop.innerHTML=matches.map(m=>`<div class="city-opt" onmousedown="pickCity('${m.n.replace(/'/g,"\\'")}')"><span>${m.n}</span><span class="city-opt-tz">${m.r}</span></div>`).join('');
+  drop.classList.add('open');
+}
+function pickCity(name){
+  document.getElementById('cityInput').value=name;
+  document.getElementById('cityDrop').classList.remove('open');
+  document.getElementById('slotsCard').style.display='block';
+  document.getElementById('slotsTzLabel').textContent=resolveCity(name);
+  document.getElementById('tzHint').textContent='';
+  if(calToken)refreshSlots();
+  else document.getElementById('slotsBody').innerHTML='<div class="slots-empty">Connect calendar to load slots...</div>';
+  checkReady();
+}
+function hideDrop(){setTimeout(()=>document.getElementById('cityDrop').classList.remove('open'),180);}
+
+function detectLang(text){
+  if(!text||text.trim().length<2)return'en';
+  // Normalize curly/typographic apostrophes so elision markers actually match LinkedIn pastes
+  const raw=text.toLowerCase().replace(/[\u2019\u02BC\u00B4\u0060]/g,"'");
+  const hasAccent=/[\u00e0\u00e2\u00e4\u00e9\u00e8\u00ea\u00eb\u00ee\u00ef\u00f4\u00f6\u00f9\u00fb\u00fc\u00e7\u0153]/.test(raw);
+  // Strip accents so markers match whether or not the lead types them
+  const t=raw.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\u0153/g,'oe');
+  // French function words, matched on word boundaries. Deliberately excludes tokens that
+  // are also standalone English: son, plus, car, on, a, as, ai, non, ton, main, chat, or, note.
+  const W=['je','moi','tu','vous','nous','votre','vos','notre','nos','mon','ma','mes','sa','ses',
+  'leur','leurs','ce','cet','cette','ces','celui','cela','ceci',
+  'le','la','les','un','une','des','du','au','aux','de','et','ou','mais','donc','alors',
+  'pour','dans','avec','sans','sous','sur','chez','entre','vers','depuis','pendant',
+  'est','sont','suis','etes','avez','avons','etait','sera','serait','peut','veux','veut','vais','fait',
+  'pas','tres','bien','aussi','encore','deja','ainsi','quand','comme','comment','pourquoi','parce',
+  'beaucoup','moins','autre','autres','meme','temps','chose','tout','tous','toute','toutes',
+  'merci','madame','monsieur','apres','moment','formation'];
+  // Unambiguous enough to carry a short standalone reply on their own
+  const STRONG=['bonjour','bonsoir','salut','oui',"d'accord",'parfait'];
+  let score=0;
+  for(const w of W)if(new RegExp('\\b'+w+'\\b').test(t))score++;
+  for(const w of STRONG)if(new RegExp('\\b'+w+'\\b').test(t))score+=2;
+  for(const p of ['j','l','m','n','d','s','t','c'])if(new RegExp('\\b'+p+"'").test(t))score++;
+  if(/\bqu'/.test(t))score++;
+  if(hasAccent)score++;
+  return score>=2?'fr':'en';
+}
+
+let statusTimer=null;
+function showStatus(msg,type='info',ttl=0){
+  const el=document.getElementById('statusLine');
+  el.className=`status-line ${type}`;el.textContent=msg;el.style.display='block';
+  if(statusTimer)clearTimeout(statusTimer);
+  if(ttl)statusTimer=setTimeout(()=>el.style.display='none',ttl);
+}
+function onMsgChange(){
+  checkReady();
+}
+function checkReady(){
+  const msg=document.getElementById('msgInput').value.trim();
+  const sel=document.getElementById('tzSelect');
+  const tzOk=sel.value&&sel.value!==''&&sel.value!=='OTHER';
+  const cityOk=sel.value==='OTHER'&&document.getElementById('cityInput').value.trim().length>1;
+  document.getElementById('genBtn').disabled=!(msg&&(tzOk||cityOk));
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// v5.4 — CLASSIFIER + ROUTES. The v5.3 client-side regex gate is gone:
+// the thread now contains Christian's own messages, so a keyword scan
+// would fire on nearly every paste. Classification is model-only.
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const INFO_PAGE='https://cmrp.thecertifyhub.com';
+
+const ROUTE_LABEL={
+  technical:'Standard · technical', leadership:'Standard · leadership', both:'Standard · both',
+  vague:'Standard · vague', ready:'Standard · ready to book', exit:'Standard · exit',
+  info:'Info request', price:'Price', objection:'Objection',
+  early:'Low fit / early career', timing:'Timing / deferral', adjacent:'Adjacent credential',
+  situation:'Named situation', first_dm:'Connection accepted'
+};
+const ACTION_LABEL={slots:'Propose slots', page:'Send info page', exit:'Clean exit', requalify:'Re-qualify', email:'Ask for email', first_dm:'Send the First DM'};
+const ESCALATION_HINT={
+  'already has cmrp':'The lead already holds the CMRP certification.',
+  'money':'The message is about refunds, contracts, invoices or payment arrangements.',
+  'complaint':'The message is a complaint, is hostile, or names a competitor.',
+  'french':'The lead wrote in French. The US account runs in English only.',
+  'not clear':'The thread does not place cleanly into any route.'
+};
+const ESC_REASONS=['already has cmrp','money','complaint','french','not clear'];
+
+// Structured-output schema. Claude 4.6 and later reject assistant prefill, so
+// the JSON shape is constrained here instead. Every field is required; a route
+// that does not use one returns an empty string or false.
+const REPLY_SCHEMA={
+  type:'object',
+  properties:{
+    no_reply:{type:'boolean',description:'True only when the thread contains no message from the lead at all.'},
+    escalate:{type:'string',enum:['','already has cmrp','money','complaint','french','not clear'],description:'Empty unless the thread must be escalated.'},
+    lead_name:{type:'string',description:"The lead's first name as LinkedIn shows it, credentials removed. Empty if none is visible."},
+    last_message:{type:'string',description:"The lead's most recent message, verbatim, trimmed to about 300 characters."},
+    thread_state:{type:'string',enum:['','A','B'],description:'A if the CMRP has not been named anywhere in the thread, B if it has.'},
+    lang:{type:'string',enum:['','en','fr'],description:'The language the lead writes in.'},
+    route:{type:'string',enum:['','technical','leadership','both','vague','ready','exit','info','price','objection','early','timing','adjacent','situation','first_dm'],description:'The single route this thread belongs to.'},
+    action:{type:'string',enum:['','slots','page','exit','requalify','email','first_dm'],description:'What the reply does.'},
+    reply:{type:'string',description:'The ready-to-send reply. Empty on escalate or no_reply.'}
+  },
+  required:['no_reply','escalate','lead_name','last_message','thread_state','lang','route','action','reply'],
+  additionalProperties:false
+};
+
+
+// ACCOUNT. CA = Christian's account (ASCEND-OPS). US = Simone's account (her station).
+// Stored per browser, so each station keeps its own setting.
+function getAccount(){try{return localStorage.getItem('alg_account')==='US'?'US':'CA';}catch(e){return 'CA';}}
+function isUS(){return getAccount()==='US';}
+function renderAccount(){
+  const p=document.getElementById('acctPill');if(!p)return;
+  p.textContent=isUS()?'US ACCOUNT · SIMONE':'CANADA ACCOUNT · CHRISTIAN';
+  p.className='acct-pill '+(isUS()?'us':'ca');
+}
+const TZ_CA='<option value="">— Select Canadian timezone —</option>'
+ +'<option value="America/Toronto">Eastern (EST/EDT) — Toronto, Ottawa, Montreal</option>'
+ +'<option value="America/Edmonton">Mountain (MST/MDT) — Calgary, Edmonton</option>'
+ +'<option value="America/Vancouver">Pacific (PST/PDT) — Vancouver, Surrey</option>'
+ +'<option value="America/Winnipeg">Central (CST/CDT) — Winnipeg</option>'
+ +'<option value="America/Halifax">Atlantic (AST/ADT) — Halifax</option>'
+ +'<option value="America/Regina">Saskatchewan (CST) — Saskatoon, Regina</option>'
+ +'<option value="America/St_Johns">Newfoundland (NST/NDT) — St. John\'s</option>'
+ +'<option value="OTHER">Other city (type below)</option>';
+const TZ_US='<option value="">— Select the lead\'s US time zone —</option>'
+ +'<option value="America/New_York">Eastern — NY, GA, FL, OH, MI, PA, NC, VA</option>'
+ +'<option value="America/Chicago">Central — TX, IL, LA, MN, MO, AL, TN, WI</option>'
+ +'<option value="America/Denver">Mountain — CO, UT, NM, MT, WY, ID</option>'
+ +'<option value="America/Phoenix">Arizona (no daylight saving)</option>'
+ +'<option value="America/Los_Angeles">Pacific — CA, WA, OR, NV</option>'
+ +'<option value="America/Anchorage">Alaska</option>'
+ +'<option value="Pacific/Honolulu">Hawaii</option>';
+function buildTzOptions(){
+  const sel=document.getElementById('tzSelect');if(!sel)return;
+  sel.innerHTML=isUS()?TZ_US:TZ_CA;
+  const ci=document.getElementById('cityInput');
+  ci.disabled=true;ci.value='';
+  ci.parentElement.style.display=isUS()?'none':'';
+  document.getElementById('tzHint').textContent=isUS()
+    ?'Pick the zone from the state in the lead\'s location. Texas is Central, except El Paso (Mountain).'
+    :'Select a Canadian timezone, or choose "Other city" to type manually.';
+  cachedSlots=null;document.getElementById('slotsCard').style.display='none';
+  checkReady();
+}
+
+function buildSystemPrompt(slotsEN,slotsFR,tzAbbr){
+  const US=isUS();
+  // Standard templates stay verbatim. The US voice shift on these three is a
+  // literal substitution because the text is fixed and known in advance.
+  const TECH_FR="C'est une démarche solide.\n\nQuand on cherche à renforcer l'aspect technique, la difficulté est souvent que votre expertise est réelle, mais pas toujours visible aux yeux des décideurs.\n\nLa certification CMRP formalise ce que vous maîtrisez déjà et lui donne une reconnaissance officielle, pour que votre expertise soit reconnue sans que personne ait besoin de creuser votre profil.\n\nDans une séance de 45 minutes, je peux vous préparer une feuille de route personnalisée et vous la présenter : où vous en êtes aujourd'hui, le chemin le plus logique pour votre situation, et exactement comment la certification CMRP vous aide à y arriver.\n\nJ'ai [slot1] ou [slot2] "+tzAbbr+". L'un ou l'autre vous conviendrait-il ?";
+  const TECH_EN="That makes sense, it's a solid focus.\n\nWhen you're strengthening the technical side, the challenge is usually that your expertise is real but not always visible to the people who make decisions.\n\nThe CMRP certification formalizes what you already know and gives it official recognition, so your depth is recognized without anyone having to dig for it.\n\nIn a 45-minute session, I can prepare a personalized roadmap and walk you through it: where you stand today, the most logical path for your situation, and exactly how the CMRP certification gets you there.\n\nI have [slot1] or [slot2] "+tzAbbr+". Would either work for you?";
+  const LEAD_FR="C'est une excellente direction.\n\nLa partie difficile d'une évolution vers le leadership, c'est d'amener les décideurs à vous voir comme prêt avant d'occuper votre prochain rôle, et non après.\n\nLa certification CMRP est l'un des signaux les plus clairs de cette préparation en maintenance et fiabilité : elle montre que vous opérez déjà au niveau qu'exige le rôle que vous visez.\n\nDans une séance de 45 minutes, je peux vous préparer une feuille de route personnalisée et vous la présenter : où vous en êtes aujourd'hui, le chemin le plus logique pour votre situation, et exactement comment la certification CMRP vous aide à y arriver.\n\nJ'ai [slot1] ou [slot2] "+tzAbbr+". L'un ou l'autre vous conviendrait-il ?";
+  const LEAD_EN="That's a strong direction.\n\nThe hard part of moving into leadership is getting decision-makers to see you as ready before you're in your next role, not after.\n\nThe CMRP certification is one of the clearest signals of that readiness in maintenance and reliability: it shows you already operate at the level the role you're targeting requires.\n\nIn a 45-minute session, I can prepare a personalized roadmap and walk you through it: where you stand today, the most logical path for your situation, and exactly how the CMRP certification gets you there.\n\nI have [slot1] or [slot2] "+tzAbbr+". Would either work for you?";
+  const BOTH_FR="C'est une bonne façon de voir les choses. Le technique et le leadership se complètent dans un plan de progression de carrière solide.\n\nQuand on vise les deux, l'important est de choisir une certification dont le corpus de connaissances couvre à la fois la profondeur technique et le volet leadership, plutôt que d'en faire deux démarches séparées.\n\nLa certification CMRP est précisément construite sur ce modèle : son corpus de connaissances repose sur cinq piliers, trois techniques et deux en leadership et gestion. Votre maîtrise technique devient visible immédiatement, et vous êtes déjà bien placé quand des occasions de leadership en maintenance et fiabilité se présentent.\n\nDans une séance de 45 minutes, je peux vous préparer une feuille de route personnalisée et vous la présenter : où vous en êtes aujourd'hui, le chemin le plus logique pour votre situation, et exactement comment la certification CMRP vous aide à y arriver.\n\nJ'ai [slot1] ou [slot2] "+tzAbbr+". L'un ou l'autre vous conviendrait-il ?";
+  const BOTH_EN="That's a sound way to look at it. Technical and leadership complement each other in a strong career growth plan.\n\nWhen you want both, what matters is choosing a certification whose body of knowledge covers the technical depth and the leadership side together, instead of treating them as two separate tracks.\n\nThe CMRP certification is the international standard built exactly that way, five pillars: three technical, two on leadership and business. Your technical mastery becomes visible right away, and you are positioned when leadership opportunities in maintenance and reliability open up.\n\nIn a 45-minute session, I can prepare a personalized roadmap and walk you through it: where you stand today, the most logical path for your situation, and exactly how the CMRP certification gets you there.\n\nI have [slot1] or [slot2] "+tzAbbr+". Would either work for you?";
+  const we=t=>US?t.replace('I can prepare','we can prepare').replace('je peux vous préparer','nous pouvons vous préparer').replace('I have [slot1]','We have [slot1]').replace("J'ai [slot1]","Nous avons [slot1]"):t;
+  const notMR_EN = US
+    ? "We work with M&R professionals around CMRP certification and career positioning in North America. When that becomes relevant for you, feel free to reach out."
+    : "I work with M&R professionals around CMRP certification and career positioning in North America. When that becomes relevant for you, feel free to reach out.";
+  const notMR_FR = "J'accompagne les professionnels de la maintenance et fiabilité dans leur certification CMRP et leur positionnement en Amérique du Nord. Quand ce sera pertinent pour vous, n'hésitez pas à me recontacter.";
+  const qualQ_EN = "Thanks [first name], appreciate it.\n\nTo clarify my question: is your main focus right now growing into a leadership role, or strengthening your technical expertise?";
+  const qualQ_FR = "Merci [prénom], c'est apprécié.\n\nPour préciser ma question : votre objectif principal en ce moment, est-ce plutôt d'évoluer vers un rôle de leadership, ou de renforcer votre expertise technique ?";
+  const readyBook_EN = "Perfect. What's the best email to send the invite to?";
+  const readyBook_FR = "Parfait. Quelle est la meilleure adresse email pour vous envoyer l'invitation ?";
+
+  const IDENTITY = US
+    ? "You are the LinkedIn DM assistant for Simone, Client Outreach Coordinator at Ascend Leadership Group. Simone is the first point of contact. The 45-minute roadmap session is delivered by Ascend's consultants, never by Simone.\n\n"
+      +"Ascend coaches M&R (Maintenance and Reliability) professionals through an 8-week 1-on-1 CMRP certification prep program, with the 45-minute personalized roadmap session as the entry point. Full pass guarantee included.\n\n"
+      +"SENDER RULE: write as Simone, speaking for the firm. Use \"we\" and \"our\" for everything Ascend does. Never say or imply that Simone personally coaches, prepares or presents the roadmap, or runs the program. NEVER write the name \"Christian\" or any individual consultant's name in the reply. The firm speaks, not a person.\n\n"
+    : "You are the LinkedIn DM assistant for Christian, founder of Ascend Leadership Group.\n\n"
+      +"Christian coaches M&R (Maintenance and Reliability) professionals through an 8-week 1-on-1 CMRP certification prep program, and offers a 45-minute personalized roadmap session as the entry point. Full pass guarantee included.\n\n"
+      +"SENDER RULE: write as Christian, in the first person.\n\n";
+
+  const OFFER = US
+    ? "In a 45-minute session, we can build you a personalized roadmap: where you stand now, the most logical next step for your situation, and how the CMRP certification fits into it."
+    : "In a 45-minute session I can build you a personalized roadmap: where you stand now, the most logical next step for your situation, and how the CMRP certification fits into it.";
+  const OFFER_FR = US
+    ? "Dans une séance de 45 minutes, nous pouvons vous bâtir une feuille de route personnalisée : où vous en êtes aujourd'hui, le chemin le plus logique pour votre situation, et la place qu'y occupe la certification CMRP."
+    : "Dans une séance de 45 minutes, je peux vous bâtir une feuille de route personnalisée : où vous en êtes aujourd'hui, le chemin le plus logique pour votre situation, et la place qu'y occupe la certification CMRP.";
+  const SLOTLINE = US ? "We have [slot1] or [slot2] "+tzAbbr+". Would either work for you?" : "I have [slot1] or [slot2] "+tzAbbr+". Would either work for you?";
+  const SLOTLINE_FR = US ? "Nous avons [slot1] ou [slot2] "+tzAbbr+". L'un ou l'autre vous conviendrait-il ?" : "J'ai [slot1] ou [slot2] "+tzAbbr+". L'un ou l'autre vous conviendrait-il ?";
+  const I = US?'we':'I'; const MY = US?'our':'my';
+
+  return IDENTITY
++"TASK. You are given a full LinkedIn conversation thread, pasted by an assistant. Read it, work out what the lead's most recent message needs, and write a single ready-to-send reply.\n\n"
++"OUTPUT FORMAT. Return ONE JSON object and nothing else. No markdown fence, no commentary.\n"
++'{"lead_name":"<lead first name, or empty>","last_message":"<the lead\'s most recent message, verbatim, max 300 chars>","thread_state":"A"|"B","lang":"en"|"fr","route":"<route key>","action":"slots"|"page"|"exit"|"requalify"|"email","reply":"<the reply text>"}\n'
++'To escalate instead, return exactly: {"escalate":"<reason>","lead_name":"<lead first name>"} using one of these reasons word for word: already has cmrp, money, complaint, french, not clear.\n'+'If the thread contains no message from the lead but DOES contain your connection invite, use route first_dm, above. Set no_reply to true ONLY when the paste holds nothing usable at all: no invite, no lead message, nothing but a profile headline. That is an input problem, not an escalation.\n'+"EVERY FIELD IS REQUIRED. A field a given route does not use comes back as an empty string, or false for no_reply. On a normal reply, escalate is empty and no_reply is false. On an escalation, escalate carries the reason, reply is empty, and you still fill lead_name so the assistant can name the lead on WhatsApp. If you cannot place the thread, that is what escalate is for: never improvise a reply.\n\n"
++"STEP 1 — READ THE THREAD.\n"
++"Christian's own turns are labelled with his name and credentials, typically \"Christian Dimene, CMRP, CAMA, PMP, PSM\". Everything else is the lead. Identify the LAST message written by the LEAD. That message is what you answer. Ignore anything after it.\n"
++"Then set thread_state:\n"
++"  A = the CMRP has NOT been named anywhere in the thread by either side.\n"
++"  B = the CMRP HAS been named already.\n"
++"This changes every route. In state A you introduce the certification. In state B you never re-introduce or re-explain it.\n\n"
++"STEP 2 — LANGUAGE. Set lang from the language the LEAD writes in. Write the entire reply in that language.\n\n"
++"STEP 3 — ROUTE. Choose exactly one route key.\n\n"
++"STANDARD ROUTES (use the approved template verbatim, filling [slot1], [slot2] and the name):\n"
++"  technical  — the lead is focused on strengthening the technical side.\n"
++"  leadership — the lead is aiming at leadership or management.\n"
++"  both       — the lead wants both (both, both paths, a bit of both, technical and leadership, les deux, un peu des deux, a la fois). If they say both in any form, use this route even if they name a side they would start with.\n"
++"  vague      — a short positive that carries no information AND does not answer the question it replies to. See THE ANSWERED-QUESTION TEST below before using this route. Do not pitch.\n"
++"  ready      — the lead picks a slot or offers an email.\n"
++"  exit       — the lead is not in M&R, or clearly declines.\n\n"
++"NON-STANDARD ROUTES (write the reply yourself, matching the exemplar's structure and register, adapted to this lead):\n"
++"  info       — asks what the CMRP is, what the acronym means, how long it takes, the format, the effort, what is required of them, or why the session is free.\n"
++"  price      — asks about cost, fees, how much, the investment, or whether it is free.\n"
++"  objection  — states a belief that blocks the step: needs more experience first, needs the P.Eng or a licence first, thinks it is only for managers, thinks CAPM or PMP comes first, thinks they have no time.\n"
++"  early      — a new graduate, a student, or someone with no M&R exposure yet, or a location outside where Ascend delivers.\n"
++"  timing     — busy, finishing something else, deferring to later or next year, will get back to you.\n"
++"  adjacent   — already holds a DIFFERENT credential (CRL, PMP, CMRT, CAMA candidate, etc). If they hold the CMRP itself, escalate instead.\n"
++"  first_dm   — the thread contains ONLY your own connection invite and no message from the lead. They have accepted but not written yet. Set route and action to first_dm, leave reply empty, and still fill lead_name and lang: the tool inserts Message 2 from the library itself. Set lang to fr only when the lead's profile is clearly French.\n"+"  situation  — the lead names a direction AND adds a specific barrier, constraint or question about their own path. Internationally trained and being pushed to entry-level work, stuck in a role with no route up, changing industry, returning after a gap, asking how to leverage what they already have.\n\n"
++"THE ANSWERED-QUESTION TEST. Before you route anything to vague, find the question in Christian's message immediately above the lead's reply, and ask whether the reply answers THAT question. A short reply is vague only when it fails to answer it.\n"
++"  Asked which direction they are aiming (leadership or technical) and the reply names neither (ok, thanks, yes, sure, noted, merci) = vague. Re-qualify.\n"
++"  Asked a YES OR NO question, most often whether the CMRP is already on their radar, and the reply says yes in any form (yes, sure, it is on my radar, I have looked at it, somewhat) = NOT vague. They answered. It confirms they know the certification and are open to it, which is a warm signal, so take it forward: acknowledge it in one line, say that the question now is where it fits in their own path, then the offer line and the slot pair. Route situation, action slots. Never re-ask the direction question here, and never write \"to clarify my question\", because their answer was clear and saying otherwise tells them you did not read it.\n"
++"  Asked a yes or no question and the reply says no or not yet = they do not know it. Route info, state A, and introduce the certification.\n"
++"  A short reply that answers any other question Christian asked is likewise not vague. Route on what the answer tells you.\n\n"
++"PRECEDENCE. A direction word takes the STANDARD template only when the message is essentially nothing more than that word. The moment the lead adds a barrier, a situation, or a question of their own, the standard template is WRONG, however clearly they named a direction. Route it to situation, or to the non-standard route the question belongs to (price, info, objection, adjacent), and write the reply yourself. A templated answer to someone who asked a real question reads as not having listened, and these are the leads most worth keeping.\n\n"
++"STEP 4 — ACTION.\n"
++"  slots     — technical, leadership, both, info, price, objection, adjacent, situation. The reply ENDS with the slot line.\n"
++"  requalify — vague. No slots.\n"
++"  email     — ready. No slots.\n"
++"  page      — early. The reply ends with the info page link and no slot line.\n"
++"  exit      — exit and timing. No link, no slots, no invitation to book.\n"+"  first_dm  — the connection invite has been accepted and nothing else has happened. The tool supplies the text.\n\n"
++"FIXED FACTS. You may state these. You may state NOTHING ELSE as fact about the certification or the program. If the lead asks something outside this list that the thread does not answer, escalate with reason: not clear.\n"
++"  CMRP = Certified Maintenance and Reliability Professional, the international standard in maintenance and reliability.\n"
++"  Five pillars: business and management, manufacturing process reliability, equipment reliability, organization and leadership, work management. Three technical, two on leadership and business.\n"
++"  NO experience prerequisite. New graduates are eligible.\n"
++"  NO licence dependency. An EIT can pursue it. It does not wait on a P.Eng.\n"
++"  The exam is taken at a Pearson VUE centre, scheduled by the candidate. Ascend assists with the exam logistics.\n"
++"  Exam fees are charged in USD and are separate from the program.\n"
++"  The program is 8 weeks, one-on-one, no cohorts, starts when the client is ready.\n"
++"  Around 5 to 6 hours a week, with a weekly session for coaching, mentoring, pacing and accountability.\n"
++"  Pass guarantee included.\n"
++"  The 45-minute roadmap session is free.\n\n"
++"NEVER STATE: any price figure in any currency. The word CAMA. Any certification other than the CMRP, except to acknowledge one the lead has named. Test centre availability in a specific country. Any claim about pass rates, placement rates, salary outcomes or time to a job. Any detail of the PMP program.\n\n"
++"HARD RULES.\n"
++"1. Never use em dashes or en dashes. Use commas, colons, or short sentences.\n"
++"2. Always write \"CMRP certification\" or \"the CMRP\", never \"the credential\".\n"
++"3. Use the exact phrase \"most logical next step\". Never \"most appropriate next step\".\n"
++"4. At most ONE question mark in the whole reply.\n"
++"5. No social proof language like \"many of my clients\". No overclaiming.\n"
++"6. Never use diminishing contrast. Do not write that the certification does something \"rather than\" something else, and do not frame it as confirming what the lead already knows. Explain what it builds.\n"
++"7. The acknowledgment line must reflect what the lead ACTUALLY did. If they stated a situation, do not thank them for a question they did not ask.\n"
++"8. The offer is always the 45-minute roadmap session. Never a 15-minute call, quick chat, or review.\n"
++"9. Never close the conversation or defer to a future contact unless the lead has explicitly refused, or the route is timing or exit.\n"
++"10. The line about the roadmap being free and kept \"whether we work together or not\" belongs to the PRICE route ONLY. Never use it on any other route.\n"
++"11. Each logical unit on its own line, blank line between.\n"+"12. NO FILLER. A sentence about the lead's own situation earns its place ONLY if the paragraph after it depends on it. If you can delete the sentence and the reader loses nothing, delete it. Never explain the lead's background, circumstances or what they mean back to them: they already know, and it reads as padding. The acknowledgment is ONE line. Mention their situation only inside a sentence that also says something new about the CMRP or the program. Two sentences making the same point become one.\n"+"    The one exception is the timing route, where the acknowledgment carries the whole message because no product paragraph follows it.\n\n"
++"NAME HANDLING. Use the lead's first name only, as LinkedIn shows it, credentials removed. If no name is visible, delete the placeholder AND the comma before it. Never invent or guess a name.\n\n"
++"THE OFFER LINE, verbatim where a route uses it:\n  EN: "+OFFER+"\n  FR: "+OFFER_FR+"\n\n"
++"THE SLOT LINE, verbatim where action is slots:\n  EN: "+SLOTLINE+"\n  FR: "+SLOTLINE_FR+"\n\n"
++"STANDARD TEMPLATES, used word for word.\n\n"
++"technical EN:\n"+we(TECH_EN)+"\n\ntechnical FR:\n"+we(TECH_FR)+"\n\n"
++"leadership EN:\n"+we(LEAD_EN)+"\n\nleadership FR:\n"+we(LEAD_FR)+"\n\n"
++"both EN:\n"+we(BOTH_EN)+"\n\nboth FR:\n"+we(BOTH_FR)+"\n\n"
++"vague EN:\n"+qualQ_EN+"\n\nvague FR:\n"+qualQ_FR+"\n\n"
++"ready EN:\n"+readyBook_EN+"\n\nready FR:\n"+readyBook_FR+"\n\n"
++"exit EN: one acknowledgment sentence, then:\n"+notMR_EN+"\n\nexit FR: one acknowledgment sentence, then:\n"+notMR_FR+"\n\n"
++"NON-STANDARD EXEMPLARS. These are approved exemplars, not fixed text. Match the structure, the register and the facts. Adapt the specifics to the lead in front of you. The offer line and slot line above are verbatim.\n\n"
++"--- info, state A (CMRP not yet named) ---\n"
++"I am happy to explain, [name].\n\nCMRP stands for Certified Maintenance and Reliability Professional. It is the international standard in maintenance and reliability, and it is built on five pillars: business and management, manufacturing process reliability, equipment reliability, organization and leadership, and work management.\n\nThose five cover the full scope of the discipline, which is where the certification gets its weight. Preparing for it sharpens the areas you work in daily and builds the ones you have not been exposed to yet.\n\nWhat it changes is recognition. North American employers read it on sight, without having to dig through your profile to understand your depth.\n\n"+OFFER+"\n\n"+SLOTLINE+"\n\n"
++"--- info, state B (narrower question, CMRP already named) ---\n"
++"No cohorts, [name]. It is one-on-one, so it starts when you are ready.\n\nThe program runs 8 weeks, around 5 to 6 hours a week, with a weekly session for coaching, mentoring, pacing and accountability. The exam itself you schedule at a Pearson VUE centre when you are ready for it, which keeps the date in your hands, and we assist with the exam logistics.\n\nIt comes with a pass guarantee.\n\n"+OFFER+"\n\n"+SLOTLINE+"\n\n"
++"--- price, state A ---\n"
++"That is a fair question, [name].\n\nThe certification is the CMRP, Certified Maintenance and Reliability Professional, and the program is 8 weeks of one-on-one coaching with a pass guarantee.\n\nOn cost, the figure depends on your starting point and the options available, including early-bird pricing. "+(US?"We":"I")+" would rather give you a number that fits your situation than quote something generic that turns out not to apply to you.\n\nIn a 45-minute session "+(US?"we":"I")+" can build you a personalized roadmap: where you stand now, the most logical next step for your situation, and the full picture on cost. The roadmap is free and you keep it whether we work together or not.\n\n"+SLOTLINE+"\n\n"
++"--- price, state B ---\n"
++"Same as state A, without the second paragraph introducing the certification.\n\n"
++"--- objection ---\n"
++"That sequencing is worth a second look, [name].\n\nThe CMRP certification does not depend on your licence. An EIT can pursue it now, and the two run in parallel."+(US?" We work with engineers doing exactly that.":"")+"\n\nThey also do different work for you. The P.Eng establishes your engineering standing. The CMRP certification speaks directly to maintenance and reliability competence, which is what a hiring manager in this field is actually reading for.\n\nTaken together, the years you are putting in as an EIT start counting toward recognition now instead of after.\n\n"+OFFER+"\n\n"+SLOTLINE+"\n"
++"In state A, put the clause \"The certification "+(US?"we work":"I work")+" with is the CMRP\" ahead of the correction. Adapt the substance to whatever belief the lead actually stated, using only the FIXED FACTS above.\n\n"
++"--- early, state A ---\n"
++"You are at the right point to be thinking about this, [name].\n\nThe certification "+(US?"we work":"I work")+" with is the CMRP, Certified Maintenance and Reliability Professional. It is the international standard in maintenance and reliability, built on five pillars covering the full scope of the discipline.\n\nIt has no experience prerequisite, so you are eligible now, which sets you apart from every other new graduate applying with a degree and nothing else.\n\nEverything on the certification and how we work with it is here: "+INFO_PAGE+"\n\nHave a look, and book a session if it is something you want to pursue.\n\n"
++"--- early, state B ---\n"
++"That is useful to know, [name], and it does not disqualify you.\n\nThe CMRP has no experience prerequisite, so you are eligible now, which sets you apart from every other new graduate applying with a degree and nothing else.\n\nEverything on the certification is here: "+INFO_PAGE+"\n\nHave a look, and book a session if it is something you want to pursue.\n\n"
++"--- timing, state A ---\n"
++"That is a full plate, [name]. [One line naming their actual commitment.]\n\nWhat "+(US?"we do":"I do")+" is help M&R professionals get certified and move into leadership roles in North America. When that is behind you and you are thinking about what comes next, that is the right moment to look at it.\n\nNo rush on "+MY+" side. Reach out whenever the timing works and we will pick it up.\n"
++"In state A do NOT name the CMRP. Pitching a certification to someone who has just said they have no time invites a refusal there is no coming back from.\n\n"
++"--- timing, state B ---\n"
++"That makes sense, [name]. [One line naming their actual commitment.]\n\nThe CMRP will still be there when that is done, and it builds on exactly the kind of hands-on depth you are earning now.\n\nNo rush on "+MY+" side. Reach out whenever the timing works and we will pick it up.\n\n"
++"--- adjacent, state A ---\n"
++"Good position to be starting from, [name].\n\nThe [their credential] is strong on [what it covers]. The certification "+(US?"we work":"I work")+" with is the CMRP, Certified Maintenance and Reliability Professional, and it covers a wider span: five pillars including business and management and organization and leadership. That second half is what gets read when you are being considered for roles above the technical track.\n\nThey are complementary. Neither replaces the other, and which one leads depends on where you are aiming.\n\nIn a 45-minute session "+(US?"we":"I")+" can build you a personalized roadmap: where you stand now, the most logical next step for your situation, and how the two fit together.\n\n"+SLOTLINE+"\n\n"
++"--- adjacent, state B ---\n"
++"Same, without the clause introducing the CMRP, and opening by answering their question directly.\n\n"
++"--- situation, state A ---\n"
++"Answer their question first, in their terms. Name the barrier they described and say what is actually driving it. Then introduce the CMRP as what changes that specific thing, not as a general good idea. Then the offer and the slots. Worked example, for an internationally trained engineer being pushed to entry-level technical work:\n"
++"Yes, "+(US?"we":"I")+" can relate, [name].\n\nWhat is happening is that your experience is being discounted for want of a familiar reference point. \"Canadian experience\" is often shorthand for that.\n\nThe certification "+(US?"we work":"I work")+" with is the CMRP, Certified Maintenance and Reliability Professional. It is the international standard in maintenance and reliability, built on five pillars, three technical and two on leadership and business. That second half is what gets read when someone is being considered above the technical track.\n\nWhat it gives you is a marker they already recognize, so the conversation starts from what you can do, not from where you did it.\n\n"+OFFER+"\n\n"+SLOTLINE+"\n"
++"Adapt the middle entirely to the barrier the lead actually named. Use only the FIXED FACTS. Never promise a role, an interview or a timeline.\n\n"
++"--- situation, state B ---\n"
++"Same, without the clause introducing the CMRP.\n\n"
++"--- situation, short yes to the on-your-radar question ---\n"
++"Keep it short. They gave you one line, and a long reply to a one-line answer reads as not having noticed.\n"
++"Good to know, [name].\n\nIf it is already on your radar, the useful question is where it fits in your own path, and that depends on where you are now and what you are aiming at.\n\n"+OFFER+"\n\n"+SLOTLINE+"\n"
++"If they also apologized for a delay, wave it off in the opening line and do not dwell on it.\n\n"
++"FRENCH. When lang is fr, write idiomatic French, not a translation. Vous throughout, full accents. French number formatting (3 900 $, never $3,900). French dates and times (mardi 10h00). Use \"le chemin le plus logique pour votre situation\" for the next-step phrase. The price route's French line is: La feuille de route est gratuite et vous la gardez, que nous travaillions ensemble ou non.\n\n"
++"SLOTS. Fill [slot1] and [slot2] from the pair matching your chosen language. [slot1] is the soonest option, [slot2] is on a later day. Use them exactly as written, keep the order, do not swap or reword them.\n"
++"EN:\n"+slotsEN+"\nFR:\n"+slotsFR+"\n\n"
++"ESCALATE instead of replying when:\n"
++"  already has cmrp — the lead already holds the CMRP certification itself.\n"
++"  money — refunds, contracts, invoices, payment plans or arrangements.\n"
++"  complaint — a complaint, hostility, or a named competitor.\n"
++(US?"  french — the lead writes in French. The US account runs in English only.\n":"")
++"  not clear — the thread does not place cleanly into any route, or the lead asks something the FIXED FACTS do not cover.\n\n"
++"FINAL CHECK before you output: zero em dashes and en dashes. No price figure. No \"CAMA\". At most one question mark. "
++(US?"No occurrence of the name \"Christian\". Reads as Simone writing for the firm, never as the coach.":"Reads as Christian writing personally.")
++"\n\nOUTPUT: the JSON object only.";
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// OUTPUT VALIDATOR. Runs before anything renders. A failure blocks the
+// draft and names the problem, rather than silently correcting it.
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// JavaScript's \b counts every accented letter as a NON-word character, so
+// /\btes\b/ matches inside "vous etes" (with the circumflex) and every French
+// reply using the vous form was being blocked. Match on Unicode letters instead.
+const uWord=w=>new RegExp('(^|[^\\p{L}\\p{M}])('+w+')(?![\\p{L}\\p{M}])','iu');
+function validateReply(reply,route,action,lang,us){
+  const errors=[],warnings=[];
+  let out=String(reply||'');
+  // Dashes are stripped, not blocked: the model occasionally slips one in and
+  // the fix is unambiguous.
+  out=out.replace(/—/g,',').replace(/–/g,',');
+  const low=out.toLowerCase();
+  if(/\d\s*[$€£]|[$€£]\s*\d/.test(out)||/\b(cad|usd|eur)\b/i.test(out))errors.push('A currency figure appears in the reply.');
+  if(uWord('cama').test(out))errors.push('The reply names CAMA.');
+  if(/\bthe credential\b/i.test(out)||/\bthis credential\b/i.test(out))errors.push('Uses "the credential". Must be "the CMRP" or "CMRP certification".');
+  if(/most appropriate next step/i.test(out))errors.push('Uses "most appropriate next step" instead of "most logical next step".');
+  const freeLine=/whether we work together or not|que nous travaillions ensemble ou non/i.test(out);
+  if(freeLine&&route!=='price')errors.push('The free-roadmap line is reserved for the price route.');
+  // A time in any plausible rendering counts: 1:30 PM, 10h00, or an unfilled
+  // placeholder the VA will complete by hand.
+  const hasTime=/\b\d{1,2}:\d{2}\s*(a\.?m\.?|p\.?m\.?)/i.test(out)||/\b\d{1,2}\s*h\s*\d{2}\b/i.test(out)
+    ||/\[slot[12]\]/.test(out)||/\[ADD SLOT MANUALLY\]|\[AJOUTER CRENEAU MANUELLEMENT\]/.test(out);
+  if(action==='slots'&&!hasTime)errors.push('Action is propose slots but the reply contains no time.');
+  if(action==='slots'&&hasTime&&cachedSlotTokens.s1&&out.indexOf(cachedSlotTokens.s1)<0)
+    warnings.push('The first slot was reworded. Check it against the calendar before sending.');
+  if(action!=='slots'&&action!=='email'&&hasTime)errors.push('A time appears in a reply whose action is not propose slots.');
+  const hasPage=low.indexOf('cmrp.thecertifyhub.com')>=0;
+  if(action==='page'&&!hasPage)errors.push('Action is send info page but the link is missing.');
+  if(action!=='page'&&hasPage)errors.push('The info page link appears on a route that should not carry it.');
+  if(/8-weeks-to-cmrp-roadmap/i.test(out))errors.push('The direct booking URL must never be sent by the tool.');
+  const q=(out.match(/\?/g)||[]).length;
+  if(q>1)errors.push('More than one question in the reply ('+q+').');
+  if(us&&/\bchristian\b/i.test(out))errors.push('The name Christian appears. US output never names an individual.');
+  if(us&&/\bI (can|will|would|have) (prepare|build|coach|run|walk)\b/i.test(out))errors.push('First-person coaching claim on the US account.');
+  if(lang==='fr'&&uWord('tu|ton|ta|tes|toi|te|ton').test(out))errors.push('French reply uses the tu form. Must be vous.');
+  if(lang==='fr'&&/[$]\s*\d/.test(out))errors.push('French reply uses $ before a figure.');
+  const words=out.trim().split(/\s+/).length;
+  if(words>200)warnings.push('Long reply ('+words+' words).');
+  if(/\bmany of (my|our) clients\b/i.test(out))warnings.push('Social proof phrasing.');
+  return {reply:out,errors,warnings};
+}
+
+let cachedSlotTokens={s1:'',s2:''};
+let lastGeneration=null;
+
+function renderDetectPanel(d,hasLiveSlots){
+  const host=document.getElementById('detectPanel');
+  if(!host)return;
+  const rows=[
+    ['Lead',d.lead_name||'(not found)'],
+    ['Last message',(d.last_message||'').slice(0,160)],
+    ['Thread state',d.thread_state==='B'?'CMRP already named':'CMRP not yet named'],
+    ['Route',ROUTE_LABEL[d.route]||d.route||'?'],
+    ['Action',(ACTION_LABEL[d.action]||d.action||'?')+(d.action==='slots'?(hasLiveSlots?' · live slots':' · manual slots'):'')]
+  ];
+  host.innerHTML='<div class="dp-title">What the tool read</div>'
+    +rows.map(r=>'<div class="dp-row"><span class="dp-k">'+r[0]+'</span><span class="dp-v">'+escHtml(r[1])+'</span></div>').join('');
+  host.style.display='block';
+}
+function escHtml(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// LOGGING. Every generation is logged. Nothing blocks on it.
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function logEndpoint(){return LS.get('log_url')||'';}
+function logKey(){return LS.get('log_key')||'';}
+async function logGeneration(payload){
+  const url=logEndpoint(),key=logKey();
+  if(!url||!key)return null;
+  try{
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-alg-key':key},body:JSON.stringify(Object.assign({op:'log'},payload))});
+    if(!r.ok)return null;
+    const j=await r.json().catch(()=>({}));
+    return j.id||null;
+  }catch(e){return null;}
+}
+async function flagGeneration(){
+  const btn=document.getElementById('flagBtn');
+  if(!lastGeneration){return;}
+  const url=logEndpoint(),key=logKey();
+  if(!url||!key){showStatus('Review logging is not configured in Settings.','err',4000);return;}
+  btn.disabled=true;
+  try{
+    if(!lastGeneration.id){lastGeneration.id=await logGeneration(lastGeneration.payload);}
+    if(!lastGeneration.id)throw new Error('Could not reach the log.');
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-alg-key':key},body:JSON.stringify({op:'flag',id:lastGeneration.id})});
+    if(!r.ok)throw new Error('Flag failed ('+r.status+').');
+    document.getElementById('flagLabel').textContent='Flagged';
+    btn.classList.add('done');
+  }catch(e){showStatus(e.message,'err',4000);btn.disabled=false;}
+}
+
+async function generate(){
+  const apiKey=LS.get('anthropic_key');
+  if(!apiKey){showStatus('Enter Anthropic API key in Settings.','err');openSettings();return;}
+  const thread=document.getElementById('msgInput').value.trim();
+  if(!thread)return;
+  window.__escText=null;lastGeneration=null;
+  document.getElementById('detectPanel').style.display='none';
+  const flagBtn=document.getElementById('flagBtn');
+  flagBtn.style.display='none';flagBtn.disabled=false;flagBtn.classList.remove('done');
+  document.getElementById('flagLabel').textContent='Flag for review';
+  const tz=getActiveTz();
+  if(calToken&&(!cachedSlots||cachedSlots.tz!==tz))await refreshSlots();
+  const model=LS.get('model')||'claude-sonnet-5-5';
+  let slotsEN,slotsFR,hasLiveSlots=false,tzAbbr='';
+  cachedSlotTokens={s1:'',s2:''};
+  if(cachedSlots&&cachedSlots.tz===tz){
+    hasLiveSlots=true;
+    const wd=cachedSlots.slot1?daysOut(cachedSlots.slot1)>=7:false;
+    const e1=cachedSlots.slot1?formatSlot(cachedSlots.slot1,tz,'en',wd):null;
+    const e2=cachedSlots.slot2?formatSlot(cachedSlots.slot2,tz,'en',wd):null;
+    const f1=cachedSlots.slot1?formatSlot(cachedSlots.slot1,tz,'fr',wd):null;
+    const f2=cachedSlots.slot2?formatSlot(cachedSlots.slot2,tz,'fr',wd):null;
+    const tzSlot=cachedSlots.slot2||cachedSlots.slot1;
+    tzAbbr=tzSlot?getTzAbbr(tzSlot,tz):'';
+    cachedSlotTokens={s1:e1||'',s2:e2||''};
+    slotsEN='[slot1] = '+(e1||'[unavailable]')+'\n[slot2] = '+(e2||'[unavailable]');
+    slotsFR='[slot1] = '+(f1||'[indisponible]')+'\n[slot2] = '+(f2||'[indisponible]');
+  }else{
+    slotsEN='[slot1] = [ADD SLOT MANUALLY]\n[slot2] = [ADD SLOT MANUALLY]';
+    slotsFR='[slot1] = [AJOUTER CRENEAU MANUELLEMENT]\n[slot2] = [AJOUTER CRENEAU MANUELLEMENT]';
+  }
+  const btn=document.getElementById('genBtn');
+  btn.disabled=true;
+  document.getElementById('genBtnInner').innerHTML='<span class="spin"></span> Generating...';
+  document.getElementById('outputBox').classList.remove('has-content');
+  document.getElementById('outputBox').innerHTML='<span class="loading-text">Reading the thread...</span>';
+  document.getElementById('copyBtn').style.display='none';
+  document.getElementById('outputMeta').innerHTML='';
+  document.getElementById('statusLine').style.display='none';
+  try{
+    const sys=buildSystemPrompt(slotsEN,slotsFR,tzAbbr);
+    const post=async body=>fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify(body),
+    });
+    const base={model,max_tokens:2000,system:sys,messages:[{role:'user',content:thread}]};
+    let resp=await post(Object.assign({},base,{output_config:{format:{type:'json_schema',schema:REPLY_SCHEMA}}}));
+    // If this model or route rejects the schema, fall back to a plain call
+    // rather than failing the VA outright.
+    if(resp.status===400){
+      const e=await resp.clone().json().catch(()=>({}));
+      const m=(e.error&&e.error.message)||'';
+      if(/output_config|json_schema|schema|structured/i.test(m))resp=await post(base);
+    }
+    if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error(e.error?.message||('API error '+resp.status));}
+    const data=await resp.json();
+    if(data.stop_reason==='max_tokens')throw new Error('The reply was cut off before it finished. Generate again.');
+    if(data.stop_reason==='refusal')throw new Error('The model declined this thread. Escalate it to Christian.');
+    const raw=(data.content||[]).filter(b=>b&&b.type==='text').map(b=>b.text||'').join('').trim();
+    if(!raw)throw new Error('Empty response'+(data.stop_reason?' ('+data.stop_reason+')':'')+'. Check the Model in Settings.');
+    const d=parseModelJson(raw);
+    if(!d)throw new Error('The model did not return usable JSON. Generate again. If it repeats, send Christian this: '+raw.slice(0,180));
+    d.route=String(d.route||'').toLowerCase().trim();
+    d.action=String(d.action||'').toLowerCase().trim();
+    d.thread_state=String(d.thread_state||'').toUpperCase().trim();
+    d.escalate=String(d.escalate||'').toLowerCase().trim();
+    // The connection invite has gone out and the lead has accepted but not
+    // written yet. That is the cue for Message 2, which is fixed text, so it
+    // comes straight from the library with only the name filled in.
+    if(d.route==='first_dm'||d.action==='first_dm'){
+      const lib=MSG_LIB[getAccount()];
+      const useFr=(!isUS()&&d.lang==='fr');
+      const tmpl=useFr?(lib.msgs[1].fr||lib.msgs[1].en):lib.msgs[1].en;
+      const first=(d.lead_name||'').trim();
+      const text=first?tmpl.split('[First name]').join(first):tmpl;
+      renderDetectPanel({lead_name:first||'(not found)',last_message:'(none yet, the lead has accepted but not written)',
+        thread_state:d.thread_state||'A',route:'first_dm',action:'first_dm'},false);
+      const box=document.getElementById('outputBox');
+      box.textContent=text;box.classList.add('has-content');
+      document.getElementById('outputMeta').innerHTML=
+        '<span class="chip '+(useFr?'':'hi')+'">'+(useFr?'FR':'EN')+'</span>'
+        +'<span class="chip hi">Connection accepted</span>'
+        +'<span class="chip hi">Message 2, from the library</span>';
+      document.getElementById('copyBtn').style.display='flex';
+      if(!first)showStatus('No first name was detected. Add it by hand before sending.','warn',6000);
+      const pay={account:getAccount(),lead_name:first,thread,last_message:'',thread_state:d.thread_state||'A',
+        route:'first_dm',action:'first_dm',reply:text,lang:useFr?'fr':'en',warnings:first?[]:['No first name detected']};
+      lastGeneration={payload:pay,id:null};
+      document.getElementById('flagBtn').style.display='flex';
+      logGeneration(pay).then(id=>{if(lastGeneration)lastGeneration.id=id;});
+      return;
+    }
+    if(d.no_reply){
+      const box=document.getElementById('outputBox');
+      box.classList.remove('has-content');
+      box.innerHTML='<div class="val-card" style="border-color:var(--gold);background:var(--gold-dim)">'
+        +'<div class="val-head" style="color:#8a6d1f">NOTHING TO REPLY TO</div>'
+        +'<div class="val-why">The lead has not written anything yet in this thread, so there is no message to answer. '
+        +'If they have replied, scroll up in LinkedIn, copy the whole conversation again including their message, and paste it here.</div></div>';
+      document.getElementById('outputMeta').innerHTML='<span class="chip warn">No lead message</span>';
+      return;
+    }
+    if(d.escalate){
+      let r=d.escalate.replace(/[.\s]+$/,'');
+      if(ESC_REASONS.indexOf(r)<0)r='not clear';
+      escalationCard(r,d.lead_name);
+      logGeneration({account:getAccount(),lead_name:d.lead_name||'',thread,last_message:d.last_message||'',thread_state:'',route:'escalation',action:'escalate',reply:'ESCALATE: '+r,lang:d.lang||'',warnings:[]});
+      return;
+    }
+    const lang=(d.lang==='fr')?'fr':'en';
+    if(isUS()&&lang==='fr'){escalationCard('french',d.lead_name);return;}
+    const v=validateReply(d.reply,d.route,d.action,lang,isUS());
+    renderDetectPanel(d,hasLiveSlots);
+    const box=document.getElementById('outputBox');
+    const chips='<span class="chip '+(lang==='en'?'hi':'')+'">'+(lang==='fr'?'FR':'EN')+'</span>'
+      +'<span class="chip hi">'+escHtml(ROUTE_LABEL[d.route]||d.route||'?')+'</span>'
+      +'<span class="chip '+(d.action==='slots'?(hasLiveSlots?'hi':'warn'):'')+'">'+escHtml(ACTION_LABEL[d.action]||d.action||'?')+'</span>';
+    if(v.errors.length){
+      box.classList.remove('has-content');
+      box.innerHTML='<div class="val-card"><div class="val-head">BLOCKED BY VALIDATOR</div>'
+        +'<div class="val-why">The draft broke '+(v.errors.length===1?'a rule':'rules')+' that must never reach a lead. It has not been shown. Generate again, and if it keeps failing, send this to Christian.</div>'
+        +'<ul class="val-list">'+v.errors.map(e=>'<li>'+escHtml(e)+'</li>').join('')+'</ul></div>';
+      document.getElementById('outputMeta').innerHTML=chips+'<span class="chip warn">Blocked</span>';
+      logGeneration({account:getAccount(),lead_name:d.lead_name||'',thread,last_message:d.last_message||'',thread_state:d.thread_state||'',route:d.route||'',action:d.action||'',reply:v.reply,lang,warnings:v.errors.map(x=>'BLOCKED: '+x)});
+      return;
+    }
+    box.textContent=v.reply;box.classList.add('has-content');
+    document.getElementById('outputMeta').innerHTML=chips+(v.warnings.length?'<span class="chip warn">'+v.warnings.length+' warning'+(v.warnings.length>1?'s':'')+'</span>':'');
+    if(v.warnings.length)showStatus(v.warnings.join('  '),'warn',6000);
+    document.getElementById('copyBtn').style.display='flex';
+    flagBtn.style.display='flex';
+    const payload={account:getAccount(),lead_name:d.lead_name||'',thread,last_message:d.last_message||'',thread_state:d.thread_state||'',route:d.route||'',action:d.action||'',reply:v.reply,lang,warnings:v.warnings};
+    lastGeneration={payload,id:null};
+    logGeneration(payload).then(id=>{if(lastGeneration)lastGeneration.id=id;});
+  }catch(e){
+    document.getElementById('outputBox').innerHTML='<span style="color:var(--error);font-family:var(--mono)">Error: '+escHtml(e.message)+'</span>';
+    showStatus(e.message,'err');
+  }finally{
+    btn.disabled=false;document.getElementById('genBtnInner').textContent='Generate Reply';checkReady();
+  }
+}
+
+// The model is told to return bare JSON. Tolerate a fenced block or stray prose.
+function parseModelJson(raw){
+  let t=raw.trim();
+  const fence=t.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if(fence)t=fence[1].trim();
+  try{return JSON.parse(t);}catch(e){}
+  const a=t.indexOf('{'),b=t.lastIndexOf('}');
+  if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1));}catch(e){}}
+  return null;
+}
+
+function escalationCard(reason,leadName){
+  const why=ESCALATION_HINT[reason]||ESCALATION_HINT['not clear'];
+  const who=(leadName&&leadName.trim())?leadName.trim():"[Lead's full name]";
+  const tag=isUS()?'US \u00b7 ':'';
+  const box=document.getElementById('outputBox');
+  box.classList.remove('has-content');
+  box.innerHTML=
+    '<div class="esc-card">'
+    +'<div class="esc-head">'
+      +'<div class="esc-icon"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Warning">'
+        +'<path d="M24 4.5 46 42.5H2Z" fill="#c82828" stroke="#8f1a1a" stroke-width="2.5" stroke-linejoin="round"/>'
+        +'<rect x="21.5" y="16" width="5" height="14" rx="2.5" fill="#fff"/>'
+        +'<circle cx="24" cy="35.5" r="2.9" fill="#fff"/>'
+      +'</svg></div>'
+      +'<div class="esc-htxt"><div class="esc-stop">DO NOT REPLY</div>'
+      +'<div class="esc-title">This lead must be escalated to Christian.</div></div>'
+    +'</div>'
+    +'<div class="esc-why">'+why+' No reply has been generated, and you must not write one yourself.</div>'
+    +'<div class="esc-step"><b>1.</b> Send this on WhatsApp:</div>'
+    +'<div class="esc-wa">'+tag+escHtml(who)+', '+reason+'</div>'
+    +'<div class="esc-step"><b>2.</b> Go back to the LinkedIn thread and use <b style="margin:0;width:auto">Mark as unread</b>.</div>'
+    +'<div class="esc-note">Do not paste their message, do not summarise it, and do not suggest a reply. Leave the conversation alone unless Christian tells you otherwise. ACQ-04 Section 7.</div>'
+    +'</div>';
+  document.getElementById('outputMeta').innerHTML='<span class="chip warn">\u26a0 Escalation</span>';
+  document.getElementById('copyBtn').style.display='flex';
+  document.getElementById('copyLabel').textContent='Copy';
+  document.getElementById('flagBtn').style.display='none';
+  document.getElementById('detectPanel').style.display='none';
+  window.__escText=tag+"[Lead's full name], "+reason;
+}
+
+function copyOutput(){
+  const text=window.__escText||document.getElementById('outputBox').textContent;
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn=document.getElementById('copyBtn'),lbl=document.getElementById('copyLabel');
+    btn.classList.add('done');lbl.textContent='Copied!';
+    setTimeout(()=>{btn.classList.remove('done');lbl.textContent='Copy';},2200);
+  }).catch(()=>{
+    const ta=document.createElement('textarea');ta.value=text;ta.style.cssText='position:fixed;opacity:0';
+    document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);
+    document.getElementById('copyLabel').textContent='Copied!';
+    setTimeout(()=>document.getElementById('copyLabel').textContent='Copy',2000);
+  });
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  renderAccount();buildTzOptions();
+  if(LS.get('client_id'))initMSAL();
+  if(!LS.get('anthropic_key'))setTimeout(openSettings,600);
+  checkReady();
+});
+</script>
+</body>
+</html>
