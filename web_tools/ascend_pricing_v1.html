@@ -3,171 +3,178 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
 <title>Ascend Pricing</title>
-<meta name="claude:search" content="Internal pricing sheet for Ascend Leadership Group. Three region tabs (Canada, US, Africa) show the full guided program and the two-certification bundle with deposit, early-rate deadline and payment plan, in English or French. Works like a rate card or price list with copy-ready quotes.">
+<meta name="claude:search" content="Internal pricing sheet for Ascend Leadership Group. Three region tabs (Canada, US, Africa) show the full guided program and two certifications with the deposit offer, deadline and payment plan, in English or French, using the exact wording of the live roadmap. Copy-ready quotes.">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
 <style>
-/* VOICE internal rate card, calm. IDEA printed price sheet. PICTURE the two price cards. COLOUR Ascend green, gold accent, cream. TYPE Fraunces + DM Sans. LAYOUT tabs, two cards. */
-:root{color-scheme:light dark;--bg:light-dark(#F5F3EC,#10201A);--card:light-dark(#fff,#16291F);--ink:light-dark(#14261E,#EDEFEA);--mut:light-dark(#5F635C,#A9B5AD);--line:light-dark(#E6E2D6,#2A3F33);--grn:light-dark(#245741,#7FC4A1);--gold:#FDB338;--dk:#12291F}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Internal rate card. Wording mirrors the live roadmap page (page/live, Dec 2026): change it there first, then here. */
+:root{color-scheme:light;--bg:#F5F3EC;--card:#fff;--ink:#14261E;--mut:#5F635C;--line:#E6E2D6;--grn:#245741;--gold:#FDB338;--dk:#12291F;--cream:#fffaf0}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'DM Sans',sans-serif}
 .wrap{max-width:1120px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
 h1{font:600 clamp(28px,4vw,40px)/1.1 Fraunces,Georgia,serif;margin:0}
+h3{font:600 20px/1.2 Fraunces,Georgia,serif;margin:28px 0 12px}
 .top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
 .dl{margin-top:18px;background:var(--dk);color:#fff;border-radius:14px;padding:14px 18px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
 .dl b{color:var(--gold)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:99px;padding:3px;background:var(--card)}
 .seg button{border:0;background:none;color:var(--ink);font:600 14px 'DM Sans';min-height:40px;padding:0 16px;border-radius:99px;cursor:pointer}
 .seg button[aria-selected=true]{background:var(--dk);color:#fff}
-.tabs{margin:24px 0 18px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px}
+.tabs{margin:24px 0 4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px;align-items:start}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
-.card h2{font:600 22px/1.2 Fraunces,Georgia,serif;margin:0}
-.tag{display:inline-block;font:600 12px/1 'DM Sans';background:var(--gold);color:#12291F;padding:5px 9px;border-radius:99px;margin-left:6px;vertical-align:3px}
-.price{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin:14px 0 4px}
-.big{font:700 clamp(30px,4vw,40px)/1 'DM Sans';color:var(--grn);white-space:nowrap}
-.was{color:var(--mut);text-decoration:line-through;white-space:nowrap}
-.save{font-weight:600;color:var(--grn)}
-.plan{margin:16px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.plan div{display:flex;justify-content:space-between;gap:12px;padding:9px 14px;border-top:1px solid var(--line)}
-.plan div:first-child{border-top:0}.plan span:last-child{font-weight:600;white-space:nowrap;text-align:right}
-.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;cursor:pointer}
-.chk input{width:20px;height:20px;accent-color:#245741}
-ul{padding-left:20px;margin:10px 0 0}li{margin:5px 0}
-.after{color:var(--mut);font-size:14px;margin-top:12px}
+.card h4{font:600 22px/1.2 Fraunces,Georgia,serif;margin:0}
+.card.rec{border:2px solid var(--grn)}
+.tag,.kicker{display:inline-block;font:700 12px/1 'DM Sans';letter-spacing:.06em;text-transform:uppercase;background:var(--gold);color:#12291F;padding:7px 12px;border-radius:99px;margin-bottom:12px}
+.price{font:700 clamp(30px,4vw,40px)/1.1 'DM Sans';color:var(--grn);margin:12px 0 4px;white-space:nowrap}
+.was{color:var(--mut);margin:0}
+.was s{white-space:nowrap}
+.dep{border:2px solid var(--gold);background:var(--cream)}
+ul{padding-left:20px;margin:12px 0 0}li{margin:5px 0}
+ul.ticks{list-style:none;padding:0}
+ul.ticks li{padding:9px 0 9px 30px;border-top:1px solid var(--line);position:relative}
+ul.ticks li:first-child{border-top:0}
+ul.ticks li::before{content:"";position:absolute;left:4px;top:13px;width:12px;height:7px;border-left:2.5px solid var(--grn);border-bottom:2.5px solid var(--grn);transform:rotate(-45deg)}
+.deadline{font-weight:700;margin:14px 0 0}
+.band{margin-top:18px;background:var(--dk);color:#fff;border-radius:14px;padding:16px 20px}
+.band h4{margin:0 0 4px;font:600 18px Fraunces,Georgia,serif;color:var(--gold)}
+.band p{margin:0;color:#D9E6DF}
+.ref{margin-top:14px;font-size:14px;color:var(--mut)}
 .copy{margin-top:16px;min-height:44px;padding:0 18px;border-radius:99px;border:0;background:var(--dk);color:#fff;font:600 14px 'DM Sans';cursor:pointer}
 .copy:hover{background:#245741}
-button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .note{font-size:13px;color:var(--mut);margin-top:22px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
-    <div><p id="today" style="margin:0;color:var(--mut);font-weight:600"></p><h1 id="title">Pricing and payment structure</h1></div>
+    <div><p id="today" style="margin:0;color:var(--mut);font-weight:600"></p><h1 id="title"></h1></div>
     <div class="seg" role="tablist" aria-label="Language"><button data-l="EN">EN</button><button data-l="FR">FR</button></div>
   </div>
   <div class="dl" id="dl"></div>
   <div class="seg tabs" role="tablist" aria-label="Region" id="tabs"></div>
-  <div class="grid" id="grid"></div>
+  <div id="body"></div>
   <p class="note" id="note"></p>
 </div>
 <script>
 {
+// Prices: roadmap_prices (Supabase). guided and two_certs are the discounted prices; the list price adds the 500 roadmap discount.
 const P={
- CA:{cur:"CAD",g:{list:4400,early:3900,n:6,cad:"bw"},b:{list:7500,early:7000,n:9},sep:8800,listPlan:{dep:true}},
- US:{cur:"USD",g:{list:3800,early:3300,n:6,cad:"bw"},b:{list:6400,early:5900,n:9},sep:7600,listPlan:{dep:true}},
- AF:{cur:"USD",g:{list:3300,early:2800,n:4,cad:"mo"},b:{list:5500,early:5000,n:9},sep:6600,listPlan:{dep:false,n:2}}
+ CA:{cur:"CAD",guided:3900,two:7000,corp:5400,n:6,freq:"biweekly"},
+ US:{cur:"USD",guided:3300,two:5900,corp:null,n:6,freq:"biweekly"},
+ AF:{cur:"USD",guided:2800,two:5000,corp:null,n:4,freq:"monthly"}
 };
-const DEP=200;
-let lang="EN",reg="CA",depOn=true;
+const DIS=500,DEP=200,TWO_N=9;
+let lang="EN",reg="CA";
 try{lang=localStorage.getItem("pl_lang")||lang;reg=localStorage.getItem("pl_reg")||reg}catch(e){}
+// Wording copied from the live roadmap page (page/live/live.src.html, T.EN and T.FR).
 const T={
- EN:{title:"Pricing and payment structure",today:"Today",dlA:"Early rate deadline",dlB:"7 days from today. Deposit (or first payment) by this date locks the rate and saves 500.",
-  reg:{CA:"Canada",US:"United States",AF:"Africa"},
-  g:"Full guided program",pop:"Most popular",b:"Two certifications",
-  save:"Save",list:"List price",dep:"Deposit applies",
-  depToday:"Deposit, by",bal:"Balance",pay:(n,a,c)=>`${n} payments of ${a}`+(c=="bw"?" every two weeks":" monthly"),
-  nodep:"No deposit, start right away",
-  gT:(d)=>[`The deposit is credited to the total and locks the rate. The client chooses the start date (programs start on Mondays, up to 2 reschedules).`,
-    `First payment is due before the program starts. The next ones are charged automatically. Reminder emails go out 3 days and 1 day before each charge.`,
-    `Includes 8 weeks of private 1-on-1 mentoring, the CMRP exam registration fee, exam simulators and career positioning (resume and LinkedIn reports).`,
-    `Pass guarantee: if you do the work and do not pass, you get your money back.`],
-  gNoDep:(d)=>`No deposit: the first payment by ${d} secures the early rate and confirms the start date.`,
-  bT:[`Any two certifications among CMRP, CAMA and PMP, in any order, completed within 12 months.`,
-    `Exam fees included. Resume and LinkedIn repositioning included at no cost.`,
-    `Monthly payments charged automatically, with reminders 3 days and 1 day before each charge. Each program keeps its own guarantee.`],
-  sep:(a)=>`Two guided programs bought separately: ${a}.`,
-  after:(d,l,p)=>`After ${d}: list price ${l}, ${p}.`,
-  listPlanDep:(n,a,c)=>`200 deposit then ${n} payments of ${a}`+(c=="bw"?" every two weeks":" monthly"),
-  listPlan2:(n,a)=>`${n} payments of ${a}`,
+ EN:{title:"Pricing and payment structure",today:"Today",reg:{CA:"Canada",US:"United States",AF:"Africa"},
+  indivH:"Individual",
+  gd:"Full guided program",gdD:["Weekly 1-on-1 coaching","Exam fee included","Resume and LinkedIn analysis","Pass guarantee"],
+  tc:"Two certifications",tcD:["Everything in the guided program","A second certification to go further","Done-for-you resume and LinkedIn rewrite"],
+  rec:"Recommended",withd:"with your roadmap discount",listL:"list price",
+  startH:"How to start",
+  fullH:"Full price",fullP:"{n} installments. Exam fee included.",
+  depK:"This week",depH:"Deposit and save {s}",depP:"Secure your spot, lock your rate and choose your start date.",
+  dep1:"A {d} deposit reserves your spot and locks the discounted rate",
+  dep2:"You save {s}: your investment drops to {p}",
+  dep3:"The balance of {b} is spread over {n} {freq} payments of {i}, charged automatically",
+  dep4:"Price lock: protected against future price increases",
+  dep5:"Flexible start date: you begin when you are ready",
+  biweekly:"bi-weekly",monthly:"monthly",
+  dl:"Deposit deadline: {date}",
+  bandA:"Pass guarantee",bandAP:"Complete the program and do not pass the exam: your coaching fees are refunded.",
+  corpH:"Employer sponsored",plusTax:" + tax",
+  corpL:["Invoice issued directly to your organization","Exam fee included, no additional cost","Net 30 payment terms, aligned with company policy","10% group discount for 3 or more participants from the same organization"],
+  corpDepH:"Reserve your spot today with a {d} deposit",corpDepP:"While you wait for your employer's approval:",
+  corpYes:"If your employer approves: your {d} is refunded to you, or credited to the company invoice. Your choice.",
+  corpNo:"If approval does not come through: you are enrolled at the individual rate, with every deposit benefit above.",
+  either:"Either way, the {d} works for you.",
+  twoRef:"Two certifications, for your reference: {d} deposit, then the balance of {b} spread over {n} monthly payments of {i}.",
   copy:"Copy quote",copied:"Copied",
-  note:"Prices from the roadmap price table. Payment amounts are for your reference; on client slides only totals are shown. The two-certification deposit is set at 200, like the guided program.",
-  quoteG:(o)=>`Full guided program, ${o.reg}\nList price: ${o.list}\nSecure your place by ${o.d}${o.dep?" with a 200 deposit":""} and save 500: ${o.early}.\n${o.plan}\nIncludes 8 weeks of private 1-on-1 mentoring, the CMRP exam registration fee, exam simulators, career positioning and a pass guarantee.`,
-  quoteB:(o)=>`Two certifications, ${o.reg}\nList price: ${o.list}\nSecure your place by ${o.d} with a 200 deposit and save 500: ${o.early}.\n${o.plan}\nAny two among CMRP, CAMA and PMP, in any order, within 12 months. Exam fees and resume and LinkedIn repositioning included.`},
- FR:{title:"Tarifs et modalités de paiement",today:"Aujourd'hui",dlA:"Date limite du tarif préférentiel",dlB:"7 jours à compter d'aujourd'hui. Le dépôt (ou le premier paiement) versé d'ici cette date garantit le tarif et fait économiser 500 $.",
-  reg:{CA:"Canada",US:"États-Unis",AF:"Afrique"},
-  g:"Programme guidé complet",pop:"Le plus populaire",b:"Deux certifications",
-  save:"Économie de",list:"Prix courant",dep:"Dépôt applicable",
-  depToday:"Dépôt, d'ici le",bal:"Solde",pay:(n,a,c)=>`${n} paiements de ${a}`+(c=="bw"?" toutes les deux semaines":" par mois"),
-  nodep:"Sans dépôt, début immédiat",
-  gT:(d)=>[`Le dépôt est déduit du total et garantit le tarif. Vous choisissez votre date de début (les programmes commencent le lundi, jusqu'à 2 reports possibles).`,
-    `Le premier paiement est dû avant le début du programme. Les suivants sont prélevés automatiquement. Un rappel par courriel est envoyé 3 jours et 1 jour avant chaque prélèvement.`,
-    `Comprend 8 semaines de mentorat privé individuel, les frais d'inscription à l'examen CMRP, les simulateurs d'examen et le positionnement de carrière (rapports CV et LinkedIn).`,
-    `Garantie de réussite : si vous faites le travail et ne réussissez pas, vous êtes remboursé.`],
-  gNoDep:(d)=>`Sans dépôt : le premier paiement versé d'ici le ${d} garantit le tarif préférentiel et confirme la date de début.`,
-  bT:[`Deux certifications au choix parmi le CMRP, le CAMA et le PMP, dans l'ordre de votre choix, à compléter en 12 mois.`,
-    `Frais d'examen inclus. Repositionnement CV et LinkedIn inclus sans frais.`,
-    `Paiements mensuels prélevés automatiquement, avec rappel 3 jours et 1 jour avant chaque prélèvement. Chaque programme conserve sa propre garantie.`],
-  sep:(a)=>`Deux programmes guidés achetés séparément : ${a}.`,
-  after:(d,l,p)=>`Après le ${d} : prix courant de ${l}, ${p}.`,
-  listPlanDep:(n,a,c)=>`dépôt de 200 $ puis ${n} paiements de ${a}`+(c=="bw"?" toutes les deux semaines":" par mois"),
-  listPlan2:(n,a)=>`${n} paiements de ${a}`,
+  note:"Wording from the live roadmap page; prices from the roadmap price table. Payments are rounded up to the dollar, as on the roadmap. The two-certification payment plan is not shown on the roadmap: it is for your reference."},
+ FR:{title:"Tarifs et modalités de paiement",today:"Aujourd'hui",reg:{CA:"Canada",US:"États-Unis",AF:"Afrique"},
+  indivH:"Individuel",
+  gd:"Programme accompagné complet",gdD:["Accompagnement individuel chaque semaine","Frais d'examen inclus","Analyse du CV et du profil LinkedIn","Garantie de réussite"],
+  tc:"Deux certifications",tcD:["Tout le programme accompagné","Une deuxième certification pour aller plus loin","Réécriture du CV et du profil LinkedIn"],
+  rec:"Recommandé",withd:"avec la remise de votre feuille de route",listL:"prix courant",
+  startH:"Pour commencer",
+  fullH:"Prix courant",fullP:"{n} versements. Frais d'examen inclus.",
+  depK:"Cette semaine",depH:"Dépôt et économie de {s}",depP:"Réservez votre place, bloquez votre tarif et choisissez votre date de début.",
+  dep1:"Un dépôt de {d} réserve votre place et bloque le tarif réduit",
+  dep2:"Vous économisez {s} : votre investissement passe à {p}",
+  dep3:"Le solde de {b} est réparti en {n} paiements {freq} de {i}, prélevés automatiquement",
+  dep4:"Tarif garanti : protégé contre les hausses de prix futures",
+  dep5:"Date de début flexible : vous commencez quand vous êtes prêt",
+  biweekly:"aux deux semaines",monthly:"mensuels",
+  dl:"Date limite du dépôt : {date}",
+  bandA:"Garantie de réussite",bandAP:"Si vous terminez le programme et échouez à l'examen, vos frais d'accompagnement vous sont remboursés.",
+  corpH:"Payé par l'employeur",plusTax:" + taxes",
+  corpL:["Facture émise directement à votre organisation","Frais d'examen inclus, aucun coût supplémentaire","Paiement net 30 jours, selon la politique de l'entreprise","10 % de rabais de groupe à partir de 3 participants de la même organisation"],
+  corpDepH:"Réservez votre place aujourd'hui avec un dépôt de {d}",corpDepP:"En attendant l'approbation de votre employeur :",
+  corpYes:"Si votre employeur approuve : vos {d} vous sont remboursés, ou crédités sur la facture de l'entreprise. À votre choix.",
+  corpNo:"Si l'approbation n'arrive pas : vous êtes inscrit au tarif individuel, avec tous les avantages du dépôt ci-dessus.",
+  either:"Dans tous les cas, vos {d} travaillent pour vous.",
+  twoRef:"Deux certifications, pour votre référence : dépôt de {d}, puis le solde de {b} réparti en {n} paiements mensuels de {i}.",
   copy:"Copier l'offre",copied:"Copié",
-  note:"Prix tirés de la table de prix des feuilles de route. Les montants des versements sont pour votre référence; les diapositives client n'affichent que les totaux. Le dépôt des deux certifications est fixé à 200 $, comme pour le programme guidé.",
-  quoteG:(o)=>`Programme guidé complet, ${o.reg}\nPrix courant : ${o.list}\nRéservez votre place d'ici le ${o.d}${o.dep?" avec un dépôt de 200 $":""} et économisez 500 $ : ${o.early}.\n${o.plan}\nComprend 8 semaines de mentorat privé individuel, les frais d'inscription à l'examen CMRP, les simulateurs d'examen, le positionnement de carrière et une garantie de réussite.`,
-  quoteB:(o)=>`Deux certifications, ${o.reg}\nPrix courant : ${o.list}\nRéservez votre place d'ici le ${o.d} avec un dépôt de 200 $ et économisez 500 $ : ${o.early}.\n${o.plan}\nDeux certifications au choix parmi le CMRP, le CAMA et le PMP, dans l'ordre de votre choix, en 12 mois. Frais d'examen et repositionnement CV et LinkedIn inclus.`}
+  note:"Formulation de la page de feuille de route en direct; prix tirés de la table de prix des feuilles de route. Les paiements sont arrondis au dollar supérieur, comme sur la feuille de route. Le plan de paiement des deux certifications n'apparaît pas sur la feuille de route : il est pour votre référence."}
 };
-const r2=n=>Math.round(n*100)/100;
-function money(n,cur){const dec=Number.isInteger(n)?0:2;
- if(lang=="FR")return n.toLocaleString("fr-CA",{minimumFractionDigits:dec,maximumFractionDigits:dec})+" $ "+cur;
- return "$"+n.toLocaleString("en-US",{minimumFractionDigits:dec,maximumFractionDigits:dec})+" "+cur;}
-function dateStr(d){return d.toLocaleDateString(lang=="FR"?"fr-CA":"en-CA",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}
+// Same money format as the live roadmap: EN "$3,900 CAD", FR "3 900 $" (CAD) or "3 300 $ US" (USD).
+function money(n,c){const v=Number(n);
+ if(lang=="FR"){let s=v.toLocaleString("fr-CA",{maximumFractionDigits:0})+" $";if(c==="USD")s+=" US";return s;}
+ return "$"+v.toLocaleString("en-US",{maximumFractionDigits:0})+(c?" "+c:"");}
+function deadline(){const d=new Date();d.setDate(d.getDate()+7);
+ return d.toLocaleDateString(lang=="FR"?"fr-CA":"en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"});}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const row=(a,b)=>`<div><span>${esc(a)}</span><span>${esc(b)}</span></div>`;
+const fill=(s,o)=>s.replace(/\{(\w+)\}/g,(m,k)=>o[k]!==undefined?o[k]:m);
+const lis=(a,cls)=>`<ul${cls?` class="${cls}"`:""}>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
 function render(){
- const t=T[lang],p=P[reg],c=p.cur;
+ const t=T[lang],p=P[reg],c=p.cur,D=deadline();
  document.documentElement.lang=lang.toLowerCase();
- const now=new Date();const dl=new Date(now.getFullYear(),now.getMonth(),now.getDate()+7);
- const D=dateStr(dl);
  document.getElementById("title").textContent=t.title;
- document.getElementById("today").textContent=t.today+(lang=="FR"?" : ":": ")+dateStr(now);
- document.getElementById("dl").innerHTML=`<span>${esc(t.dlA)}</span><b>${esc(D)}</b><span style="opacity:.8;font-size:14px">${esc(t.dlB)}</span>`;
+ document.getElementById("today").textContent=t.today+(lang=="FR"?" : ":": ")+new Date().toLocaleDateString(lang=="FR"?"fr-CA":"en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"});
+ document.getElementById("dl").innerHTML=`<b>${esc(fill(t.dl,{date:D}))}</b>`;
  document.querySelectorAll("[data-l]").forEach(b=>b.setAttribute("aria-selected",b.dataset.l==lang));
  document.getElementById("tabs").innerHTML=Object.keys(P).map(k=>`<button role="tab" data-r="${k}" aria-selected="${k==reg}">${esc(t.reg[k])}</button>`).join("");
- // guided
- const g=p.g;let gPlanRows,gPlanTxt;
- if(depOn){const each=r2((g.early-DEP)/g.n);
-  gPlanRows=row(t.depToday+" "+D,money(DEP,c))+row(t.bal,money(g.early-DEP,c))+row(t.pay(g.n,"",g.cad).replace(/ de $| of $/,"").trim(),money(each,c));
-  gPlanTxt=`${money(DEP,c)} ${lang=="FR"?"de dépôt, puis":"deposit, then"} ${t.pay(g.n,money(each,c),g.cad)}.`;}
- else{const each=r2(g.early/g.n);
-  gPlanRows=row(t.nodep,money(g.early,c))+row(t.pay(g.n,"",g.cad).replace(/ de $| of $/,"").trim(),money(each,c));
-  gPlanTxt=`${t.pay(g.n,money(each,c),g.cad)}${lang=="FR"?", sans dépôt":", no deposit"}.`;}
- const lp=p.listPlan.dep?t.listPlanDep(g.n,money(r2((g.list-DEP)/g.n),c),g.cad):t.listPlan2(p.listPlan.n,money(r2(g.list/p.listPlan.n),c));
- const gTerms=t.gT(D);if(!depOn)gTerms[0]=t.gNoDep(D);
- // bundle
- const b=p.b,bEach=r2((b.early-DEP)/b.n);
- const bPlanTxt=`${money(DEP,c)} ${lang=="FR"?"de dépôt, puis":"deposit, then"} ${t.pay(b.n,money(bEach,c),"mo")}.`;
- const blp=t.listPlanDep(b.n,money(r2((b.list-DEP)/b.n),c),"mo");
- document.getElementById("grid").innerHTML=`
- <section class="card"><h2>${esc(t.g)}<span class="tag">${esc(t.pop)}</span></h2>
-  <div class="price"><span class="big">${esc(money(g.early,c))}</span><span class="was">${esc(money(g.list,c))}</span><span class="save">${esc(t.save)} ${esc(money(500,c))}</span></div>
-  <label class="chk"><input type="checkbox" id="dep" ${depOn?"checked":""}> ${esc(t.dep)}</label>
-  <div class="plan">${gPlanRows}</div>
-  <ul>${gTerms.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
-  <p class="after">${esc(t.after(D,money(g.list,c),lp))}</p>
-  <button class="copy" data-q="g">${esc(t.copy)}</button></section>
- <section class="card"><h2>${esc(t.b)}</h2>
-  <div class="price"><span class="big">${esc(money(b.early,c))}</span><span class="was">${esc(money(b.list,c))}</span><span class="save">${esc(t.save)} ${esc(money(500,c))}</span></div>
-  <p style="margin:0;color:var(--mut);font-size:14px">${esc(t.sep(money(p.sep,c)))}</p>
-  <div class="plan">${row(t.depToday+" "+D,money(DEP,c))+row(t.bal,money(b.early-DEP,c))+row(t.pay(b.n,"","mo").replace(/ de $| of $/,"").trim(),money(bEach,c))}</div>
-  <ul>${t.bT.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
-  <p class="after">${esc(t.after(D,money(b.list,c),blp))}</p>
-  <button class="copy" data-q="b">${esc(t.copy)}</button></section>`;
+ const d=money(DEP,c),s=money(DIS,c),bal=p.guided-DEP,inst=Math.ceil(bal/p.n),fq=t[p.freq];
+ const tbal=p.two-DEP,tinst=Math.ceil(tbal/TWO_N);
+ const deps=[fill(t.dep1,{d}),fill(t.dep2,{s,p:money(p.guided,c)}),fill(t.dep3,{b:money(bal,c),n:p.n,freq:fq,i:money(inst,c)}),t.dep4,t.dep5];
+ const tier=(name,list,price,desc,rec,q)=>`<section class="card tier${rec?" rec":""}">${rec?`<span class="tag">${esc(t.rec)}</span>`:""}<h4>${esc(name)}</h4>
+  <div class="price">${esc(money(price,c))}</div><p class="was"><s>${esc(money(list,c))}</s> ${esc(t.withd)}</p>${lis(desc)}
+  <button class="copy" data-q="${q}">${esc(t.copy)}</button></section>`;
+ let html=`<h3>${esc(t.indivH)}</h3><div class="grid">${tier(t.gd,p.guided+DIS,p.guided,t.gdD,true,"g")}${tier(t.tc,p.two+DIS,p.two,t.tcD,false,"b")}</div>
+  <h3>${esc(t.startH)}</h3><div class="grid">
+   <section class="card"><h4>${esc(t.fullH)}</h4><div class="price">${esc(money(p.guided+DIS,c))}</div><p class="was">${esc(fill(t.fullP,{n:2}))}</p></section>
+   <section class="card dep"><span class="kicker">${esc(t.depK)}</span><h4>${esc(fill(t.depH,{s}))}</h4><p class="was">${esc(t.depP)}</p>${lis(deps,"ticks")}<p class="deadline">${esc(fill(t.dl,{date:D}))}</p></section></div>
+  <p class="ref">${esc(fill(t.twoRef,{d,b:money(tbal,c),n:TWO_N,i:money(tinst,c)}))}</p>
+  <div class="band"><h4>${esc(t.bandA)}</h4><p>${esc(t.bandAP)}</p></div>`;
+ if(p.corp){
+  html+=`<h3>${esc(t.corpH)}</h3><div class="grid">
+   <section class="card tier rec"><h4>${esc(t.gd)}</h4><div class="price">${esc(money(p.corp,c)+t.plusTax)}</div>${lis(t.corpL,"ticks")}<button class="copy" data-q="c">${esc(t.copy)}</button></section>
+   <section class="card dep"><h4>${esc(fill(t.corpDepH,{d}))}</h4><p class="was">${esc(t.corpDepP)}</p>${lis([fill(t.corpYes,{d}),t.corpNo],"ticks")}<p>${esc(fill(t.either,{d}))}</p><p class="deadline">${esc(fill(t.dl,{date:D}))}</p></section></div>`;
+ }
+ document.getElementById("body").innerHTML=html;
  document.getElementById("note").textContent=t.note;
- window._q={g:t.quoteG({reg:t.reg[reg],list:money(g.list,c),early:money(g.early,c),d:D,dep:depOn,plan:gPlanTxt}),
-  b:t.quoteB({reg:t.reg[reg],list:money(b.list,c),early:money(b.early,c),d:D,plan:bPlanTxt})};
+ const col=lang=="FR"?" : ":": ";
+ const head=(name,list,price)=>`${name}${col}${money(price,c)} ${t.withd} (${t.listL} ${money(list,c)})`;
+ window._q={
+  g:[head(t.gd,p.guided+DIS,p.guided),...t.gdD.map(x=>"- "+x),"",fill(t.depH,{s}),...deps.map(x=>"- "+x),fill(t.dl,{date:D}),"",`${t.bandA}${col}${t.bandAP}`].join("\n"),
+  b:[head(t.tc,p.two+DIS,p.two),...t.tcD.map(x=>"- "+x),"",fill(t.twoRef,{d,b:money(tbal,c),n:TWO_N,i:money(tinst,c)}).replace(/^[^:]+:\s*/,""),fill(t.dl,{date:D})].join("\n"),
+  c:p.corp?[`${t.corpH}, ${t.gd}${col}${money(p.corp,c)}${t.plusTax}`,...t.corpL.map(x=>"- "+x),"",fill(t.corpDepH,{d}),"- "+fill(t.corpYes,{d}),"- "+t.corpNo,fill(t.either,{d}),fill(t.dl,{date:D})].join("\n"):""
+ };
  try{localStorage.setItem("pl_lang",lang);localStorage.setItem("pl_reg",reg)}catch(e){}
 }
 document.addEventListener("click",async e=>{
  const l=e.target.closest("[data-l]"),r=e.target.closest("[data-r]"),q=e.target.closest("[data-q]");
  if(l){lang=l.dataset.l;render()}
  if(r){reg=r.dataset.r;render()}
- if(q){try{await navigator.clipboard.writeText(window._q[q.dataset.q]);q.textContent=T[lang].copied;setTimeout(()=>q.textContent=T[lang].copy,1500)}catch(err){}}
+ if(q){const txt=window._q[q.dataset.q];
+  try{await navigator.clipboard.writeText(txt)}catch(err){const ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove()}
+  q.textContent=T[lang].copied;setTimeout(()=>q.textContent=T[lang].copy,1500)}
 });
-document.addEventListener("change",e=>{if(e.target.id=="dep"){depOn=e.target.checked;render()}});
 render();
 }
 </script>
