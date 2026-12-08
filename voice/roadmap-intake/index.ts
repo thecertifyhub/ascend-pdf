@@ -26,11 +26,17 @@ export function intlPhone(phone: string): boolean {
   if (t.startsWith("00")) return !t.startsWith("001");
   return false;   // no country code: a North American number
 }
-function region(loc: string, phone = ""): "CA" | "US" | "AF" {
+// Two-letter US state codes written in capitals ("Columbus GA", "Houston, TX"). Dec 8, 2026: a US lead wrote
+// "Columbus GA" and was priced as Canada. Canadian province codes (ON, QC, BC, AB...) do not overlap these.
+const US_STATE = /(^|[\s,])(A[LKZR]|C[OT]|DE|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY]|DC)([\s,.]|$)/;
+function region(loc: string, phone = "", source = ""): "CA" | "US" | "AF" {
   if (intlPhone(phone)) return "AF";
+  if (US_STATE.test(loc)) return "US";
   const p = loc.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   if (/\b(usa|u\.s\.|united states|etats-unis|etats unis|texas|california|florida|ohio|georgia|michigan|illinois|pennsylvania|new york|arizona|louisiana|carolina|virginia|alabama|indiana|tennessee|kentucky|wisconsin|minnesota|missouri|colorado|nevada|utah|oregon|washington state|new jersey|massachusetts|oklahoma|kansas|iowa|nebraska|wyoming|montana|idaho|alaska|arkansas|mississippi)\b/.test(p)) return "US";
   if (/\b(afrique|africa|congo|rdc|drc|kinshasa|lubumbashi|kolwezi|cameroun|cameroon|cote d'ivoire|ivory coast|abidjan|senegal|dakar|nigeria|lagos|ghana|accra|kenya|nairobi|south africa|afrique du sud|maroc|morocco|algerie|algeria|tunisie|tunisia|egypte|egypt|gabon|benin|togo|burkina|mali|niger|guinee|guinea|tchad|chad|rwanda|burundi|tanzanie|tanzania|zambie|zambia|zimbabwe|mozambique|angola|namibie|namibia|botswana|ethiopie|ethiopia|ouganda|uganda|madagascar|mauritanie|mauritania)\b/.test(p)) return "AF";
+  // A lead from the US Google Ads campaign is a US lead unless the location clearly says Canada.
+  if (source === "google_us" && !/\b(canada|ontario|quebec|alberta|british columbia|manitoba|saskatchewan|nova scotia|new brunswick|newfoundland|toronto|montreal|calgary|edmonton|ottawa|vancouver|winnipeg|halifax)\b/.test(p)) return "US";
   return "CA";
 }
 
@@ -140,7 +146,7 @@ Deno.serve(async (r) => {
 
     const now = new Date().toISOString();
     const { data: row, error } = await sb.from("roadmap_requests").insert({
-      ...f, language: lang, source, region: region(f.target_location, f.phone), in_mr: b.in_mr,
+      ...f, language: lang, source, region: region(f.target_location, f.phone, source), in_mr: b.in_mr,
       target_role: f.target_family, target_family: f.target_family === "other" ? null : f.target_family,
       target_title: f.target_title || null, note: f.note || null, phone: f.phone || null,
       consent_at: now, resume_path: b.upload_id, status: "received",
