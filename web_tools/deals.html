@@ -151,6 +151,7 @@
   .rmsg.ok { color:var(--green); font-weight:700; } .rmsg.bad { color:var(--overdue); font-weight:700; }
   .credit-sub { font-size:11.5px; color:var(--green); font-weight:600; }
   /* schedule editor (Dec 8, 2026) */
+  .sch { min-width:0; table-layout:auto; }
   .sch td { padding:6px 4px; font-size:13px; border-bottom:1px solid #f0ede6; vertical-align:middle; }
   .sch input[type=date] { width:140px; padding:6px 7px; border:1.5px solid var(--line); border-radius:7px; font:inherit; font-size:13px; }
   .sch input.amt { width:96px; padding:6px 7px; border:1.5px solid var(--line); border-radius:7px; font:inherit; font-size:13px; text-align:right; }
@@ -162,6 +163,7 @@
   .schsum { margin-top:10px; font-size:13.5px; padding:9px 12px; border-radius:8px; background:#f4f7f5; }
   .schsum.bad { background:var(--overdue-pale); color:var(--overdue); font-weight:700; }
   .schshift { display:flex; gap:8px; align-items:center; margin-top:10px; font-size:13px; flex-wrap:wrap; }
+  .rform .schshift select { width:auto; max-width:230px; padding:6px 7px; font-size:13px; }
   .schshift input { width:70px; padding:6px 7px; border:1.5px solid var(--line); border-radius:7px; font:inherit; }
   .schres { margin-top:10px; font-size:13px; } .schres li { margin-left:18px; }
   .gate { max-width:420px; margin:80px auto; background:#fff; border:1px solid var(--line); border-radius:12px; padding:26px; text-align:center; }
@@ -716,7 +718,7 @@
               ed.map(function (r, i) { return r.remove ? "" : '<option value="' + i + '">' + esc(r.label || "New payment") + " (" + d8(r.due) + ")</option>"; }).join("") +
               '</select> onward <button class="rbtn ghost" id="schShift" style="padding:6px 10px">Apply</button></div>' +
             '<div class="schsum' + (Math.abs(diff) > 0.004 ? " bad" : "") + '">Payments left: <b>' + money(L, cur) + "</b>. They must add up to " + money(must, cur) +
-              (Math.abs(diff) > 0.004 ? ". Difference: " + (diff > 0 ? "+" : "") + money(diff, cur) : ". Adds up.") + "</div>" +
+              (Math.abs(diff) > 0.004 ? ". Difference: " + (diff > 0 ? "+" : "-") + money(Math.abs(diff), cur) : ". Adds up.") + "</div>" +
             '<label for="schNote">Note (why, for the log)</label><input id="schNote" placeholder="Optional" value="' + esc(noteVal) + '">' +
             '<div class="acts"><button class="rbtn" id="schSave">Check the changes</button><button class="rbtn ghost" id="schCancel">Cancel</button></div>' +
             '<div id="schMsg" class="rmsg"></div><div id="schRes" class="schres"></div></div>';
