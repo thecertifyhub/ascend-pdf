@@ -149,6 +149,7 @@
   .rprev iframe { width:100%; height:520px; border:0; display:block; }
   .rmsg { margin-top:10px; font-size:13.5px; }
   .rmsg.ok { color:var(--green); font-weight:700; } .rmsg.bad { color:var(--overdue); font-weight:700; }
+  .rmsg.warn { color:#8a5a00; background:#fff4d6; border:1px solid #f0c75e; border-radius:6px; padding:8px 10px; font-weight:700; }
   .credit-sub { font-size:11.5px; color:var(--green); font-weight:600; }
   /* schedule editor (Dec 8, 2026) */
   .sch { min-width:0; table-layout:auto; }
@@ -608,7 +609,7 @@
   }
 
   // ---- referral credit (Dec 7, 2026): credit on the referrer's next payment(s) + thank-you email ----
-  var reopenId = null;
+  var reopenId = null, savedNote = null;
   function rpc(name, body) {
     return fetch(SB + "/rest/v1/rpc/" + name, { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j && (j.message || j.hint)) || ("Error " + r.status)); return j; }); });
@@ -690,6 +691,7 @@
   // ---- schedule editor (Dec 8, 2026): change dates and amounts of the payments left, add or remove one; the total left must not change ----
   function scheduleSection(d) {
     var btn = document.getElementById("schOpen"), box = document.getElementById("schForm");
+    if (savedNote && box) { box.innerHTML = '<div class="rmsg ok">' + esc(savedNote) + "</div>"; savedNote = null; }
     btn.onclick = function () {
       btn.style.display = "none"; box.innerHTML = '<div class="rform">Loading...</div>';
       rpc("deals_schedule_get", { p_key: key(), p_engagement: d.id }).then(function (g) {
@@ -747,26 +749,30 @@
         function showRes(res) {
           var msg = document.getElementById("schMsg"), out = document.getElementById("schRes"), sv = document.getElementById("schSave");
           if (res.nothing) { msg.className = "rmsg"; msg.textContent = "Nothing changed."; return; }
-          msg.className = "rmsg"; msg.textContent = "Check the new schedule, then confirm.";
+          msg.className = "rmsg warn"; msg.textContent = "Not saved yet. Review the new schedule below, then press Confirm to save it.";
           out.innerHTML = "<b>Changes</b><ul>" + (res.changes || []).map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul>" +
             '<b>New schedule</b><table class="pay" style="margin-top:4px"><tbody>' + (res.rows || []).map(function (r) {
               return "<tr><td>" + esc(r.label || "Payment") + "</td><td>" + d8(r.due) + '</td><td class="num money">' + money(r.amount, cur) + "</td><td>" + esc(r.status === "Pending" ? "Scheduled" : r.status) + "</td></tr>"; }).join("") + "</tbody></table>" +
-            '<div class="note">Reminders and charges follow the new dates and amounts automatically. The client is not emailed about the change.</div>';
+            '<div class="note">Reminders and charges follow the new dates and amounts automatically. The client is not emailed about the change.</div>' +
+            '<div class="acts" style="margin-top:10px"><button class="rbtn" id="schConfirm">Confirm: save the schedule</button></div>';
           sv.textContent = "Confirm: save the schedule";
-          sv.scrollIntoView({ behavior: "smooth", block: "center" });
+          var c2 = document.getElementById("schConfirm"); c2.onclick = save;
+          c2.scrollIntoView({ behavior: "smooth", block: "center" });
         }
         function save() {
           var msg = document.getElementById("schMsg"), sv = document.getElementById("schSave");
           if (Math.abs(r2(left() - must)) > 0.004) { msg.className = "rmsg bad"; msg.textContent = "The payments left must add up to " + money(must, cur) + " before you can save."; return; }
           if (ed.some(function (r) { return !r.remove && (!r.due || !(Number(r.amount) > 0)); })) { msg.className = "rmsg bad"; msg.textContent = "Every payment needs a date and an amount above 0 (or remove it)."; return; }
           var note = noteVal;
-          sv.disabled = true; msg.className = "rmsg"; msg.textContent = checked ? "Saving..." : "Checking...";
+          var c2 = document.getElementById("schConfirm");
+          sv.disabled = true; if (c2) c2.disabled = true; msg.className = "rmsg"; msg.textContent = checked ? "Saving..." : "Checking...";
           rpc("deals_schedule_save", { p_key: key(), p_engagement: d.id, p_rows: payload(), p_note: note || null, p_dry: !checked }).then(function (res) {
-            sv.disabled = false;
+            sv.disabled = false; if (c2) c2.disabled = false;
             if (!checked) { if (res.nothing) { msg.textContent = "Nothing changed."; return; } checked = true; lastRes = res; showRes(res); return; }
             msg.className = "rmsg ok"; msg.textContent = "Schedule saved."; document.getElementById("schRes").innerHTML = "";
+            savedNote = "Schedule saved: " + (res.changes || []).join("; ");
             reopenId = d.id; load();
-          }).catch(function (e) { sv.disabled = false; msg.className = "rmsg bad"; msg.textContent = e.message; });
+          }).catch(function (e) { sv.disabled = false; if (c2) c2.disabled = false; msg.className = "rmsg bad"; msg.textContent = e.message; });
         }
         draw();
       }).catch(function (e) { box.innerHTML = '<div class="rform"><span class="err">' + esc(e.message) + "</span></div>"; });
