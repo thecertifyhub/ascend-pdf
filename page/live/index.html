@@ -85,6 +85,10 @@
   .seg button.on { background:var(--green); color:var(--white); }
   .tier { position:relative; display:flex; flex-direction:column; }
   .tier.rec { border:2px solid var(--green); box-shadow:0 14px 34px rgba(26,64,48,.12); }
+  #tiers .tier { cursor:pointer; transition:transform .15s, box-shadow .15s; }
+  #tiers .tier:hover { transform:translateY(-2px); }
+  #tiers .tier.sel { outline:3px solid var(--gold); outline-offset:2px; }
+  .pick { font-size:13.5px; color:var(--body); margin:10px 0 0; text-align:center; }
   .tag { position:absolute; top:-12px; left:22px; background:var(--gold); color:var(--ink); font-size:11.5px; font-weight:700; letter-spacing:1px; text-transform:uppercase; padding:4px 10px; border-radius:20px; }
   .tier h4 { font-family:var(--display); font-size:21px; font-weight:600; margin-bottom:6px; }
   .price { font-family:var(--display); font-size:34px; font-weight:600; color:var(--green); line-height:1.15; margin:8px 0 2px; }
@@ -241,6 +245,7 @@
       <h2 id="s6h"></h2><p class="lead" id="s6p"></p>
       <div class="seg" id="seg" hidden></div>
       <div class="grid3" id="tiers"></div>
+      <p class="pick" id="pick"></p>
       <div id="corp" hidden></div>
       <div class="lock" id="lock"></div>
       <div class="band" id="band"></div>
@@ -336,6 +341,9 @@
       bandA: "Pass guarantee", bandAP: "Complete the program and do not pass the exam: your coaching fees are refunded.",
       fullH: "Full price", fullP: "{n} installments. Exam fee included.",
       depK: "This week", depH: "Deposit and save {s}", depP: "Secure your spot, lock your rate and choose your start date.",
+      pick: "Click a program to see its payment plan.",
+      tcPer: "{p} per certification, versus {i} each on their own", tcPlanK: "Two certifications", tcPlanH: "A {d} deposit to start",
+      tcPlan: ["Then {n} monthly payments of {m}, charged automatically", "Complete both certifications within 12 months", "Included free: resume and LinkedIn repositioning, a {v} service", "Each certification keeps its pass guarantee", "Exam registration fees are not included"],
       dep1: "A {d} deposit reserves your spot and locks the discounted rate",
       dep2: "You save {s}: your investment drops to {p}",
       dep3: "The balance of {b} is spread over {n} {freq} payments of {i}, charged automatically",
@@ -429,6 +437,9 @@
       bandA: "Garantie de r\u00e9ussite", bandAP: "Si vous terminez le programme et \u00e9chouez \u00e0 l'examen, vos frais d'accompagnement vous sont rembours\u00e9s.",
       fullH: "Prix courant", fullP: "{n} versements. Frais d'examen inclus.",
       depK: "Cette semaine", depH: "D\u00e9p\u00f4t et \u00e9conomie de {s}", depP: "R\u00e9servez votre place, bloquez votre tarif et choisissez votre date de d\u00e9but.",
+      pick: "Cliquez sur un programme pour voir son plan de paiement.",
+      tcPer: "{p} par certification, au lieu de {i} chacune s\u00e9par\u00e9ment", tcPlanK: "Deux certifications", tcPlanH: "Un d\u00e9p\u00f4t de {d} pour commencer",
+      tcPlan: ["Puis {n} paiements mensuels de {m}, pr\u00e9lev\u00e9s automatiquement", "Les deux certifications \u00e0 compl\u00e9ter en 12 mois", "Inclus sans frais : repositionnement du CV et du profil LinkedIn, un service de {v}", "Chaque certification conserve sa garantie de r\u00e9ussite", "Les frais d'inscription aux examens ne sont pas inclus"],
       dep1: "Un d\u00e9p\u00f4t de {d} r\u00e9serve votre place et bloque le tarif r\u00e9duit",
       dep2: "Vous \u00e9conomisez {s} : votre investissement passe \u00e0 {p}",
       dep3: "Le solde de {b} est r\u00e9parti en {n} paiements {freq} de {i}, pr\u00e9lev\u00e9s automatiquement",
@@ -584,15 +595,16 @@
 
     // 6. Your next step
     $("s6h").textContent = L.tabs[5]; $("s6p").textContent = L.s6p;
-    function tier(name, list, price, desc, rec, fixed) {
-      return '<div class="card tier' + (rec ? " rec" : "") + '">' + (rec ? '<span class="tag">' + esc(L.rec) + "</span>" : "") +
+    function tier(name, list, price, desc, rec, fixed, key) {
+      return '<div class="card tier' + (rec ? " rec" : "") + '"' + (key ? ' data-plan="' + key + '" role="button" tabindex="0"' : "") + ">" + (rec ? '<span class="tag">' + esc(L.rec) + "</span>" : "") +
         "<h4>" + esc(name) + '</h4><div class="price">' + money(price, pc) + "</div>" +
         '<div class="was">' + (fixed ? esc(L.fixed) : "<s>" + money(list, pc) + "</s> " + esc(L.withd)) + "</div>" +
         "<ul>" + desc.map(function (d) { return "<li>" + esc(d) + "</li>"; }).join("") + "</ul></div>";
     }
     // no self-paced on the call, Africa included (Dec 4, 2026): guided and two certifications
-    var tiers = tier(L.gd, pr.guided + dis, pr.guided, L.gdD, true) + tier(L.tc, pr.two_certs + dis, pr.two_certs, L.tcD, false);
+    var tiers = tier(L.gd, pr.guided + dis, pr.guided, L.gdD, true, false, "gd") + tier(L.tc, pr.two_certs + dis, pr.two_certs, L.tcD, false, false, "tc");
     $("tiers").innerHTML = tiers;
+    $("pick").textContent = L.pick;
     $("tiers").className = "grid2";
     $("s6p").textContent = L.s6p2;
     if (pr.corporate) {
@@ -605,19 +617,36 @@
       Array.prototype.forEach.call($("seg").children, function (b) {
         b.addEventListener("click", function () {
           Array.prototype.forEach.call($("seg").children, function (x) { x.classList.toggle("on", x === b); });
-          $("tiers").hidden = b.getAttribute("data-v") === "c"; $("corp").hidden = b.getAttribute("data-v") !== "c";
+          $("tiers").hidden = b.getAttribute("data-v") === "c"; $("pick").hidden = b.getAttribute("data-v") === "c"; $("corp").hidden = b.getAttribute("data-v") !== "c";
         });
       });
     }
     var dep = money(200, pc);
     // Deposit mechanics, presented on the live call (Dec 1, 2026): what locks the discount
     var nInst = af ? 4 : 6, bal = pr.guided - 200, inst = Math.ceil(bal / nInst);
-    $("lock").innerHTML = '<div class="card full"><h4>' + esc(L.fullH) + '</h4><div class="price">' + money(pr.guided + dis, pc) + '</div><p class="was">' + esc(L.fullP.replace("{n}", "2")) + "</p></div>" +
+    // two certifications (Dec 9, 2026): the bundle deposit always applies, then 9 monthly payments (Certification Pathways sheets)
+    var TWO_DEP = { CA: 1500, US: 1400, AF: 1100 }, twoDep = TWO_DEP[pr.region] || 1500, twoN = 9, twoMon = Math.round((pr.two_certs - twoDep) / twoN);
+    var lockTc = '<div class="card full"><h4>' + esc(L.tc) + '</h4><div class="price">' + money(pr.two_certs, pc) + '</div><p class="was">' +
+      esc(L.tcPer.replace("{p}", money(Math.round(pr.two_certs / 2), pc)).replace("{i}", money(pr.guided, pc))) + "</p></div>" +
+      '<div class="card dep"><span class="kicker">' + esc(L.tcPlanK) + "</span><h4>" + esc(L.tcPlanH.replace("{d}", money(twoDep, pc))) + '</h4><ul class="ticks">' +
+      L.tcPlan.map(function (x) { return "<li>" + esc(x.replace("{n}", twoN).replace("{m}", money(twoMon, pc)).replace("{v}", money(750, pc))) + "</li>"; }).join("") +
+      '</ul><p class="deadline">' + esc(dlText()) + "</p></div>";
+    var lockGd = '<div class="card full"><h4>' + esc(L.fullH) + '</h4><div class="price">' + money(pr.guided + dis, pc) + '</div><p class="was">' + esc(L.fullP.replace("{n}", "2")) + "</p></div>" +
       '<div class="card dep"><span class="kicker">' + esc(L.depK) + "</span><h4>" + esc(L.depH.replace("{s}", money(dis, pc))) + '</h4><p class="was">' + esc(L.depP) + '</p><ul class="ticks">' +
       [L.dep1.replace("{d}", dep), L.dep2.replace("{s}", money(dis, pc)).replace("{p}", money(pr.guided, pc)),
        L.dep3.replace("{b}", money(bal, pc)).replace("{n}", nInst).replace("{freq}", af ? L.monthly : L.biweekly).replace("{i}", money(inst, pc)),
        L.dep4, L.dep5].map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") +
       '</ul><p class="deadline">' + esc(dlText()) + "</p></div>";
+    function showPlan(k) {
+      $("lock").innerHTML = k === "tc" ? lockTc : lockGd;
+      Array.prototype.forEach.call($("tiers").children, function (c) { c.classList.toggle("sel", c.getAttribute("data-plan") === k); });
+    }
+    Array.prototype.forEach.call($("tiers").children, function (c) {
+      var k = c.getAttribute("data-plan"); if (!k) return;
+      c.addEventListener("click", function () { showPlan(k); });
+      c.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showPlan(k); } });
+    });
+    showPlan("gd");
     if (pr.corporate) Array.prototype.forEach.call($("seg").children, function (b) { b.addEventListener("click", function () { $("lock").hidden = b.getAttribute("data-v") === "c"; }); });
     $("band").style.gridTemplateColumns = "1fr";
     $("band").innerHTML = "<div><h4>" + esc(L.bandA) + "</h4><p>" + esc(L.bandAP) + "</p></div>";
