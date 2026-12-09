@@ -116,6 +116,10 @@
   .dh { background:var(--green); color:#fff; padding:20px 22px; position:sticky; top:0; }
   .dh h2 { font-family:'Fraunces', Georgia, serif; font-size:21px; font-weight:600; padding-right:36px; }
   .dh .sub { color:#cfe0d6; margin-top:4px; font-size:13.5px; word-break:break-all; }
+  .dh .links { margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; }
+  .dh .links a, .dh .links span { font-size:12.5px; font-weight:600; padding:4px 10px; border-radius:20px; border:1px solid rgba(255,255,255,.45); color:#fff; text-decoration:none; }
+  .dh .links a:hover { background:rgba(255,255,255,.15); }
+  .dh .links span { opacity:.6; }
   .x { position:absolute; top:14px; right:14px; width:32px; height:32px; border-radius:50%; border:0; background:rgba(255,255,255,.15); color:#fff; font-size:18px; cursor:pointer; }
   .db { padding:18px 22px 40px; }
   .sec { margin-bottom:20px; }
@@ -576,7 +580,11 @@
     if (Number(d.deposit_outside) > 0) rows = "<tr><td>Deposit (paid at registration)</td><td>" + d8(toTO(d.deposit_date)) + '</td><td class="num money">' + money(d.deposit_outside, d.currency) + '</td><td><span class="badge b-ok">Paid</span></td></tr>' + rows;
     var progs = (d.programs || []).map(function (x) { return "<div>" + esc(x.name || x.product) + ", starts " + d8(x.start) + "</div>"; }).join("");
     var sd = saleDate(d);
-    drawer.innerHTML = '<div class="dh"><h2>' + esc(d.name || d.email) + '</h2><div class="sub">' + esc(d.email) + (d.phone ? " &middot; " + esc(d.phone) : "") + '</div><button class="x" aria-label="Close">&times;</button></div>' +
+    drawer.innerHTML = '<div class="dh"><h2>' + esc(d.name || d.email) + '</h2><div class="sub">' + esc(d.email) + (d.phone ? " &middot; " + esc(d.phone) : "") + "</div>" +
+      // Dec 9, 2026: one click to the client's Zoho Books contact and Stripe customer
+      '<div class="links">' + (d.zoho_customer ? '<a href="https://books.zohocloud.ca/app/110001634948#/contacts/' + encodeURIComponent(d.zoho_customer) + '" target="_blank" rel="noopener">Zoho Books contact</a>' : "<span>No Zoho contact yet</span>") +
+        (d.stripe_customer ? '<a href="https://dashboard.stripe.com/customers/' + encodeURIComponent(d.stripe_customer) + '" target="_blank" rel="noopener">Stripe customer</a>' : "") + "</div>" +
+      '<button class="x" aria-label="Close">&times;</button></div>' +
       '<div class="db"><div class="sec"><span class="badge b-' + s.k + '">' + s.t + "</span>" +
         '<div class="prog"><i style="width:' + pct + '%"></i></div>' +
         '<div class="tri"><div><div class="l">Total deal</div><div class="v">' + m2(d.total) + '</div></div><div><div class="l">Paid</div><div class="v">' + m2(d.paid) +
