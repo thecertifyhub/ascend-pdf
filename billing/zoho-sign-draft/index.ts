@@ -7,6 +7,7 @@
 //   status  -> { connected }
 //   connect -> { client_id, client_secret, code }  one-time: exchanges a Self Client grant code for a refresh token (stored in Vault)
 //   draft   -> { email, html, request_name }      returns { request_id, url }
+//   list    -> {}                                  returns { requests: [{ request_id, request_name, status, created, modified, emails }] }
 // Zoho Canada data centre: accounts.zohocloud.ca / sign.zohocloud.ca
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -63,6 +64,25 @@ Deno.serve(async (req) => {
       const { error } = await sb.rpc("zoho_sign_store", { p_client_id: envId() ? "" : id, p_client_secret: envSecret() ? "" : sec, p_refresh: j.refresh_token });
       if (error) throw new Error(error.message);
       return json({ connected: true });
+    }
+
+    // list (Dec 9, 2026): every Zoho Sign request with its recipients, so older signed agreements can be linked to their deals
+    if (b.action === "list") {
+      const tok = await accessToken();
+      const out: unknown[] = [];
+      for (let start = 1, page = 0; page < 20; page++) {
+        const data = { page_context: { row_count: 100, start_index: start, sort_column: "created_time", sort_order: "DESC" } };
+        const r = await fetch(SIGN + "/requests?data=" + encodeURIComponent(JSON.stringify(data)), { headers: { Authorization: "Zoho-oauthtoken " + tok } });
+        const j = await r.json();
+        if (j.status !== "success") throw new Error("Zoho Sign list: " + (j.message ?? r.status));
+        for (const q of j.requests ?? []) {
+          out.push({ request_id: q.request_id, request_name: q.request_name, status: q.request_status, created: q.created_time, modified: q.modified_time,
+            emails: (q.actions ?? []).map((a: any) => String(a.recipient_email ?? "").toLowerCase()).filter(Boolean) });
+        }
+        if (!j.page_context?.has_more_rows) break;
+        start += 100;
+      }
+      return json({ requests: out });
     }
 
     if (b.action === "draft") {
