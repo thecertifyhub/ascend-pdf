@@ -581,8 +581,9 @@
     var progs = (d.programs || []).map(function (x) { return "<div>" + esc(x.name || x.product) + ", starts " + d8(x.start) + "</div>"; }).join("");
     var sd = saleDate(d);
     drawer.innerHTML = '<div class="dh"><h2>' + esc(d.name || d.email) + '</h2><div class="sub">' + esc(d.email) + (d.phone ? " &middot; " + esc(d.phone) : "") + "</div>" +
-      // Dec 9, 2026: one click to the client's Zoho Books contact and Stripe customer
-      '<div class="links">' + (d.zoho_customer ? '<a href="https://books.zohocloud.ca/app/110001634948#/contacts/' + encodeURIComponent(d.zoho_customer) + '" target="_blank" rel="noopener">Zoho Books contact</a>' : "<span>No Zoho contact yet</span>") +
+      // Dec 9, 2026: one click to the client's Zoho Sign agreement, Zoho Books contact and Stripe customer
+      '<div class="links">' + (d.sign_request ? '<a href="https://sign.zohocloud.ca/zs/110002477164#/request/details/' + encodeURIComponent(d.sign_request) + '" target="_blank" rel="noopener">Zoho Sign agreement</a>' : "<span>No Zoho Sign agreement found</span>") +
+        (d.zoho_customer ? '<a href="https://books.zohocloud.ca/app/110001634948#/contacts/' + encodeURIComponent(d.zoho_customer) + '" target="_blank" rel="noopener">Zoho Books contact</a>' : "<span>No Zoho contact yet</span>") +
         (d.stripe_customer ? '<a href="https://dashboard.stripe.com/customers/' + encodeURIComponent(d.stripe_customer) + '" target="_blank" rel="noopener">Stripe customer</a>' : "") + "</div>" +
       '<button class="x" aria-label="Close">&times;</button></div>' +
       '<div class="db"><div class="sec"><span class="badge b-' + s.k + '">' + s.t + "</span>" +
