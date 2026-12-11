@@ -26,11 +26,19 @@ export function intlPhone(phone: string): boolean {
   if (t.startsWith("00")) return !t.startsWith("001");
   return false;   // no country code: a North American number
 }
+/** Dec 11, 2026: a European (3x, 4x, e.g. +44 UK, +33 France) or Australian (+61) phone gets the US price, not the
+ *  Africa price; other non +1 numbers keep the Africa price. This is a first guess: the generator sets the final
+ *  pricing region from the country the lead lives in today, read from the resume. */
+export function europePhone(phone: string): boolean {
+  const t = String(phone || "").replace(/[^\d+]/g, "");
+  const cc = t.startsWith("+") ? t.slice(1) : t.startsWith("00") ? t.slice(2) : "";
+  return /^([34]|61)/.test(cc);
+}
 // Two-letter US state codes written in capitals ("Columbus GA", "Houston, TX"). Dec 8, 2026: a US lead wrote
 // "Columbus GA" and was priced as Canada. Canadian province codes (ON, QC, BC, AB...) do not overlap these.
 const US_STATE = /(^|[\s,])(A[LKZR]|C[OT]|DE|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY]|DC)([\s,.]|$)/;
 function region(loc: string, phone = "", source = ""): "CA" | "US" | "AF" {
-  if (intlPhone(phone)) return "AF";
+  if (intlPhone(phone)) return europePhone(phone) ? "US" : "AF";
   if (US_STATE.test(loc)) return "US";
   const p = loc.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   if (/\b(usa|u\.s\.|united states|etats-unis|etats unis|texas|california|florida|ohio|georgia|michigan|illinois|pennsylvania|new york|arizona|louisiana|carolina|virginia|alabama|indiana|tennessee|kentucky|wisconsin|minnesota|missouri|colorado|nevada|utah|oregon|washington state|new jersey|massachusetts|oklahoma|kansas|iowa|nebraska|wyoming|montana|idaho|alaska|arkansas|mississippi)\b/.test(p)) return "US";

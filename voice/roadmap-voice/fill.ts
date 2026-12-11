@@ -207,7 +207,15 @@ export function personalTexts(doc: any, req: any, T0: Templates, lang: Lang): Sl
   // 3 market
   const rows = m.rows ?? [];
   // Dec 3, 2026: a lead living in Africa who targets Canada or the US hears first that these are Canadian (or US) figures, as a benchmark
-  const bench = !m.benchmark ? "" : lang === "FR"
+  // Dec 11, 2026: a lead living in Europe ("intl") hears a neutral reference sentence, without "no reliable data in your country"
+  const usd = rows[0]?.target?.currency === "USD";
+  const bench = !m.benchmark ? "" : m.benchmark === "intl"
+    ? (lang === "FR"
+        ? (usd ? "Ces chiffres proviennent du marché américain, selon les données du gouvernement des États-Unis. Ils sont présentés à titre de repère international pour ce rôle. "
+               : "Ces chiffres proviennent du marché canadien, selon les données du gouvernement du Canada. Ils sont présentés à titre de repère international pour ce rôle. ")
+        : (usd ? "These figures come from the US market, based on US government data. They are shown as an international reference for this role. "
+               : "These figures come from the Canadian market, based on Government of Canada data. They are shown as an international reference for this role. "))
+    : lang === "FR"
     ? (rows[0]?.target?.currency === "USD"
         ? "Il n'existe pas aujourd'hui de données publiques fiables sur les salaires de ce poste dans votre pays. À titre de repère international, voici ce que le marché américain paie pour ce rôle, selon les données du gouvernement des États-Unis. "
         : "Il n'existe pas aujourd'hui de données publiques fiables sur les salaires de ce poste dans votre pays. À titre de repère international, voici ce que le marché canadien paie pour ce rôle, selon les données du gouvernement du Canada. ")

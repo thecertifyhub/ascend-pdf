@@ -97,15 +97,34 @@ export function holdsCmrp(text: string): boolean {
   return held;
 }
 
+// Pricing region by the country the lead lives in today (Dec 11, 2026, Christian): Canada -> CA; United States,
+// Europe and Australia -> US; Africa, the Middle East and any other country -> AF. With no country, the phone decides:
+// +1 keeps the current region, a European (3x, 4x) or Australian (+61) code -> US, any other code -> AF.
+const US_PRICE = new Set(("GB UK IE FR BE NL LU DE AT CH LI IT SM VA MT ES PT AD MC DK NO SE FI IS FO GL EE LV LT PL CZ SK HU " +
+  "SI HR BA RS ME MK AL XK GR CY BG RO MD UA BY RU GI GG JE IM AU").split(" "));
+function priceRegionFor(country: string | null | undefined, phone: string | null | undefined, current: string): string {
+  const c = String(country || "").trim().toUpperCase();
+  if (c === "CA" || c === "US") return c;
+  if (c) return US_PRICE.has(c) ? "US" : "AF";
+  const t = String(phone || "").replace(/[^\d+]/g, "");
+  const code = t.startsWith("+") ? t.slice(1) : t.startsWith("00") ? t.slice(2) : "";
+  if (!code || code.startsWith("1")) return current || "CA";
+  return /^([34]|61)/.test(code) ? "US" : "AF";
+}
+
 async function run(id: string) {
   const { data: req } = await sb.from("roadmap_requests").select("*").eq("id", id).single();
   if (!req) throw new Error("request not found");
-  // Pricing region (Dec 1, 2026): a lead living outside the US and Canada (non +1 phone) gets the Africa price.
+  // Pricing region (Dec 11, 2026): set by where the lead lives TODAY, not by the target location.
+  //   Canada -> CA price; United States, Europe, Australia -> US price; Africa, the Middle East and any other country -> AF price.
+  // Before the model reads the resume, the phone gives a provisional region (non +1 code); the country read from the
+  // resume (current_country) then sets the final one, after generation (see priceRegionFor below).
   const intl = (() => { const t = String(req.phone || "").replace(/[^\d+]/g, "");
     return t.startsWith("+") ? !t.startsWith("+1") : t.startsWith("00") ? !t.startsWith("001") : false; })();
-  if (intl && req.region !== "AF") {
-    req.region = "AF";
-    await sb.from("roadmap_requests").update({ region: "AF" }).eq("id", id);
+  const provisional = priceRegionFor(null, req.phone, req.region);
+  if (provisional !== req.region) {
+    req.region = provisional;
+    await sb.from("roadmap_requests").update({ region: provisional }).eq("id", id);
   }
   const [{ data: settings }, { data: rules }, { data: roles }, { data: wages }, { data: outlook }, { data: prices }] = await Promise.all([
     sb.from("roadmap_machine_settings").select("*").eq("id", 1).single(),
@@ -257,7 +276,11 @@ async function run(id: string) {
     }
     // Lead living in Africa (Africa price): the Canadian or US figures are an international benchmark, and the
     // narration says so at the start of the market slide (Dec 3, 2026).
-    const benchmark = rows.length > 0 && req.region === "AF";
+    // Dec 11, 2026: a lead living outside Canada and the US on the US price (Europe, Australia) gets a neutral reference
+    // sentence ("intl"), not the Africa wording.
+    const ccNow = String(out.current_country || "").toUpperCase();
+    const livesAbroad = ccNow ? !["CA", "US"].includes(ccNow) : intl;
+    const benchmark: boolean | "intl" = rows.length === 0 || !livesAbroad ? false : req.region === "AF" ? true : "intl";
     return { benchmark, regions: regs, current_code: cur, current_country: out.current_country || null, abroad, current_family: curFam?.family || null,
       country: mktCountry, stated_family: fam?.family || null, wage_family: chosen?.family || null, target_code: chosen?.occupation_code || null, variant, range_reason: why || null, data_source: dataSource, title_keys: titleKeys, rows };
   };
@@ -277,6 +300,12 @@ async function run(id: string) {
     issues = checkOutput(out, ctx);
   }
 
+  // the final pricing region: the country the lead lives in today, read from the resume (Dec 11, 2026)
+  const finalRegion = priceRegionFor(out.current_country, req.phone, req.region);
+  if (finalRegion !== req.region) {
+    req.region = finalRegion;
+    await sb.from("roadmap_requests").update({ region: finalRegion }).eq("id", id);
+  }
   const mb = marketBlock();
   const gapsHourly = mb.variant === "gap" ? mb.rows.map((r: any) => Number(r.target.median) - Number(r.current.median)) : [];
   const priceRow = (prices || []).find((p: any) => p.region === req.region);
