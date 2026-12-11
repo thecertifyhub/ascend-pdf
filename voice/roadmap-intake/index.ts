@@ -136,12 +136,24 @@ Deno.serve(async (r) => {
       .ilike("email", f.email).neq("source", "test").gte("created_at", since);
     if ((count ?? 0) > 0) return json({ error: "duplicate" }, 409);
 
-    // source from the link: ?va=<code> (a VA's unit) or ?src=<code> (a channel); unknown or switched off -> direct
-    const code = clean(b.va || b.src, 40).toLowerCase();
+    // source from the link: ?va=<code> (a VA's unit) or ?src=<code> (a channel); switched off -> direct.
+    // Free form (Dec 11, 2026): a code seen for the first time is kept and registered with the settings of its
+    // family (li_... = LinkedIn post, anything else = direct), so a new post code like li_1217 needs no setup.
+    const code = clean(b.va || b.src, 40).toLowerCase().replace(/[^a-z0-9_-]/g, "");
     let source = "direct";
     if (code) {
       const { data: s } = await sb.from("roadmap_sources").select("code,active").eq("code", code).maybeSingle();
-      if (s?.active) source = s.code;
+      if (s) {
+        if (s.active) source = s.code;
+      } else {
+        const fam = code.startsWith("li_") ? "li_post" : "direct";
+        const { data: t } = await sb.from("roadmap_sources").select("kind,live,notify_email,followup_channel").eq("code", fam).maybeSingle();
+        const { error: e } = await sb.from("roadmap_sources").insert({
+          code, label: "Auto: " + code, active: true, kind: t?.kind ?? "channel", live: t?.live ?? false,
+          notify_email: t?.notify_email ?? null, followup_channel: t?.followup_channel ?? "call",
+        });
+        if (!e || /duplicate/i.test(e.message)) source = code;
+      }
     }
 
     const now = new Date().toISOString();
