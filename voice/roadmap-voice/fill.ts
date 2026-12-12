@@ -371,8 +371,19 @@ export function standardTexts(T: Templates): SlideText[] {
     const t = T[`cama_s${String(n).padStart(2, "0")}`];
     if (t) out.push({ slide: CAMA_OFFSET + n, text: fill(t, {}) });
   }
+  // video v2 (Dec 11, 2026): shortened scripts for slides 7, 8, 9 and 11, stored as 300 + n (CMRP) and 500 + n (CAMA);
+  // the other standard slides are shared with the PowerPoint version, slide 12 is not used in v2
+  for (const n of V2_OWN) {
+    const t = T[`v2_s${String(n).padStart(2, "0")}`], c = T[`v2_cama_s${String(n).padStart(2, "0")}`];
+    if (t) out.push({ slide: V2_OFFSET + n, text: fill(t, {}) });
+    if (c) out.push({ slide: V2_CAMA_OFFSET + n, text: fill(c, {}) });
+  }
   return out;
 }
+export const V2_OFFSET = 300;
+export const V2_CAMA_OFFSET = 500;
+export const V2_OWN = [7, 8, 9, 11];
+export const V2_DROP = [12];
 
 // ---------------------------------------------------------------- markers
 /** "[[1]]Now, the market. [[2]]In ..." -> clean text and, per marker, the index of the word it precedes */

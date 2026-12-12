@@ -12,7 +12,7 @@
 // slides are recorded once per language and template version and reused. The result is a manifest per lead: for every
 // deck slide (1 to 17), a signed URL of its clip, its length and its reveal times, read by the build service.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { personalTexts, standardTexts, markers, plan, isCama, AF_S15, CAMA_OFFSET, CAMA_SHARED, type Lang, type SlideText } from "./fill.ts";   // relative: always the fill.ts of the same commit as this file
+import { personalTexts, standardTexts, markers, plan, isCama, AF_S15, CAMA_OFFSET, CAMA_SHARED, V2_OFFSET, V2_CAMA_OFFSET, V2_OWN, V2_DROP, type Lang, type SlideText } from "./fill.ts";   // relative: always the fill.ts of the same commit as this file
 import { frameList, slice, FRAME_S } from "./mp3.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -63,7 +63,8 @@ async function align(mp3: Uint8Array, text: string) {
   return (j.words ?? []).filter((w: any) => (w.text ?? "").trim() !== "") as { text: string; start: number; end: number }[];
 }
 
-type Clip = { slide: number; bytes: Uint8Array; ms: number; clicks: number[]; text: string };
+type Word = { w: string; s: number; e: number };   // seconds from the clip start, before tempo
+type Clip = { slide: number; bytes: Uint8Array; ms: number; clicks: number[]; text: string; words: Word[] };
 
 /** Voice a piece made of consecutive slides; cut it into one clip per slide. */
 async function voicePiece(slides: SlideText[], voice: string, s: any, log: any[], model: string): Promise<Clip[]> {
@@ -113,7 +114,8 @@ async function voicePiece(slides: SlideText[], voice: string, s: any, log: any[]
     const maxN = Math.max(0, ...byN.keys());
     const clicks: number[] = []; let last = 0;
     for (let c = 1; c <= maxN; c++) { last = byN.get(c) ?? last; clicks.push(last); }
-    clips.push({ slide: p.slide, bytes, ms, clicks, text: p.clean });
+    const words: Word[] = p.words.map((w, i) => { const a = at[first[k] + i]; return { w, s: +Math.max(0, a.start - t0).toFixed(3), e: +Math.max(0, a.end - t0).toFixed(3) }; });
+    clips.push({ slide: p.slide, bytes, ms, clicks, text: p.clean, words });
   }
   return clips;
 }
@@ -132,7 +134,7 @@ async function sign(path: string) {
  *  language's voice or the ElevenLabs model changes, only the slides concerned are recorded again (credits). force = record all ten. */
 async function standard(lang: Lang, s: any, log: any[], force = false) {
   const { T, version } = await templates(lang);
-  const { data: have } = await sb.from("roadmap_audio").select("slide,path,ms,clicks,text,voice_id,tts_model").is("request_id", null).eq("language", lang).eq("version", version);
+  const { data: have } = await sb.from("roadmap_audio").select("slide,path,ms,clicks,text,voice_id,tts_model,words").is("request_id", null).eq("language", lang).eq("version", version);
   const voice = lang === "FR" ? s.roadmap_voice_id_fr : s.roadmap_voice_id;
   if (!voice) throw new Error(`no roadmap voice set for ${lang} (roadmap_machine_settings)`);
   const model = modelFor(s, lang);
@@ -142,7 +144,7 @@ async function standard(lang: Lang, s: any, log: any[], force = false) {
   const todo = force ? st
     : st.filter((x) => !byslide.has(x.slide) || byslide.get(x.slide)?.text !== markers(x.text).clean || byslide.get(x.slide)?.voice_id !== voice
       || byslide.get(x.slide)?.tts_model !== model);
-  if (!todo.length) return have!;
+  if (!todo.length) return await withWords(have!, lang, version, log);
   // one ElevenLabs request per run of consecutive slides (7-9, 11-17), only for the slides to record
   const runs: SlideText[][] = [];
   for (const x of todo) {
@@ -156,16 +158,29 @@ async function standard(lang: Lang, s: any, log: any[], force = false) {
   for (const c of clips) {
     const path = `standard/${lang}/v${version}/s${String(c.slide).padStart(2, "0")}.mp3`;
     await store(path, c.bytes);
-    rows.push({ request_id: null, language: lang, version, slide: c.slide, path, ms: c.ms, clicks: c.clicks, text: c.text, bytes: c.bytes.length, voice_id: voice, tts_model: model });
+    rows.push({ request_id: null, language: lang, version, slide: c.slide, path, ms: c.ms, clicks: c.clicks, text: c.text, bytes: c.bytes.length, voice_id: voice, tts_model: model, words: c.words });
   }
   await sb.from("roadmap_audio").delete().is("request_id", null).eq("language", lang).eq("version", version).in("slide", rows.map((r) => r.slide));
   const { error } = await sb.from("roadmap_audio").insert(rows);
   if (error) throw new Error("roadmap_audio: " + error.message);
-  const { data: all } = await sb.from("roadmap_audio").select("slide,path,ms,clicks,text").is("request_id", null).eq("language", lang).eq("version", version);
-  return all!;
+  const { data: all } = await sb.from("roadmap_audio").select("slide,path,ms,clicks,text,words").is("request_id", null).eq("language", lang).eq("version", version);
+  return await withWords(all!, lang, version, log);
+}
+/** Word timings for standard clips recorded before Dec 11, 2026: the stored clip is aligned again (no new recording). */
+async function withWords(rows: any[], lang: Lang, version: number, log: any[]) {
+  for (const r of rows) {
+    if (Array.isArray(r.words) && r.words.length) continue;
+    const { data: blob, error } = await sb.storage.from(BUCKET).download(r.path);
+    if (error || !blob) { log.push({ step: "words", slide: r.slide, error: error?.message ?? "no file" }); continue; }
+    const aligned = await align(new Uint8Array(await blob.arrayBuffer()), r.text);
+    r.words = aligned.map((a) => ({ w: a.text, s: +a.start.toFixed(3), e: +a.end.toFixed(3) }));
+    await sb.from("roadmap_audio").update({ words: r.words }).is("request_id", null).eq("language", lang).eq("version", version).eq("slide", r.slide);
+    log.push({ step: "words", slide: r.slide, n: r.words.length });
+  }
+  return rows;
 }
 // pieces: 7-9 and 11-17 (115 with them); CAMA clips (207-209, 211-215) in their own pieces
-const STANDARD_RUN = (n: number) => (n % 100 <= 9 ? 0 : 1) + (n >= CAMA_OFFSET ? 10 : 0);
+const STANDARD_RUN = (n: number) => (n % 100 <= 9 ? 0 : 1) + (n >= CAMA_OFFSET ? Math.floor(n / 100) * 10 : 0);
 
 async function voiceRequest(id: string) {
   const log: any[] = [];
@@ -175,6 +190,9 @@ async function voiceRequest(id: string) {
   try {
     const s = await settings();
     const lang: Lang = r.language === "FR" ? "FR" : "EN";
+    // video style: kept when the request already has one (re-voice, tests), otherwise the machine's current setting
+    const style = r.video_style === "v2" || (!r.video_style && s.video_style === "v2") ? "v2" : "pptx";
+    if (r.video_style !== style) await sb.from("roadmap_requests").update({ video_style: style }).eq("id", id);
     const { data: d } = await sb.from("roadmap_drafts").select("json_approved").eq("request_id", id).single();
     const doc = d?.json_approved;
     if (!doc) throw new Error("no approved roadmap");
@@ -191,16 +209,17 @@ async function voiceRequest(id: string) {
     for (const c of clips) {
       const path = `${id}/s${String(c.slide).padStart(2, "0")}.mp3`;
       await store(path, c.bytes);
-      rows.push({ request_id: id, language: lang, version, slide: c.slide, path, ms: c.ms, clicks: c.clicks, text: c.text, bytes: c.bytes.length, voice_id: voice, tts_model: model });
+      rows.push({ request_id: id, language: lang, version, slide: c.slide, path, ms: c.ms, clicks: c.clicks, text: c.text, bytes: c.bytes.length, voice_id: voice, tts_model: model, words: c.words });
     }
     const { error } = await sb.from("roadmap_audio").insert(rows);
     if (error) throw new Error("roadmap_audio: " + error.message);
     const mine = new Set(rows.map((x) => x.slide));   // a personal clip replaces the standard one (slide 15)
-    const { drop } = plan(doc, r);
+    const { drop: drop0 } = plan(doc, r);
+    const drop = style === "v2" ? [...new Set([...drop0, ...V2_DROP])] : drop0;
     let stdUsed: any[];
     if (isCama(doc, r)) {
       // CAMA (Dec 6, 2026): its own clips 7, 8, 9, 11, 15 (stored as 200 + n), the shared 12, 13, 16, 17; no slide 14
-      stdUsed = std.filter((x: any) => x.slide > CAMA_OFFSET).map((x: any) => ({ ...x, slide: x.slide - CAMA_OFFSET }))
+      stdUsed = std.filter((x: any) => x.slide > CAMA_OFFSET && x.slide < CAMA_OFFSET + 100).map((x: any) => ({ ...x, slide: x.slide - CAMA_OFFSET }))
         .concat(std.filter((x: any) => CAMA_SHARED.includes(x.slide)));
       if (stdUsed.length < 9) throw new Error("CAMA standard clips missing: record them first (action standard)");
     } else {
@@ -210,10 +229,18 @@ async function voiceRequest(id: string) {
       stdUsed = own.filter((x: any) => !(af && x.slide === 15))
         .concat(af ? std.filter((x: any) => x.slide === AF_S15).map((x: any) => ({ ...x, slide: 15 })) : []);
     }
+    if (style === "v2") {
+      // v2: the shortened clips (300 + n, CAMA 500 + n) replace slides 7, 8, 9 and 11; slide 12 is not used
+      const off = isCama(doc, r) ? V2_CAMA_OFFSET : V2_OFFSET;
+      const v2 = std.filter((x: any) => x.slide > off && x.slide < off + 100 && V2_OWN.includes(x.slide - off)).map((x: any) => ({ ...x, slide: x.slide - off }));
+      if (v2.length < V2_OWN.length) throw new Error("v2 standard clips missing: record them first (action standard)");
+      stdUsed = stdUsed.filter((x: any) => !V2_OWN.includes(x.slide) && !V2_DROP.includes(x.slide)).concat(v2);
+    }
     const all = [...rows, ...stdUsed.filter((x: any) => !mine.has(x.slide))].sort((a: any, b: any) => a.slide - b.slide);
     const manifest = [];
-    for (const a of all) manifest.push({ slide: a.slide, url: await sign(a.path), ms: a.ms, clicks: a.clicks, ...(tempo !== 1 ? { tempo } : {}) });
-    await sb.from("roadmap_requests").update({ status: "voiced", voice_manifest: { slides: manifest, dropped: drop, version, log },
+    for (const a of all) manifest.push({ slide: a.slide, url: await sign(a.path), ms: a.ms, clicks: a.clicks, ...(tempo !== 1 ? { tempo } : {}),
+      ...(style === "v2" ? { words: a.words ?? null, text: a.text } : {}) });
+    await sb.from("roadmap_requests").update({ status: "voiced", voice_manifest: { slides: manifest, dropped: drop, version, style, log },
       updated_at: new Date().toISOString() }).eq("id", id);
   } catch (e) {
     log.push({ step: "exception", error: String((e as Error)?.message ?? e) });
