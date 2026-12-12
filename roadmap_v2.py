@@ -42,17 +42,18 @@ V2 = {
         "who": "Who we are", "weeks8": "8 weeks", "weeks8_text": "Private {cert} mentoring, our flagship program",
         "flagship_cue": ["our", "flagship"], "every_cue": ["every", "professional"], "founded_cue": ["the", "firm", "was", "founded"],
         "eight_weeks": "Your <span class=\"gr\">8 weeks</span>",
+        "w14_items": ["Learning", "Application", "Mini-project", "Coaching"],
         "w14_subs": ["The knowledge your target role needs", "On real cases from your plant", "One per week, reviewed with you", "A private session every week"],
         "w14_cues": [["learning"], ["application"], ["mini-project"], ["coaching"]],
         "w56_subs": ["Practice that feels like a game", "Resume, LinkedIn and story", "Booked with you"],
         "w56_cues": [["simulators"], ["brand"], ["register"]],
         "w7_cue": ["week", "seven"], "w8_cue": ["week", "eight"], "w8b_cue": ["followed", "by"],
-        "w7_sub": "Close the last gaps", "w8b_sub": "Ready for the market", "ready": "Ready for<br>exam day",
+        "w7_sub": "Close the last gaps", "w8b_sub": "Ready for the market", "ready": "Ready for exam day",
         "portal_cap": "Your weekly plan, in the portal",
         "hours": "5 to 6 hours a week", "start_chip": "You choose your start date", "pause_chip": "Pause if life demands it",
         "start_cue": ["you", "choose"], "pause_cue": ["you", "can", "pause"],
         "results": "Results, <span class=\"gr\">not promises</span>",
-        "booked": "Your debrief is booked",
+        "booked": "Your debrief is booked", "recommended": "Recommended",
         "thanks": "Thank you, <span class=\"gr\">{name}</span>", "thanks_noname": "Thank you",
         "attached": "Your written roadmap is attached to the email",
         "tagline": "Learn, Grow, Excel",
@@ -81,17 +82,18 @@ V2 = {
         "who": "Qui nous sommes", "weeks8": "8 semaines", "weeks8_text": "Mentorat privé {cert}, notre programme phare",
         "flagship_cue": ["notre", "programme", "phare"], "every_cue": ["toutes", "les", "personnes"], "founded_cue": ["le", "cabinet", "a", "été"],
         "eight_weeks": "Vos <span class=\"gr\">8 semaines</span>",
+        "w14_items": ["Apprentissage", "Application", "Mini-projet", "Coaching"],
         "w14_subs": ["Ce que votre poste visé exige", "Sur des cas réels de votre usine", "Un par semaine, revu avec vous", "Une séance privée chaque semaine"],
         "w14_cues": [["l'apprentissage"], ["applications"], ["mini-projet"], ["coaching"]],
         "w56_subs": ["Une pratique qui ressemble à un jeu", "CV, LinkedIn et récit", "Avec vous, au bon moment"],
         "w56_cues": [["simulateurs"], ["marque"], ["inscrivez"]],
         "w7_cue": ["la", "semaine", "sept"], "w8_cue": ["la", "semaine", "huit"], "w8b_cue": ["suivie"],
-        "w7_sub": "Combler les derniers écarts", "w8b_sub": "Prêt pour le marché", "ready": "Prêt pour<br>l'examen",
+        "w7_sub": "Combler les derniers écarts", "w8b_sub": "Prêt pour le marché", "ready": "Prêt pour l'examen",
         "portal_cap": "Votre plan de la semaine, dans le portail",
         "hours": "5 à 6 heures par semaine", "start_chip": "Vous choisissez votre date de début", "pause_chip": "Une pause si votre situation l'exige",
         "start_cue": ["vous", "choisissez"], "pause_cue": ["vous", "pouvez", "faire"],
         "results": "Des résultats, <span class=\"gr\">pas des promesses</span>",
-        "booked": "Votre débriefing est réservé",
+        "booked": "Votre débriefing est réservé", "recommended": "Recommandé",
         "thanks": "Merci, <span class=\"gr\">{name}</span>", "thanks_noname": "Merci",
         "attached": "Votre feuille de route écrite est jointe au courriel",
         "tagline": "Apprendre, grandir, exceller",
@@ -568,7 +570,7 @@ def build(job, manifest, assets):
         z3 = (w7 or z2 + 6) - 0.3
         w8 = tl.click(13, 3, z3 + 3)
         z4 = tl.click(13, 4, w8 + 5) - 0.3
-        g1 = [strip(x) for x in wl[0][1]][:4]
+        g1 = X["w14_items"]
         g2 = [strip(x) for x in wl[5][1] if not x.lower().startswith("coaching")][:3]
         inner = [E(X["eight_weeks"], 0, 135, 1920, None, "up", s0 - 0.6, 0.7, "h", "font-size:78px", out=z1)]
         kinds = ["g"] * 4 + ["g2"] * 3 + ["am"]
@@ -585,9 +587,9 @@ def build(job, manifest, assets):
         for k, t in enumerate(g1):
             at = tl.word(13, X["w14_cues"][k], fallback=prev + 1.2, after=z1) or prev + 1.2
             prev = at
-            inner.append(E(f'<div class="zn">{k + 1}</div><div><div class="zt">{esc(t)}</div><div class="zs">{esc(X["w14_subs"][k])}</div></div>', 100 + (k % 2) * 225, 410 + (k // 2) * 130, 215, 110, "up", at, 0.5, "zi", out=z2))
-        inner += [E(f'<img src="{assets["portal"]}">', 570, 410, 400, 250, "up", z1 + 1.0, 0.6, "zlap", out=z2),
-                  E(esc(X["portal_cap"]), 570, 672, 400, None, "fade", z1 + 1.3, 0.5, "zcap", out=z2)]
+            inner.append(E(f'<div class="zn">{k + 1}</div><div style="min-width:0;flex:1"><div class="zt fit" style="white-space:nowrap;height:30px" data-min="14">{esc(t)}</div><div class="zs">{esc(X["w14_subs"][k])}</div></div>', 92 + (k % 2) * 236, 410 + (k // 2) * 130, 228, 112, "up", at, 0.5, "zi", out=z2))
+        inner += [E(f'<img src="{assets["portal"]}">', 582, 410, 392, 245, "up", z1 + 1.0, 0.6, "zlap", out=z2),
+                  E(esc(X["portal_cap"]), 582, 667, 392, None, "fade", z1 + 1.3, 0.5, "zcap", out=z2)]
         prev = z2 + 0.6
         for k, t in enumerate(g2):
             at = tl.word(13, X["w56_cues"][k], fallback=prev + 1.2, after=z2) or prev + 1.2
@@ -597,10 +599,13 @@ def build(job, manifest, assets):
         inner.append(E(f'<img src="{assets["quiz"]}">', 1180, 412, 480, 299, "up", z2 + 1.2, 0.6, "zlap", out=z3))
         w8b = tl.word(13, X["w8b_cue"], fallback=w8 + 2, after=w8) or w8 + 2
         l8 = wl[7][1]
-        inner += [E(X["ready"], 1000, 420, 440, None, "up", z3 + 0.8, 0.6, "zbig", out=z4),
-                  E(f'<div class="zn">7</div><div><div class="zt">{esc(strip(wl[6][1][0]) if wl[6][1] else "")}</div><div class="zs">{esc(X["w7_sub"])}</div></div>', col(6), 400, 210, None, "up", z3 + 0.6, 0.5, "zi", out=z4),
-                  E(f'<div class="zn" style="background:#fdb338;color:#3b2a00">8</div><div><div class="zt">{esc(l8[0] if l8 else "")}</div></div>', col(7), 400, 210, None, "up", w8, 0.5, "zi", out=z4),
-                  E(f'<div class="zn" style="background:#fdb338;color:#3b2a00">&#9733;</div><div><div class="zt">{esc(l8[1] if len(l8) > 1 else "")}</div><div class="zs">{esc(X["w8b_sub"])}</div></div>', col(7), 520, 210, None, "up", w8b, 0.5, "zi", out=z4)]
+        tile = lambda num, amber, t, sub: ('<div class="zn"' + (' style="background:#fdb338;color:#3b2a00"' if amber else '') + f'>{num}</div>'
+                                           + f'<div style="min-width:0;flex:1"><div class="zt fit" style="height:58px;display:flex;align-items:center" data-min="14">{esc(t)}</div>'
+                                           + (f'<div class="zs">{esc(sub)}</div>' if sub else '') + '</div>')
+        inner += [E(tile("7", False, strip(wl[6][1][0]) if wl[6][1] else "", X["w7_sub"]), 1000, 400, 290, 122, "up", z3 + 0.6, 0.5, "zi", out=z4),
+                  E(tile("8", True, l8[0] if l8 else "", ""), 1305, 400, 290, 122, "up", w8, 0.5, "zi", out=z4),
+                  E(tile("&#9733;", True, l8[1] if len(l8) > 1 else "", X["w8b_sub"]), 1610, 400, 296, 122, "up", w8 + 0.35, 0.5, "zi", out=z4),
+                  E(X["ready"], 1000, 580, 906, None, "up", z3 + 0.8, 0.6, "zbig", out=z4)]
         inner += [E(esc(X["hours"]), 0, 520, 1920, None, "up", z4 + 0.9, 0.6, "h", "font-size:92px"),
                   E(esc(X["start_chip"]), 0, 690, 940, None, "pop", tl.word(13, X["start_cue"], fallback=z4 + 2.5, after=z4) or z4 + 2.5, 0.6, "chip-g", "text-align:center;margin-left:0;justify-self:end;position:absolute;width:auto;right:980px;left:auto"),
                   E(esc(X["pause_chip"]), 990, 690, None, None, "pop", tl.word(13, X["pause_cue"], fallback=z4 + 4, after=z4) or z4 + 4, 0.6, "chip-a")]
@@ -624,7 +629,7 @@ def build(job, manifest, assets):
             x = 120 + i * 580
             els += [E(f'<img class="ph2" src="{imgs[i]}">', x, 430, 170, 170, "pop", at, 0.6),
                     E(f'{esc(nm_short)}<br><span style="color:var(--g2);font-size:24px">{esc(nm_cred.strip())}</span>', x + 195, 460, 330, None, "up", at + 0.15, 0.6, "anm2 fit", "height:110px", min=20),
-                    counter(big, x, 630 + (84 - (84 if len(big) <= 10 else 46)) * 0.86, 500, at + 0.4, 1.0, "abig2 fit", "font-size:%dpx;white-space:nowrap;height:%dpx" % ((84, 92) if len(big) <= 10 else (46, 52))),
+                    counter(big, x, 630 + (84 - (84 if len(big) <= 10 else 46)) * 0.86, 500, at + 0.4, 1.0, "abig2 fit", "font-size:%dpx;white-space:nowrap;height:%dpx;letter-spacing:%dpx" % ((84, 92, -3) if len(big) <= 10 else (46, 52, -1))),
                     E(esc(bl), x, 725, 500, None, "up", at + 0.5, 0.6, "abl2 fit", "height:34px;white-space:nowrap", min=14),
                     E(f"{esc(before)} <b>{esc(after)}</b>", x, 770, 500, None, "up", at + 0.7, 0.6, "ab2 fit", "height:150px", min=18)]
             if i:
@@ -638,6 +643,7 @@ def build(job, manifest, assets):
     if tl.has(15):
         s0 = S0(15)
         tiers = [i for i in range(3) if L(D, 15, f"tier{i}_label")]
+        region_af = (doc.get("prices") or {}).get("region") == "AF"
         n = len(tiers)
         cw, gapw = 540, 40
         x0 = (1920 - (n * cw + (n - 1) * gapw)) / 2
@@ -648,8 +654,11 @@ def build(job, manifest, assets):
         for k, i in enumerate(tiers):
             x = x0 + k * (cw + gapw)
             at = tl.click(15, k if n == 3 else k + 1, s0 + 2 + 5 * k)
-            tag = L(D, 15, "tier1_tag_label", 0) if i == 1 else (L(D, 15, "tier2_save_label", 0) if i == 2 else "")
-            hot = i == 1
+            # the full guided program always carries the highlight and the Recommended badge (Christian, Dec 12, 2026)
+            guided = bool(re.search(r"guid", L(D, 15, f"tier{i}_label", 0) or "", re.I))
+            deck_tag = L(D, 15, "tier1_tag_label", 0) if i == 1 else (L(D, 15, "tier2_save_label", 0) if i == 2 else "")
+            tag = X["recommended"] if guided else ("" if region_af else deck_tag)
+            hot = guided
             els.append(E((f'<div class="badge">{esc(tag)}</div>' if tag else "") + f'<div class="tierlbl">{esc(L(D, 15, f"tier{i}_label", 0))}</div>'
                          + f'<div class="pds fit" style="height:120px" data-min="16">{esc(" ".join(L(D, 15, f"tier{i}_text")))}</div>',
                          x, 260, cw, 600, "up", s0 + 0.2 + 0.25 * k, 0.7, "card price" + (" hot" if hot else "")))

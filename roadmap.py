@@ -689,12 +689,13 @@ def build(job):
             set_lines(s15[f"tier{i}_price_text"], money(pr[k]))
             set_lines(s15[f"tier{i}_sub_text"], A["sub_fixed"])
             set_lines(s15[f"tier{i}_text"], A["text"][i])
-        set_lines(s15["tier1_tag_label"], A["tag"])
+        # the full guided program is always the recommended option (Christian, Dec 12, 2026)
+        hide(s15["tier1_tag"]); hide(s15["tier1_tag_label"])
         set_lines(s15["tier2_label"], A["label"][2])
         set_lines(s15["tier2_price_text"], money(pr["guided"] + disc))
         set_lines(s15["tier2_sub_text"], SUB.format(amt=money(pr["guided"]), disc=money(disc)))
         set_lines(s15["tier2_text"], A["text"][2])
-        set_lines(s15["tier2_save_label"], A["badge"])
+        set_lines(s15["tier2_save_label"], A["tag"])
     else:
         for i, k in enumerate(["self_paced", "guided", "two_certs"]):
             set_lines(s15[f"tier{i}_price_text"], money(pr[k] + disc))
