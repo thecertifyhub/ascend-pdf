@@ -256,9 +256,10 @@ def build(job, manifest, assets):
     X = V2[lang]
     D, meta, founder = deck_texts(job)
     tl = Timeline(manifest)
-    first = ((doc.get("name_voice") or {}).get("say") or req.get("first_name") or "").strip()
+    cap_name = lambda n: " ".join(w[:1].upper() + w[1:] if w.islower() else w for w in str(n or "").split())   # "souleymane" -> "Souleymane"
+    first = cap_name((doc.get("name_voice") or {}).get("say") or req.get("first_name") or "")
     use_name = (doc.get("name_voice") or {}).get("use", True) and bool(first)
-    full_name = f"{req.get('first_name', '')} {req.get('last_name', '')}".strip()
+    full_name = cap_name(f"{req.get('first_name', '')} {req.get('last_name', '')}")
     out = {}
 
     def S0(s):
