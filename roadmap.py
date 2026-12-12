@@ -136,18 +136,19 @@ TXT = {
             "tag": "RECOMMENDED",
             "badge": "EXAM INCLUDED",
             "sub_fixed": "One price. Exam fee not included.",
-            "pay_band": ["The {disc} discount on the full guided program is offered during your 15-minute roadmap debrief, which we invite you to book as soon as you finish this presentation.", "Prices in {cur}. Payment plans available."],
-            "roi_band": ["The {disc} discount on the full guided program is offered during your 15-minute roadmap debrief, which we invite you to book as soon as you finish this presentation.", "Based on the wage gap shown earlier. Prices in {cur}. Payment plans available."],
+            "pay_band": ["The {disc} discount on the full guided program is offered during your 15-minute roadmap debrief.", "Prices in {cur}. Payment plans available."],
+            "roi_band": ["The {disc} discount on the full guided program is offered during your 15-minute roadmap debrief.", "Based on the wage gap shown earlier. Prices in {cur}. Payment plans available."],
             "text": ["The full course, quizzes and exam simulators for 6 months, at your own pace, with email support.",
                      "Everything in self-paced, plus a live 1-hour group coaching session every week for 12 weeks.",
                      "A private mentor throughout, career positioning, the CMRP exam fee and a pass guarantee or your money back."],
         },
-        "pay_band": ["The {disc} discount is offered during your 15-minute roadmap debrief, which we invite you to book as soon as you finish this presentation.", "Prices in {cur}. Payment plans available."],
+        "pay_band": ["The {disc} discount is offered during your 15-minute roadmap debrief.", "Prices in {cur}. Payment plans available."],
         "cur": {"CAD": "Canadian dollars", "USD": "US dollars"},
         "roi": "The guided program pays for itself in {a} to {b} months in your new role.",
         "roi_one": "The guided program pays for itself in about {a} month{s} in your new role.",
-        "roi_band": ["The {disc} discount is offered during your 15-minute roadmap debrief, which we invite you to book as soon as you finish this presentation.", "Based on the wage gap shown earlier. Prices in {cur}. Payment plans available."],
-        "step0": "Book your 15-minute roadmap debrief\nRight after this presentation. We answer your questions and confirm your path.",
+        "roi_band": ["The {disc} discount is offered during your 15-minute roadmap debrief.", "Based on the wage gap shown earlier. Prices in {cur}. Payment plans available."],
+        "step0": "Your 15-minute roadmap debrief\nAlready in your calendar. We answer your questions and confirm your path.",
+        "cta": "Your debrief is booked\nCome with your questions.",
         "live": {
             "lock": "Reserve your spot with a {dep} deposit by {date} to lock the {disc} discount.",
             "plan": "Full guided program: {g} instead of {full}. Balance of {bal} in {n} {freq} payments of {inst}. Price locked, flexible start date. Prices in {cur}.",
@@ -226,18 +227,19 @@ TXT = {
             "tag": "RECOMMANDÉ",
             "badge": "EXAMEN INCLUS",
             "sub_fixed": "Prix unique. Frais d'examen non inclus.",
-            "pay_band": ["Le rabais de {disc} sur le programme guidé complet vous est offert pendant votre débriefing de 15 minutes, que nous vous invitons à réserver dès la fin de cette présentation.", "Prix en {cur}. Plans de paiement disponibles."],
-            "roi_band": ["Le rabais de {disc} sur le programme guidé complet vous est offert pendant votre débriefing de 15 minutes, que nous vous invitons à réserver dès la fin de cette présentation.", "Selon l'écart salarial présenté plus tôt. Prix en {cur}. Plans de paiement disponibles."],
+            "pay_band": ["Le rabais de {disc} sur le programme guidé complet vous est offert pendant votre débriefing de 15 minutes.", "Prix en {cur}. Plans de paiement disponibles."],
+            "roi_band": ["Le rabais de {disc} sur le programme guidé complet vous est offert pendant votre débriefing de 15 minutes.", "Selon l'écart salarial présenté plus tôt. Prix en {cur}. Plans de paiement disponibles."],
             "text": ["Le cours complet, les quiz et les examens simulés pendant 6 mois, à votre rythme, avec un soutien par courriel.",
                      "Tout le programme autonome, plus une séance de coaching de groupe en direct d'une heure chaque semaine pendant 12 semaines.",
                      "Un mentor privé tout au long du programme, le positionnement de carrière, les frais d'examen CMRP et une garantie de réussite ou remboursement."],
         },
-        "pay_band": ["Le rabais de {disc} vous est offert pendant votre débriefing de 15 minutes, que nous vous invitons à réserver dès la fin de cette présentation.", "Prix en {cur}. Plans de paiement disponibles."],
+        "pay_band": ["Le rabais de {disc} vous est offert pendant votre débriefing de 15 minutes.", "Prix en {cur}. Plans de paiement disponibles."],
         "cur": {"CAD": "dollars canadiens", "USD": "dollars américains"},
         "roi": "Le programme guidé est rentabilisé en {a} à {b} mois dans votre nouveau poste.",
         "roi_one": "Le programme guidé est rentabilisé en environ {a} mois dans votre nouveau poste.",
-        "roi_band": ["Le rabais de {disc} vous est offert pendant votre débriefing de 15 minutes, que nous vous invitons à réserver dès la fin de cette présentation.", "Selon l'écart salarial présenté plus tôt. Prix en {cur}. Plans de paiement disponibles."],
-        "step0": "Réservez votre débriefing de 15 minutes\nDès la fin de cette présentation. Nous répondons à vos questions et confirmons votre parcours.",
+        "roi_band": ["Le rabais de {disc} vous est offert pendant votre débriefing de 15 minutes.", "Selon l'écart salarial présenté plus tôt. Prix en {cur}. Plans de paiement disponibles."],
+        "step0": "Votre débriefing de 15 minutes\nDéjà dans votre agenda. Nous répondons à vos questions et confirmons votre parcours.",
+        "cta": "Votre débriefing est réservé\nVenez avec vos questions.",
         "live": {
             "lock": "Réservez votre place avec un dépôt de {dep} d'ici le {date} pour garantir le rabais de {disc}.",
             "plan": "Programme guidé complet : {g} au lieu de {full}. Solde de {bal} en {n} versements {freq} de {inst}. Tarif garanti, date de début flexible. Prix en {cur}.",
@@ -738,8 +740,11 @@ def build(job):
         para.space_after = Pt(0); para.space_before = Pt(10 if k else 0)   # clear gap between the band's lines
 
     # 16 next step
-    # book right after the video (the deposit deadline is given during the debrief, not in the video)
+    # the roadmap opens only once the debrief is booked (gate, Dec 2026): step 1 and the bottom line say it is booked
+    # (the deposit deadline is given during the debrief, not in the video)
     set_lines(S[15]["step0_text"], (T["live"]["step0"].format(**live) if live else T["step0"]).split("\n"))
+    if not live:
+        set_lines(S[15]["cta_text"], T["cta"].split("\n"))
     if live:
         # call roadmaps: no debrief to book; the steps are the deposit terms (styles copied from step 0)
         LV = T["live"]
