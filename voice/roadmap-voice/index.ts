@@ -144,7 +144,7 @@ async function standard(lang: Lang, s: any, log: any[], force = false) {
   const todo = force ? st
     : st.filter((x) => !byslide.has(x.slide) || byslide.get(x.slide)?.text !== markers(x.text).clean || byslide.get(x.slide)?.voice_id !== voice
       || byslide.get(x.slide)?.tts_model !== model);
-  if (!todo.length) return await withWords(have!, lang, version, log);
+  if (!todo.length) return have!;
   // one ElevenLabs request per run of consecutive slides (7-9, 11-17), only for the slides to record
   const runs: SlideText[][] = [];
   for (const x of todo) {
@@ -164,7 +164,7 @@ async function standard(lang: Lang, s: any, log: any[], force = false) {
   const { error } = await sb.from("roadmap_audio").insert(rows);
   if (error) throw new Error("roadmap_audio: " + error.message);
   const { data: all } = await sb.from("roadmap_audio").select("slide,path,ms,clicks,text,words").is("request_id", null).eq("language", lang).eq("version", version);
-  return await withWords(all!, lang, version, log);
+  return all!;
 }
 /** Word timings for standard clips recorded before Dec 11, 2026: the stored clip is aligned again (no new recording). */
 async function withWords(rows: any[], lang: Lang, version: number, log: any[]) {
@@ -198,6 +198,8 @@ async function voiceRequest(id: string) {
     if (!doc) throw new Error("no approved roadmap");
     const std = await standard(lang, s, log);
     const { T, version } = await templates(lang);
+    // v2 scenes are timed on the words: standard clips without word timings are aligned once (stored)
+    if (style === "v2") await withWords(std, lang, version, log);
     const voice = lang === "FR" ? s.roadmap_voice_id_fr : s.roadmap_voice_id;
     const pt = personalTexts(doc, r, T, lang);
     // pieces: slides 1-6, then slide 10 (+ slide 15 when the roadmap has a payback line)
@@ -261,6 +263,16 @@ Deno.serve(async (req) => {
     const vs = (j.voices ?? []).map((v: any) => ({ id: v.voice_id, name: v.name, category: v.category,
       language: v.labels?.language ?? v.verified_languages?.map((x: any) => x.language).join("/") ?? null, accent: v.labels?.accent ?? null }));
     return new Response(JSON.stringify({ status: r.status, voices: vs }), { headers: { "Content-Type": "application/json" } });
+  }
+  if (body.action === "words") {
+    // word timings for standard clips recorded before Dec 11, 2026 (aligned again from the stored clip; at most "max" per call)
+    const lang: Lang = body.lang === "FR" ? "FR" : "EN";
+    const { version } = await templates(lang);
+    const { data: rows } = await sb.from("roadmap_audio").select("slide,path,text,words").is("request_id", null).eq("language", lang).eq("version", version).is("words", null).order("slide").limit(Number(body.max ?? 6));
+    const log: any[] = [];
+    await withWords(rows ?? [], lang, version, log);
+    const { count } = await sb.from("roadmap_audio").select("slide", { count: "exact", head: true }).is("request_id", null).eq("language", lang).eq("version", version).is("words", null);
+    return new Response(JSON.stringify({ done: log, remaining: count }), { headers: { "Content-Type": "application/json" } });
   }
   if (body.action === "standard") {
     const lang: Lang = body.lang === "FR" ? "FR" : "EN";

@@ -373,11 +373,11 @@ export function standardTexts(T: Templates): SlideText[] {
   }
   // video v2 (Dec 11, 2026): shortened scripts for slides 7, 8, 9 and 11, stored as 300 + n (CMRP) and 500 + n (CAMA);
   // the other standard slides are shared with the PowerPoint version, slide 12 is not used in v2
-  for (const n of V2_OWN) {
-    const t = T[`v2_s${String(n).padStart(2, "0")}`], c = T[`v2_cama_s${String(n).padStart(2, "0")}`];
-    if (t) out.push({ slide: V2_OFFSET + n, text: fill(t, {}) });
-    if (c) out.push({ slide: V2_CAMA_OFFSET + n, text: fill(c, {}) });
-  }
+  for (const [pre, off] of [["v2_s", V2_OFFSET], ["v2_cama_s", V2_CAMA_OFFSET]] as const)   // consecutive: few ElevenLabs pieces
+    for (const n of V2_OWN) {
+      const t = T[`${pre}${String(n).padStart(2, "0")}`];
+      if (t) out.push({ slide: off + n, text: fill(t, {}) });
+    }
   return out;
 }
 export const V2_OFFSET = 300;
