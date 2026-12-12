@@ -99,6 +99,32 @@ def _video(req_id, pptx):
         engine.log("roadmap", req_id, "video failed", traceback.format_exc()[-1500:])
 
 
+_v2_lock = threading.Lock()   # one v2 render at a time (1 CPU, 2 GB)
+
+
+def _run_v2(req_id, job):
+    """Video v2 (Dec 11, 2026): the onboarding-style video, its PDF and thumbnail, made here; no deck to export."""
+    import time
+    import roadmap_v2_render
+    with _v2_lock:
+        t0, log = time.time(), []
+        out = roadmap_v2_render.render(job, job.get("voice") or [], log)
+        meta = {"style": "v2", "seconds": round(out["seconds"]), "scenes": out["scenes"], "render_s": round(time.time() - t0), "log": log}
+        _save(req_id, job["request"], {"pdf": out["pdf"], "poster": out["poster"]}, meta)
+        r = requests.post(f"{engine.SUPABASE_URL}/functions/v1/roadmap-export", timeout=60,
+                          json={"action": "video_slot", "request_id": req_id, "secret": engine.ENGINE_SECRET})
+        r.raise_for_status()
+        slot = r.json()
+        url = slot["signed_url"] if not slot["signed_url"].startswith("/") else engine.SUPABASE_URL + "/storage/v1" + slot["signed_url"]
+        u = requests.put(url, data=out["mp4"], timeout=900, headers={"Content-Type": "video/mp4", "x-upsert": "true"})
+        if u.status_code >= 300:
+            raise RuntimeError(f"video upload {u.status_code}: {u.text[:300]}")
+        d = requests.post(f"{engine.SUPABASE_URL}/functions/v1/roadmap-export", timeout=60,
+                          json={"action": "video_done", "request_id": req_id, "secret": engine.ENGINE_SECRET, "path": slot["path"]})
+        d.raise_for_status()
+        engine.log("roadmap", req_id, "built v2", {k: v for k, v in meta.items() if k != "log"} | {"mp4_bytes": len(out["mp4"])})
+
+
 _lock = threading.Lock()
 _running = set()
 
@@ -117,6 +143,9 @@ def _run(req_id):
         job = engine.rpc("roadmap_build_job", p_secret=engine.ENGINE_SECRET, p_id=req_id)
         if not job:
             engine.log("roadmap", req_id, "not in a buildable status")
+            return
+        if (job.get("request") or {}).get("video_style") == "v2" and not job.get("live"):
+            _run_v2(req_id, job)
             return
         pptx, meta = roadmap.build(job)
         pdf = roadmap.to_pdf(pptx)

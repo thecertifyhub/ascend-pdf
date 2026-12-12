@@ -762,7 +762,7 @@ def build(job):
         roadmap_timing.apply(prs, job["voice"], timed)
         notes.append(f"timed: {len(timed)} slides with narration, {sum(t['ms'] for t in timed) / 60000:.1f} min")
 
-    if drop:
+    if drop and not job.get("keep_slides"):   # keep_slides: the v2 video builder reads every slide by its number
         drop_slides(prs, drop)
     # renumber footers after a drop
     for i, s in enumerate(prs.slides, 1):
