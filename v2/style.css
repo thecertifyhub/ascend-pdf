@@ -197,3 +197,9 @@ svg#net{position:absolute;inset:0;opacity:.8}
 .tierlbl{font-size:24px;font-weight:700;letter-spacing:1.5px;color:var(--g2);text-align:center;text-transform:uppercase}
 .dstat{font-size:96px;font-weight:700;letter-spacing:-3px;color:var(--g);line-height:1}
 .dtext{font-size:29px;color:var(--mut);font-weight:500;line-height:1.3}
+
+/* PDF: the cream page of the earlier roadmap, no animated background */
+body.print{background:#FBFAF6}
+body.print #bg{background:#FBFAF6}
+body.print #bokeh,body.print #net{display:none}
+body.print .card{box-shadow:0 1px 0 rgba(20,40,30,.06),0 12px 30px -18px rgba(20,40,30,.25);border:1px solid #ece6d8}

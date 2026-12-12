@@ -83,7 +83,7 @@ function fitAll(){document.querySelectorAll('.scene').forEach(x=>x.style.display
   document.querySelectorAll('.scene').forEach(x=>x.style.display='none')}
 fitAll();
 // PDF: every element in its final state, scene by scene
-function finalState(i){SC.forEach((sc,k)=>{sc.el.style.display=k===i?'block':'none';sc.el.style.opacity=1;sc.el.style.transform='none'});
+function finalState(i){document.body.classList.add('print');SC.forEach((sc,k)=>{sc.el.style.display=k===i?'block':'none';sc.el.style.opacity=1;sc.el.style.transform='none'});
   const sc=SC[i];sc.els.forEach(o=>{const T=Math.max(...sc.els.map(x=>x.at+x.d))+5;apply(o,T);if(o.ds.out!==undefined){o.e.style.opacity=0}});
   if(sc.cam){const K=sc.cam.k,r=K[K.length-1].slice(1),s2=1920/r[2];sc.cam.e.style.transform=`translate(${-r[0]*s2}px,${-r[1]*s2}px) scale(${s2})`}
   chap(1e9,sc.ch);bg(0)}

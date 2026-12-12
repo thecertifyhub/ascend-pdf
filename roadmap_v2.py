@@ -413,6 +413,8 @@ def build(job, manifest, assets):
         for i in range(3):
             y = 300 + i * 190
             at = tl.word(5, ["technical", "expertise"] if lang == "EN" else ["l'expertise", "technique"], fallback=c0 + 2.5) if i == 0 else tl.click(5, i, c0 + 8 * i)
+            if i == 2:
+                at = tl.word(5, ["recognized"] if lang == "EN" else ["reconnue"], fallback=at, after=at) or at
             els += [E(ICON[sts[i]], 170, y + 30, 110, 110, "pop", at + 0.25, 0.6, "ck"),
                     E(esc(L(D, 5, f"r{i}_req_text", 0)), 320, y + 28, 1060, None, "up", at, 0.6, "ckt fit", "height:60px;white-space:nowrap", min=28),
                     E(esc(" ".join(L(D, 5, f"r{i}_you_text"))), 320, y + 92, 1060, None, "up", at + 0.15, 0.6, "ckb fit", "height:80px", min=18),
@@ -436,9 +438,9 @@ def build(job, manifest, assets):
             txt = (g.get("text") or "").strip()
             sp = re.split(r"(?<=\.)\s+", txt, maxsplit=1)
             today, nxt = (sp[0], sp[1]) if len(sp) == 2 else ("", txt)
-            body = (f'<div class="gn">0{i + 1}</div><div class="gt fit" style="max-height:100px" data-min="28">{esc(g.get("title"))}</div>'
-                    + (f'<div class="lbl">{esc(X["today"])}</div><div class="gx fit" style="max-height:150px" data-min="18">{esc(today)}</div>' if today else "")
-                    + f'<div class="lbl na">{esc(X["next_step"])}</div><div class="gx b fit" style="max-height:150px" data-min="18">{esc(nxt)}</div>')
+            body = (f'<div class="gn">0{i + 1}</div><div class="gt fit" style="height:96px;margin-bottom:14px" data-min="26">{esc(g.get("title"))}</div>'
+                    + f'<div class="lbl">{esc(X["today"]) if today else "&nbsp;"}</div><div class="gx fit" style="height:150px;margin-bottom:14px" data-min="17">{esc(today)}</div>'
+                    + f'<div class="lbl na">{esc(X["next_step"])}</div><div class="gx b fit" style="height:150px" data-min="17">{esc(nxt)}</div>')
             els.append(E(body, 140 + i * 580, 285, 500, 540, "up", c[i], 0.7, "gw", "overflow:hidden"))
         o7 = (c7 - 0.5) if c7 else None
         els += [E(esc(parts[0]), 0, 868, 1920, None, "up", c[3], 0.6, "stmt", out=o7),
@@ -497,6 +499,8 @@ def build(job, manifest, assets):
         lead_idx, dim_idx = ([0, 3], [1, 2, 4]) if not cama else ([0, 1, 3, 4], [2])
         lead_at = tl.word(9, V2[lang]["radar_lead_cue"][cert], fallback=tl.frac(9, 0.45)) if tl.has(9) else st9
         rows_at = [tl.click(10, i + 1, s10 + 4 + 0.6 * i) for i in range(5)]
+        sep_cue = {"EN": ["what", "separate"], "FR": ["ce", "qui", "distingue"]}[lang]
+        sep_at = (tl.word(9, sep_cue, fallback=None, after=lead_at) if tl.has(9) else None) or lead_at + 0.15
         els = [title(X["radar_title"], st9 - 0.6, 125, 74),
                E(f'<svg width="1920" height="1080" style="position:absolute;left:0;top:0">{grid}</svg>', 0, 0, 1920, 1080, "fade", st9 - 0.3, 0.8)]
         lab_xy = [(cx - 150, cy - R - 110, "center", 300), (cx + R * 0.95 + 42, cy - R * 0.31 - 38, "left", 215),
@@ -514,7 +518,7 @@ def build(job, manifest, assets):
         els += [E(esc(t1), 1080, 330, 760, None, "up", st9, 0.6, "lbl", out=s10 - 0.6),
                 E(esc(t1b), 1080, 372, 760, None, "up", st9 + 0.15, 0.6, "tbig fit", "height:140px", min=34, out=s10 - 0.6),
                 E(esc(t2), 1080, 560, 760, None, "up", lead_at, 0.6, "lbl", style="color:#b57a00", out=s10 - 0.6),
-                E(esc(t2b), 1080, 602, 760, None, "up", lead_at + 0.15, 0.6, "tbig fit", "height:140px", min=34, out=s10 - 0.6),
+                E(esc(t2b), 1080, 602, 760, None, "up", sep_at, 0.6, "tbig fit", "height:140px", min=34, out=s10 - 0.6),
                 E(tgt, 0, 0, 1920, 1080, "fade", s10, 0.6),
                 E(esc(X["target"]), cx - 70, cy + R * 0.8 * 0.81 + 12, 140, None, "fade", s10 + 0.2, 0.5, "tlab", "text-align:center"),
                 E(rad, 0, 0, 1920, 1080, "radar", rows_at[0], 0.8, ats=",".join(f"{a:.3f}" for a in rows_at), vals=",".join(map(str, scores)), cx=cx, cy=cy, r=R)]
@@ -620,7 +624,7 @@ def build(job, manifest, assets):
             x = 120 + i * 580
             els += [E(f'<img class="ph2" src="{imgs[i]}">', x, 430, 170, 170, "pop", at, 0.6),
                     E(f'{esc(nm_short)}<br><span style="color:var(--g2);font-size:24px">{esc(nm_cred.strip())}</span>', x + 195, 460, 330, None, "up", at + 0.15, 0.6, "anm2 fit", "height:110px", min=20),
-                    counter(big, x, 630, 520, at + 0.4, 1.0, "abig2 fit", "height:92px;white-space:nowrap"),
+                    counter(big, x, 630 + (84 - (84 if len(big) <= 10 else 46)) * 0.86, 500, at + 0.4, 1.0, "abig2 fit", "font-size:%dpx;white-space:nowrap;height:%dpx" % ((84, 92) if len(big) <= 10 else (46, 52))),
                     E(esc(bl), x, 725, 500, None, "up", at + 0.5, 0.6, "abl2 fit", "height:34px;white-space:nowrap", min=14),
                     E(f"{esc(before)} <b>{esc(after)}</b>", x, 770, 500, None, "up", at + 0.7, 0.6, "ab2 fit", "height:150px", min=18)]
             if i:
