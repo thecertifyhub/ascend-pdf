@@ -48,7 +48,7 @@ const money = (n: number, cur: string, fr: boolean) => fr
 const partnerLabel = (p: string, fr: boolean) => /^marius/i.test(p)
   ? (fr ? "notre représentant pour l'Afrique de l'Ouest" : "our West African representative")
   : (fr ? "notre représentant régional" : "our regional representative");
-const frLabel = (l: string) => l.replace(/^Deposit (\d+) of (\d+)$/, "Dépôt $1 sur $2").replace(/^Installment (\d+) of (\d+)$/, "Versement $1 sur $2");
+const frLabel = (l: string) => l.replace(/^Deposit$/, "Dépôt").replace(/^Deposit (\d+) of (\d+)$/, "Dépôt $1 sur $2").replace(/^Installment (\d+) of (\d+)$/, "Versement $1 sur $2");
 const dateLong = (iso: string, fr: boolean) => new Date(iso + "T12:00:00Z").toLocaleDateString(fr ? "fr-CA" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 async function settings() { const { data } = await sb.from("billing_settings").select("*").eq("id", 1).single(); return data; }
