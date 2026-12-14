@@ -340,7 +340,7 @@
       if (sd && inP(sd, p)) { s.sales += conv(d.total, d.currency); s.salesN++; }
       if (!sd && inP(toTO(d.created_at), p)) { s.pipe += conv(d.total, d.currency); s.pipeN++; if (d.stage === "committed") s.pipeSigned++; }
     });
-    ledger.forEach(function (x) { if (inP(x.date, p)) { s.collected += conv(x.amount, x.currency); if (x.kind === "charge") s.collectedN++;
+    ledger.forEach(function (x) { if (inP(x.date, p)) { s.collected += conv(x.amount, x.currency); if (x.kind === "charge" || x.kind === "partner") s.collectedN++;
       // exact amounts as Stripe holds them (no conversion), and Stripe fees
       s.nat[x.currency] = Math.round(((s.nat[x.currency] || 0) + x.amount) * 100) / 100;
       if (x.fee == null) s.feesKnown = false; else s.fees += conv(x.fee, x.currency); } });
@@ -479,7 +479,7 @@
     }
     function forecastPanel() {
       var got = 0, gotN = 0, gotFee = 0, past = fr.a < t, rate = feeRate();
-      if (past) ledger.forEach(function (x) { if (x.date >= fr.a && x.date <= t && x.date <= fr.b) { got += conv(x.amount, x.currency); gotFee += conv(x.fee || 0, x.currency); if (x.kind === "charge") gotN++; } });
+      if (past) ledger.forEach(function (x) { if (x.date >= fr.a && x.date <= t && x.date <= fr.b) { got += conv(x.amount, x.currency); gotFee += conv(x.fee || 0, x.currency); if (x.kind === "charge" || x.kind === "partner") gotN++; } });
       var netEst = cell("Expected, net (est.)", dmoney(got - gotFee + sched * (1 - rate)), "after Stripe fees, at your average Stripe cost of " + (rate * 100).toFixed(1) + "%" + (past ? " (actual fees on money already in)" : ""), "big net");
       function seg(list) { return '<div class="seg mini">' + list.map(function (x) { return '<button data-a="' + x[0] + '"' + (view.ahead === x[0] ? ' class="on"' : "") + ">" + x[1] + "</button>"; }).join("") + "</div>"; }
       function cell(label, val, sub, cls) { return '<div class="fc-c' + (cls ? " " + cls : "") + '"><div class="l">' + label + '</div><div class="v">' + val + '</div><div class="s">' + sub + "</div></div>"; }
@@ -539,7 +539,7 @@
       (rows || '<tr><td colspan="8" class="empty">No deal in this period.</td></tr>') + "</tbody>" +
       (list.length ? '<tfoot><tr><td colspan="3">' + list.length + " deal(s), in " + view.disp + '</td><td class="num money">' + dmoney(tt) + '</td><td class="num money">' + dmoney(tp) + '</td><td class="num money">' + dmoney(to) + "</td><td colspan=\"2\"></td></tr></tfoot>" : "") +
       "</table></div>" +
-      '<p class="note">Collected, gross: money actually received in Stripe in the period (charges, less refunds), read from Stripe every 30 minutes, days counted in Toronto time; payments made outside Stripe are not counted. Collected, net: gross less the Stripe fees on those payments, what reaches your bank. Net est. in the forecast: scheduled payments less your average Stripe cost over the last 180 days. Pipeline: deals entered in the period that are not yet a sale. Sales: a deal counts on the date it has both a signed agreement and its first payment received in Stripe, at full value (deals entered before the e-signature go-live count as signed once paid). Cash forecast: for the range you pick (rolling ranges start today, calendar ranges are whole months or quarters), money already collected in Stripe in the range plus unpaid payments still scheduled in it, on every deal except the pipeline (no payment and no signature); until a new client pays his first installment (a deposit does not count), the payments up to and including it are flagged as uncertain; upgrades and upsells from clients who have already paid installments in Stripe are not. Overdue: every open deal, counted from today. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
+      '<p class="note">Collected, gross: money actually received in Stripe in the period (charges, less refunds), read from Stripe every 30 minutes, days counted in Toronto time; payments made outside Stripe are not counted, except payments collected by a partner (Marius) and marked received in the deal, which count on the date received with no fee. Collected, net: gross less the Stripe fees on those payments, what reaches your bank. Net est. in the forecast: scheduled payments less your average Stripe cost over the last 180 days. Pipeline: deals entered in the period that are not yet a sale. Sales: a deal counts on the date it has both a signed agreement and its first payment received in Stripe, at full value (deals entered before the e-signature go-live count as signed once paid). Cash forecast: for the range you pick (rolling ranges start today, calendar ranges are whole months or quarters), money already collected in Stripe in the range plus unpaid payments still scheduled in it, on every deal except the pipeline (no payment and no signature); until a new client pays his first installment (a deposit does not count), the payments up to and including it are flagged as uncertain; upgrades and upsells from clients who have already paid installments in Stripe are not. Overdue: every open deal, counted from today. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
 
     var ck = document.getElementById("ck"); if (ck) ck.addEventListener("toggle", function () { view.ckOpen = ck.open; });
     app.querySelectorAll("#presets button").forEach(function (b) { b.onclick = function () { view.preset = b.getAttribute("data-p");
@@ -573,6 +573,8 @@
       else if (r.status === "Waived") st = '<span class="badge b-none">Waived</span>';
       else if (r.failed_at) st = '<span class="badge b-over">Failed</span><div class="err">' + esc(r.last_error || "") + (r.next_attempt_on ? "<br>Retry " + d8(r.next_attempt_on) : "") + "</div>";
       else st = '<span class="badge ' + (late ? "b-over" : "b-pipe") + '">' + (late ? "Overdue" : "Scheduled") + "</span>";
+      // Dec 14, 2026: paid through a partner (mobile money): Christian marks each payment received
+      if (d.partner && r.status === "Pending" && r.id) st += '<div><button class="rbtn ghost pmark" data-row="' + esc(r.id) + '" style="margin-top:6px;padding:4px 10px;font-size:12px">Mark received</button></div>';
       return "<tr" + (late ? ' class="late"' : "") + "><td>" + esc(r.label || (r.kind === "deposit" ? "Deposit" : "Payment " + r.n)) + "</td><td>" + d8(r.due) + '</td><td class="num money">' + (Number(r.credit) > 0
         ? money(Number(r.amount) - Number(r.credit), d.currency) + '<div class="credit-sub">' + money(r.amount, d.currency) + " less " + money(r.credit, d.currency) + " referral credit</div>"
         : money(r.amount, d.currency)) + "</td><td>" + st + "</td></tr>";
@@ -603,22 +605,54 @@
         '<div class="k">System</div><div>' + esc(d.billing) + (d.stripe_sub ? '<div class="sub">' + esc(d.stripe_sub) + "</div>" : "") + "</div>" +
         '<div class="k">Currency</div><div>' + esc(d.currency) + "</div>" +
         '<div class="k">Market</div><div>' + esc(d.market || "-") + (d.tz ? '<div class="sub">From booking time zone ' + esc(d.tz) + "</div>" : "") + "</div>" +
-        '<div class="k">Card on file</div><div>' + (d.card ? esc(d.card) : "None yet: reminders carry a pay link") + "</div>" +
+        (d.partner ? '<div class="k">Paid through</div><div>' + esc(d.partner) + ' (partner, mobile money)<div class="sub">Nothing is charged. Reminders tell the client to pay through the partner; mark each payment received below when the partner sends it.</div></div>'
+                   : '<div class="k">Card on file</div><div>' + (d.card ? esc(d.card) : "None yet: reminders carry a pay link") + "</div>") +
         '<div class="k">Frequency</div><div>' + esc(d.frequency || "-") + "</div>" +
         '<div class="k">Next payment</div><div>' + (d.next_due ? d8(d.next_due) + ", " + money(d.next_amount, d.currency) : "None") + "</div></div></div>" +
       '<div class="sec"><h3>Payment schedule</h3><table class="pay"><thead><tr><th>Payment</th><th>Due</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>' +
-        (rows || '<tr><td colspan="4" class="empty">No payment on record.</td></tr>') + "</tbody></table>" +
+        (rows || '<tr><td colspan="4" class="empty">No payment on record.</td></tr>') + "</tbody></table>" + (d.partner ? '<div id="pmForm"></div>' : "") +
         (d.billing === "v8" && (d.rows || []).some(function (r) { return r.status === "Pending"; }) ? '<button class="rbtn ghost" id="schOpen" style="margin-top:10px">Edit schedule</button><div id="schForm"></div>' : "") + "</div>" +
       '<div class="sec"><h3>Referral credits</h3><div id="refList" class="note" style="margin-top:0">Loading...</div>' +
         '<button class="rbtn ghost" id="refOpen" style="margin-top:10px">Add referral credit</button><div id="refForm"></div></div></div>';
     drawer.querySelector(".x").onclick = close;
     referralSection(d);
     if (document.getElementById("schOpen")) scheduleSection(d);
+    if (d.partner) partnerSection(d);
     drawer.classList.add("on"); scrim.classList.add("on"); drawer.setAttribute("aria-hidden", "false"); drawer.scrollTop = 0;
   }
 
   // ---- referral credit (Dec 7, 2026): credit on the referrer's next payment(s) + thank-you email ----
   var reopenId = null, savedNote = null;
+  // ---- partner payments (Dec 14, 2026): mark a payment received through the partner; the client gets the confirmation email ----
+  function partnerSection(d) {
+    var box = document.getElementById("pmForm");
+    if (savedNote && box) { box.innerHTML = '<div class="rmsg ok">' + esc(savedNote) + "</div>"; savedNote = null; }
+    Array.prototype.forEach.call(drawer.querySelectorAll(".pmark"), function (b) {
+      b.onclick = function () {
+        var rowId = b.getAttribute("data-row"), t = todayISO();
+        box.innerHTML = '<div class="rform"><b>Payment received through ' + esc(d.partner) + '</b><label>Date received</label><input type="date" id="pmDate" value="' + t + '" max="' + t + '">' +
+          '<div class="acts"><button class="rbtn" id="pmCheck">Check</button><button class="rbtn ghost" id="pmCancel">Cancel</button></div><div id="pmMsg"></div></div>';
+        box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        document.getElementById("pmCancel").onclick = function () { box.innerHTML = ""; };
+        var checked = false;
+        document.getElementById("pmCheck").onclick = function () {
+          var btn = this, msg = document.getElementById("pmMsg"), dt = document.getElementById("pmDate").value;
+          btn.disabled = true;
+          rpc("deals_partner_paid", { p_key: key(), p_row: rowId, p_paid_on: dt || null, p_dry: !checked }).then(function (r) {
+            btn.disabled = false;
+            if (!checked) {
+              checked = true; document.getElementById("pmDate").disabled = true; btn.textContent = "Confirm: mark received";
+              msg.innerHTML = '<div class="rmsg warn" style="margin-top:10px">' + esc(r.label || "Payment") + ", " + esc(money(r.amount, r.currency)) + ", received " + esc(d8(r.paid_on)) + " through " + esc(r.partner) +
+                ". " + esc(r.client) + " gets the payment confirmation email (" + (r.language === "FR" ? "in French" : "in English") + ") right after you confirm. Not saved yet.</div>";
+              return;
+            }
+            savedNote = (r.label || "Payment") + " marked received. The confirmation email is on its way to " + r.email + ".";
+            reopenId = d.id; load();
+          }).catch(function (e) { btn.disabled = false; msg.innerHTML = '<div class="rmsg bad" style="margin-top:10px">' + esc(e.message) + "</div>"; });
+        };
+      };
+    });
+  }
   function rpc(name, body) {
     return fetch(SB + "/rest/v1/rpc/" + name, { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j && (j.message || j.hint)) || ("Error " + r.status)); return j; }); });
