@@ -44,6 +44,10 @@ async function stripe(path: string, params?: Record<string, string>, idem?: stri
 const money = (n: number, cur: string, fr: boolean) => fr
   ? Number(n).toLocaleString("fr-CA", { minimumFractionDigits: n % 1 ? 2 : 0 }) + " $" + (cur === "USD" ? " US" : "")
   : "$" + Number(n).toLocaleString("en-CA", { minimumFractionDigits: n % 1 ? 2 : 0 }) + " " + cur;
+// Client-facing name of a partner (Dec 14, 2026): the partner is never named to the client (same rule as public.partner_label)
+const partnerLabel = (p: string, fr: boolean) => /^marius/i.test(p)
+  ? (fr ? "notre représentant pour l'Afrique de l'Ouest" : "our West African representative")
+  : (fr ? "notre représentant régional" : "our regional representative");
 const frLabel = (l: string) => l.replace(/^Deposit (\d+) of (\d+)$/, "Dépôt $1 sur $2").replace(/^Installment (\d+) of (\d+)$/, "Versement $1 sur $2");
 const dateLong = (iso: string, fr: boolean) => new Date(iso + "T12:00:00Z").toLocaleDateString(fr ? "fr-CA" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
@@ -133,10 +137,10 @@ function paidEmail(row: any, receipt: string | null) {
     subject: fr ? "Confirmation de paiement" : "Payment confirmation",
     html: wrap(fr
       ? "<p>Bonjour " + c.first_name + ",</p><p>Nous confirmons la réception de votre paiement de <strong>" + amt + "</strong> (" + lbl + ")"
-        + (row.e.partner_name ? ", effectué auprès de " + row.e.partner_name + ", notre partenaire autorisé" : "") + ".</p>" + btn
+        + (row.e.partner_name ? ", effectué auprès de " + partnerLabel(row.e.partner_name, true) : "") + ".</p>" + btn
         + "<p>Merci de votre confiance.</p>" + sig(true)
       : "<p>Hi " + c.first_name + ",</p><p>We confirm that we have received your payment of <strong>" + amt + "</strong> (" + lbl + ")"
-        + (row.e.partner_name ? ", made through " + row.e.partner_name + ", our authorized partner" : "") + ".</p>" + btn
+        + (row.e.partner_name ? ", made through " + partnerLabel(row.e.partner_name, false) : "") + ".</p>" + btn
         + "<p>Thank you for your trust.</p>" + sig(false)),
   };
 }
