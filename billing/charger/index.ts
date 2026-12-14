@@ -16,6 +16,10 @@
 //                          (billing_settings.record_hook): Zoho invoice + payment.  3) When every row due on or before the
 //                          program start date is paid: program_access_fire (welcome email + portal login), then Make
 //                          "Program access" (billing_settings.access_hook): Thinkific + ClassMarker for the CMRP platform.
+// Partner deals (p3b_engagements.partner_name set, Dec 14, 2026): the client pays through the partner (mobile money);
+//   nothing is charged, no Stripe link or card wording is sent. On the due date Christian gets an alert, and again 7 days
+//   later if still not received. Christian marks the payment received in Deals (deals_partner_paid), which calls
+//   after_paid: confirmation email that names the partner, then program access when due. No Zoho recording (no Stripe charge).
 // A failed charge: payment link emailed to the client at once, alert to Christian, automatic retries on the
 // retry_days after the due date (3 and 7), alert at suspend_after_days (10) if still unpaid.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -47,7 +51,7 @@ async function settings() { const { data } = await sb.from("billing_settings").s
 
 async function loadRow(id: string) {
   const { data } = await sb.from("p3b_installments")
-    .select("*, e:p3b_engagements!inner(id, billing_mode, product, product_name, currency, program_start_date, access_sent_at, status, self_paced, client_id, c:p3b_clients!inner(id, email, first_name, last_name, language, stripe_customer_id, zoho_customer_id))")
+    .select("*, e:p3b_engagements!inner(id, billing_mode, product, product_name, currency, program_start_date, access_sent_at, status, self_paced, client_id, partner_name, c:p3b_clients!inner(id, email, first_name, last_name, language, stripe_customer_id, zoho_customer_id))")
     .eq("id", id).single();
   if (data) {
     // Referral credit (Dec 7, 2026): credit = share of the client's credit on a Pending row, or the credit used on a Paid row.
@@ -128,9 +132,11 @@ function paidEmail(row: any, receipt: string | null) {
   return {
     subject: fr ? "Confirmation de paiement" : "Payment confirmation",
     html: wrap(fr
-      ? "<p>Bonjour " + c.first_name + ",</p><p>Nous confirmons la réception de votre paiement de <strong>" + amt + "</strong> (" + lbl + ").</p>" + btn
+      ? "<p>Bonjour " + c.first_name + ",</p><p>Nous confirmons la réception de votre paiement de <strong>" + amt + "</strong> (" + lbl + ")"
+        + (row.e.partner_name ? ", effectué auprès de " + row.e.partner_name + ", notre partenaire autorisé" : "") + ".</p>" + btn
         + "<p>Merci de votre confiance.</p>" + sig(true)
-      : "<p>Hi " + c.first_name + ",</p><p>We confirm that we have received your payment of <strong>" + amt + "</strong> (" + lbl + ").</p>" + btn
+      : "<p>Hi " + c.first_name + ",</p><p>We confirm that we have received your payment of <strong>" + amt + "</strong> (" + lbl + ")"
+        + (row.e.partner_name ? ", made through " + row.e.partner_name + ", our authorized partner" : "") + ".</p>" + btn
         + "<p>Thank you for your trust.</p>" + sig(false)),
   };
 }
@@ -141,6 +147,15 @@ async function afterPaid(rowId: string, sendEmail = true) {
   if (!row || row.payment_status !== "Paid") return;
   if (!row.recorded_at && !(Number(row.due) > 0)) {
     await sb.from("p3b_installments").update({ recorded_at: new Date().toISOString(), notified_at: row.notified_at ?? new Date().toISOString() }).eq("id", row.id);
+    row.recorded_at = new Date().toISOString();
+  }
+  if (!row.recorded_at && row.e.partner_name) {
+    // Partner payment marked received in Deals: confirmation email (even from the catch-up), no Stripe charge to record.
+    if (!row.notified_at) {
+      const m = paidEmail(row, null);
+      await outbox(row, "billing_paid", row.e.c.email, m.subject, m.html);
+    }
+    await sb.from("p3b_installments").update({ notified_at: row.notified_at ?? new Date().toISOString(), recorded_at: new Date().toISOString() }).eq("id", row.id);
     row.recorded_at = new Date().toISOString();
   }
   if (!row.recorded_at) {
@@ -190,6 +205,18 @@ async function charge(rowId: string, manual = false) {
     await sb.from("p3b_installments").update({ payment_status: "Paid", paid_at: new Date().toISOString(), last_error: null }).eq("id", row.id).eq("payment_status", "Pending");
     await afterPaid(row.id);
     return { row: rowId, result: "paid by referral credit" };
+  }
+  if (row.e.partner_name) {
+    // Paid through a partner: never charged. Alert on the due date, and once more 7 days later if still not received.
+    const late = addDays(row.due_date, 7) <= todayTO();
+    const stage = late ? "partner: still awaited" : "partner: awaiting payment";
+    if (row.last_error !== stage && !(row.last_error === "partner: still awaited" && !late)) {
+      await sb.from("p3b_installments").update({ last_error: stage, last_attempt_at: new Date().toISOString() }).eq("id", row.id);
+      await alert(row, s, late ? "Partner payment still not received" : "Partner payment due today",
+        (late ? "Seven days after the due date, this payment has not been marked received." : "Nothing is charged: this client pays through " + row.e.partner_name + ".")
+        + " Collect it through " + row.e.partner_name + ", then mark it received in Deals (open the deal, Payment schedule, Mark received). The client gets the confirmation email then.");
+    }
+    return { row: rowId, result: "partner (" + row.e.partner_name + ")" };
   }
   let hasCard = !!c.stripe_customer_id;
   if (hasCard) {
@@ -270,7 +297,7 @@ async function dueRows() {
 // the card brand / last 4 onto the engagement for the reminders and the day -21 email.
 async function syncCards() {
   const { data } = await sb.from("p3b_engagements")
-    .select("id, card_last4, c:p3b_clients!inner(id, email, stripe_customer_id)").eq("billing_mode", "rows").eq("status", "active");
+    .select("id, card_last4, c:p3b_clients!inner(id, email, stripe_customer_id)").eq("billing_mode", "rows").eq("status", "active").is("partner_name", null);
   const done: any[] = [];
   for (const e of (data ?? []) as any[]) {
     try {
