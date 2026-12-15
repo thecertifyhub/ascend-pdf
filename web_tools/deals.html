@@ -52,6 +52,27 @@
   .kpi .s { font-size:12.5px; color:var(--body); margin-top:3px; }
   .kpi .s.exact { color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
   .fc-c.net .v { color:#4f8a6e; }
+  /* follow-ups (Dec 15, 2026): intent only, no schedule */
+  .fu { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .fu .hd { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px; }
+  .fu .hd b { font-size:13px; margin-right:10px; } .fu .hd span { font-size:12.5px; color:var(--muted); }
+  .fu table { width:100%; border-collapse:collapse; font-size:13px; }
+  .fu th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); font-weight:600; padding:6px 8px; border-bottom:1px solid var(--line); }
+  .fu td { padding:8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .fu td .sub { font-size:12px; color:var(--muted); margin-top:2px; }
+  .fu .due { color:#b42318; font-weight:600; } .fu .nodate { color:var(--muted); font-style:italic; }
+  .fu .st { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11.5px; font-weight:600; background:var(--green-pale); color:var(--green); white-space:nowrap; }
+  .fu .st.later { background:#f1efe9; color:var(--muted); }
+  .fu .acts { white-space:nowrap; text-align:right; }
+  .fu button.b { border:1.5px solid var(--line); background:#fff; border-radius:7px; padding:4px 9px; font:600 12px 'DM Sans', sans-serif; color:var(--body); cursor:pointer; margin-left:4px; }
+  .fu button.b.pri { background:var(--green); border-color:var(--green); color:#fff; }
+  .fu button.b.warn { border-color:#efc6b3; color:#8a3a14; }
+  .fu .form { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; padding:10px; background:#faf8f3; border:1px solid var(--line); border-radius:8px; margin:6px 0 10px; }
+  .fu .form label { font-size:11px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); font-weight:600; display:block; }
+  .fu .form input, .fu .form select { width:100%; padding:7px 8px; border:1.5px solid var(--line); border-radius:7px; font:inherit; background:#fff; margin-top:3px; }
+  .fu .form .wide { grid-column:1 / -1; } .fu .form .row { grid-column:1 / -1; display:flex; gap:8px; align-items:center; }
+  .fu .msg { font-size:12.5px; color:#b42318; } .fu details { margin-top:8px; font-size:12.5px; color:var(--muted); }
+  .fu .empty2 { color:var(--muted); font-size:13px; padding:6px 0; }
   .ck { border-radius:10px; padding:11px 15px; margin:0 0 14px; font-size:13.5px; border:1px solid var(--line); background:var(--white); }
   .ck-ok { border-color:#b9d6c4; background:#eef6f1; color:var(--green); }
   .ck-off { color:var(--muted); }
@@ -277,6 +298,12 @@
     return out;
   }
   // Money actually received, read from Stripe (stripe_ledger): {date, amount, currency, email, kind}
+  // Follow-ups (Dec 15, 2026): people who promised or are close to committing; intent only (no payment schedule, no email, no charge).
+  // A line closes by itself when its person signs an agreement or pays a deal row (database triggers).
+  var followups = [], fuEdit = null, fuDrop = null, fuMsg = "";
+  var GENERATOR_URL = "https://thecertifyhub.com/ascend-tools/ascend_service_agreement_generator_v8_20261214b.html";  // keep in step with tool_links id 13
+  var FU_STAGES = [["promised", "Promised to pay"], ["approval", "Awaiting employer approval"], ["call", "Follow-up call booked"], ["later", "Later (next year)"]];
+  var FU_PROGRAMS = ["CMRP", "CAMA", "PMP", "P&S | CMMS", "Vibration", "Bundle", "Other"];
   var emailMarket = {};
   function marketOf(x) { return emailMarket[x.email] || (x.currency === "CAD" ? "Canada" : "Africa & international"); }
   // A sale = money actually received in Stripe AND a signed agreement (deals entered before the e-signature go-live count as signed once paid).
@@ -315,8 +342,10 @@
         .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
       // Dec 6, 2026: reconciliation of Stripe money with the deal schedules
       fetch(SB + "/rest/v1/rpc/deals_checks", { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify({ p_key: k }) })
+        .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+      fetch(SB + "/rest/v1/rpc/deals_followups_list", { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify({ p_key: k }) })
         .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
-    ]).then(function (res) { deals = res[0] || [];
+    ]).then(function (res) { deals = res[0] || []; followups = res[4] || [];
       var L = res[2] || {}; ledgerSynced = L.synced || null; ledgerMissing = L.missing || null; checks = res[3];
       ledger = (L.rows || []).map(function (r) { return { date: r[0], amount: Number(r[1]), currency: r[2], email: r[3] || "", kind: r[4], fee: r[5] == null ? null : Number(r[5]) }; });
       emailMarket = {}; deals.forEach(function (d) { if (d.email && d.market) emailMarket[String(d.email).toLowerCase()] = d.market; }); document.getElementById("stamp").textContent = "Updated " + new Date().toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) + (ledgerSynced ? ", Stripe synced " + new Date(ledgerSynced).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }) : ". Stripe not synced yet"); render(); if (reopenId) { var rid = reopenId; reopenId = null; setTimeout(function () { open(rid); }, 50); } })
@@ -443,6 +472,78 @@
     });
   }
 
+  // ---- follow-ups ----
+  function fuRpc(fn, body) {
+    body.p_key = key();
+    return fetch(SB + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.message || ("Error " + r.status)); return j; }); });
+  }
+  function fuReload() { return fuRpc("deals_followups_list", {}).then(function (j) { followups = j || []; render(); }); }
+  function fuStage(k) { var x = FU_STAGES.filter(function (s) { return s[0] === k; })[0]; return x ? x[1] : k; }
+  function fuForm(f) {
+    f = f || { stage: "promised", currency: "CAD" };
+    function opt(list, val) { return list.map(function (x) { var v = Array.isArray(x) ? x[0] : x, l = Array.isArray(x) ? x[1] : x; return '<option value="' + esc(v) + '"' + (val === v ? " selected" : "") + ">" + esc(l) + "</option>"; }).join(""); }
+    var progs = FU_PROGRAMS.slice(); if (f.program && progs.indexOf(f.program) < 0) progs.unshift(f.program);
+    return '<div class="form" id="fuForm" data-id="' + esc(f.id || "") + '">' +
+      '<div><label>Name</label><input id="fu_name" value="' + esc(f.name || "") + '"></div>' +
+      '<div><label>Email</label><input id="fu_email" type="email" value="' + esc(f.email || "") + '"></div>' +
+      '<div><label>Phone</label><input id="fu_phone" value="' + esc(f.phone || "") + '"></div>' +
+      '<div><label>Program</label><select id="fu_program"><option value=""></option>' + opt(progs, f.program || "") + "</select></div>" +
+      '<div><label>Expected amount</label><input id="fu_amount" type="number" min="0" step="1" value="' + esc(f.amount == null ? "" : f.amount) + '"></div>' +
+      '<div><label>Currency</label><select id="fu_currency">' + opt(["CAD", "USD"], f.currency || "CAD") + "</select></div>" +
+      '<div><label>Where it stands</label><select id="fu_stage">' + opt(FU_STAGES, f.stage || "promised") + "</select></div>" +
+      '<div><label>Next action</label><input id="fu_next_action" value="' + esc(f.next_action || "") + '" placeholder="Call, check payment..."></div>' +
+      '<div><label>Next action date</label><input id="fu_next_on" type="date" value="' + esc(f.next_on || "") + '"></div>' +
+      '<div class="wide"><label>Note</label><input id="fu_note" value="' + esc(f.note || "") + '" placeholder="What was promised, by when"></div>' +
+      '<div class="row"><button class="b pri" id="fuSave">Save</button><button class="b" id="fuCancel">Cancel</button>' + (fuMsg ? '<span class="msg">' + esc(fuMsg) + "</span>" : "") + "</div></div>";
+  }
+  function followupsPanel() {
+    var t = todayISO(), open = followups.filter(function (f) { return f.status === "open"; }), closed = followups.filter(function (f) { return f.status !== "open"; });
+    var dueN = open.filter(function (f) { return f.next_on && f.next_on <= t; }).length, tot = 0;
+    open.forEach(function (f) { if (f.amount && f.stage !== "later") tot += conv(f.amount, f.currency); });
+    var rows = open.map(function (f) {
+      if (fuEdit === f.id) return '<tr><td colspan="6">' + fuForm(f) + "</td></tr>";
+      var due = f.next_on && f.next_on <= t;
+      return '<tr><td><b>' + esc(f.name) + '</b><div class="sub">' + esc([f.phone, f.email].filter(Boolean).join(" · ")) + "</div></td>" +
+        "<td>" + esc(f.program || "-") + '<div class="sub">' + (f.amount ? money(f.amount, f.currency, true) : "Amount not set") + "</div></td>" +
+        '<td><span class="st' + (f.stage === "later" ? " later" : "") + '">' + esc(fuStage(f.stage)) + "</span></td>" +
+        "<td>" + (f.next_on ? '<span class="' + (due ? "due" : "") + '">' + d8(f.next_on) + (f.next_on < t ? " (late)" : f.next_on === t ? " (today)" : "") + "</span>" : '<span class="nodate">No date set</span>') +
+          '<div class="sub">' + esc(f.next_action || "") + "</div></td>" +
+        '<td style="max-width:320px">' + esc(f.note || "") + "</td>" +
+        '<td class="acts"><button class="b" data-fu="edit" data-id="' + esc(f.id) + '">Edit</button>' +
+          '<button class="b pri" data-fu="deal" data-id="' + esc(f.id) + '" title="Opens the agreement generator; the client email is copied">Make it a deal</button>' +
+          (fuDrop === f.id ? '<button class="b warn" data-fu="dropok" data-id="' + esc(f.id) + '">Confirm drop</button>' : '<button class="b" data-fu="drop" data-id="' + esc(f.id) + '">Drop</button>') + "</td></tr>";
+    }).join("");
+    var closedList = closed.length ? "<details><summary>Closed in the last 14 days (" + closed.length + ")</summary><ul>" + closed.map(function (f) {
+      return "<li>" + esc(f.name) + ": " + (f.status === "won" ? "signed or paid, now a deal" : "dropped") + " " + d8(toTO(f.closed_at)) + ' <button class="b" data-fu="reopen" data-id="' + esc(f.id) + '">Reopen</button></li>'; }).join("") + "</ul></details>" : "";
+    return '<div class="fu" id="fu"><div class="hd"><div><b>Follow-ups</b><span>' + open.length + " open" + (dueN ? ", " + dueN + " due today or late" : "") +
+      (tot ? ", about " + dmoney(tot) + " expected (later excluded)" : "") + '</span></div><button class="b pri" data-fu="new">Add a follow-up</button></div>' +
+      (fuEdit === "new" ? fuForm(null) : "") +
+      (open.length ? "<table><thead><tr><th>Person</th><th>Program</th><th>Where it stands</th><th>Next action</th><th>Note</th><th></th></tr></thead><tbody>" + rows + "</tbody></table>" : '<div class="empty2">No open follow-up.</div>') +
+      closedList + '<p class="sub" style="font-size:12px;color:var(--muted);margin-top:8px">Intent only: no payment schedule, no email to the person, no charge, not counted in Sales, Pipeline or the forecast. A line closes by itself when the person signs an agreement or pays. Every morning you get one email listing the follow-ups due that day.</p></div>';
+  }
+  function bindFollowups() {
+    var box = document.getElementById("fu"); if (!box) return;
+    box.querySelectorAll("button[data-fu]").forEach(function (b) { b.onclick = function (ev) { ev.preventDefault(); var a = b.getAttribute("data-fu"), id = b.getAttribute("data-id");
+      if (a === "new") { fuEdit = "new"; fuMsg = ""; fuDrop = null; return render(); }
+      if (a === "edit") { fuEdit = id; fuMsg = ""; fuDrop = null; return render(); }
+      if (a === "drop") { fuDrop = id; return render(); }
+      if (a === "dropok") { fuDrop = null; return fuRpc("deals_followup_close", { p_id: id, p_outcome: "lost" }).then(fuReload).catch(function (e) { alert(e.message); }); }
+      if (a === "reopen") { return fuRpc("deals_followup_close", { p_id: id, p_outcome: "open" }).then(fuReload).catch(function (e) { alert(e.message); }); }
+      if (a === "deal") { var f = followups.filter(function (x) { return x.id === id; })[0] || {};
+        try { if (f.email && navigator.clipboard) navigator.clipboard.writeText(f.email); } catch (e) {}
+        window.open(GENERATOR_URL, "_blank"); return; }
+    }; });
+    var save = document.getElementById("fuSave"), cancel = document.getElementById("fuCancel");
+    if (cancel) cancel.onclick = function (ev) { ev.preventDefault(); fuEdit = null; fuMsg = ""; render(); };
+    if (save) save.onclick = function (ev) { ev.preventDefault(); var form = document.getElementById("fuForm"), row = { id: form.getAttribute("data-id") || null };
+      ["name", "email", "phone", "program", "amount", "currency", "stage", "next_action", "next_on", "note"].forEach(function (k) { row[k] = document.getElementById("fu_" + k).value; });
+      if (!row.name.trim()) { fuMsg = "A name is required."; return render(); }
+      save.disabled = true;
+      fuRpc("deals_followup_save", { p_row: row }).then(function () { fuEdit = null; fuMsg = ""; return fuReload(); })
+        .catch(function (e) { fuMsg = e.message; save.disabled = false; var m = document.querySelector("#fuForm .msg"); if (m) m.textContent = e.message; else alert(e.message); }); };
+  }
+
   function render() {
     var p = period(), pp = prevPeriod(p), s = stats(p), sp = pp ? stats(pp) : null;
     var base = inView(p), list = sorted(base.filter(chipOk)), t = todayISO(), in30 = addDays(t, 30);
@@ -530,7 +631,7 @@
           (s.feesKnown ? "What reaches your bank, after " + money(s.fees, view.disp) + " of Stripe fees" : "Stripe fees not read yet") + "</div></div>" +
         '<div class="kpi"><div class="l">Pipeline</div><div class="v">' + dmoney(s.pipe) + '</div><div class="s">' + s.pipeN + " deal(s) not yet a sale" + (s.pipeSigned ? ", " + s.pipeSigned + " signed with no payment yet" : "") + "</div></div>" +
         (overN ? '<div class="kpi warn"><div class="l">Overdue</div><div class="v">' + dmoney(overAmt) + '</div><div class="s">' + overN + " deal(s)</div></div>" : "") +
-      "</div>" + checksPanel() + forecastPanel() + marketsPanel(p) +
+      "</div>" + checksPanel() + forecastPanel() + followupsPanel() + marketsPanel(p) +
       '<div class="chart"><div class="hd"><b>Sales and collected by month, in ' + view.disp + '</b><div class="legend"><span><i style="background:#c9b98f"></i>Sales</span><span><i style="background:#245741"></i>Collected</span></div></div>' + chart(p) + "</div>" +
       '<div class="bar"><input type="search" id="q" placeholder="Search a name, email or program" value="' + esc(view.q) + '">' +
       '<select id="bill"><option value="all">All billing</option>' + bills.map(function (b) { return "<option" + (view.billing === b ? " selected" : "") + ">" + esc(b) + "</option>"; }).join("") + "</select></div>" +
@@ -542,6 +643,7 @@
       '<p class="note">Collected, gross: money actually received in Stripe in the period (charges, less refunds), read from Stripe every 30 minutes, days counted in Toronto time; payments made outside Stripe are not counted, except payments collected by a partner (Marius) and marked received in the deal, which count on the date received with no fee. Collected, net: gross less the Stripe fees on those payments, what reaches your bank. Net est. in the forecast: scheduled payments less your average Stripe cost over the last 180 days. Pipeline: deals entered in the period that are not yet a sale. Sales: a deal counts on the date it has both a signed agreement and its first payment received in Stripe, at full value (deals entered before the e-signature go-live count as signed once paid). Cash forecast: for the range you pick (rolling ranges start today, calendar ranges are whole months or quarters), money already collected in Stripe in the range plus unpaid payments still scheduled in it, on every deal except the pipeline (no payment and no signature); until a new client pays his first installment (a deposit does not count), the payments up to and including it are flagged as uncertain; upgrades and upsells from clients who have already paid installments in Stripe are not. Overdue: every open deal, counted from today. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
 
     var ck = document.getElementById("ck"); if (ck) ck.addEventListener("toggle", function () { view.ckOpen = ck.open; });
+    bindFollowups();
     app.querySelectorAll("#presets button").forEach(function (b) { b.onclick = function () { view.preset = b.getAttribute("data-p");
       if (view.preset === "range" && !view.from) { view.from = todayISO().slice(0, 8) + "01"; view.to = todayISO(); } savePrefs(); render(); }; });
     var f = document.getElementById("from"), tto = document.getElementById("to");
