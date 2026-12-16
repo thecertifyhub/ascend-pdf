@@ -14,7 +14,7 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 const EVENTS = new Set(["open", "play", "25", "50", "75", "90", "100", "pdf", "book_click", "thumb_click"]);   // thumb_click: clicked the locked video on the gate
 const LINK_S = 60 * 60 * 6;   // video and PDF links last 6 hours; the page asks again on every visit
 // Booking gate (Dec 2, 2026): roadmaps delivered from this moment open only once the 15-minute review is booked.
-// Roadmaps delivered before stay open. Call roadmaps (live_call, or a source whose follow-up channel is the call) are not gated.
+// Roadmaps delivered before stay open. Call roadmaps (live_call, or source = call) are not gated.
 const GATE_FROM = Date.parse("2026-12-02T16:05:00Z");
 
 // the lead's booked call (not cancelled): the next upcoming one, else the latest.
@@ -108,9 +108,8 @@ Deno.serve(async (r) => {
     const q = await byToken(u.searchParams.get("t") ?? "");
     if (!q) return json({ error: "not_found" }, 404);
     const lang = q.language === "FR" ? "FR" : "EN";
-    // Dec 15, 2026: call roadmaps (made because a call is booked) are never gated
-    const { data: src } = await sb.from("roadmap_sources").select("followup_channel").eq("code", q.source ?? "").maybeSingle();
-    const gatable = !q.live_call && src?.followup_channel !== "call" && q.sent_at && Date.parse(q.sent_at) >= GATE_FROM;
+    // Dec 16, 2026: only the live roadmap call source (src=call) is never gated. followup_channel='call' means Simone phones the lead.
+    const gatable = !q.live_call && q.source !== "call" && q.sent_at && Date.parse(q.sent_at) >= GATE_FROM;
     const rv = gatable ? await review(q.email) : null;
     const booked = gatable ? !!rv : true;
     if (u.searchParams.get("check")) return json({ booked });   // the gated page polls this until the booking lands
