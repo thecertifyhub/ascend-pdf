@@ -4,7 +4,8 @@
 //   2. client emails that contradict the records, last 24 hours   (database + Stripe for save-card emails)
 //   3. live tool files that differ from the latest version in the repo
 //   4. watch list: builds past their expected first real run, not confirmed (database: build_watch)
-// Call: POST with header x-engine-secret (pr_settings.engine_secret). Returns { count, rows, html }.
+// Call: POST with header x-engine-secret (pr_settings.engine_secret). Returns { count, rows, html } and saves it in system_check_runs.
+// Runs at 8:50 AM Toronto (cron system-check -> system_check_kick()).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -108,5 +109,8 @@ Deno.serve(async (req) => {
   await run("Live tool files", liveFilesCheck);
   const order = ["Failed job", "Email vs records", "Live tool", "Watch list", "System check"];
   rows.sort((a, b) => order.indexOf(a.section) - order.indexOf(b.section));
-  return json({ count: rows.length, rows, html: render(rows) });
+  const html = render(rows);
+  // saved for the 9 AM BILLING CHECK email (Make reads the latest run)
+  await sb.from("system_check_runs").insert({ count: rows.length, html, rows });
+  return json({ count: rows.length, rows, html });
 });
