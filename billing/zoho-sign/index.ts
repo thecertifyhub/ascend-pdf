@@ -48,6 +48,24 @@ async function cardOnStripe(cus: string | null) {
   return pm.card as { brand: string; last4: string };
 }
 
+async function linkCustomer(engagementId: string): Promise<string | null> {
+  const { data: e } = await sb.from("p3b_engagements").select("client_id, c:p3b_clients!inner(id, email, stripe_customer_id)").eq("id", engagementId).single();
+  const c: any = (e as any)?.c;
+  if (!c) return null;
+  if (c.stripe_customer_id) return c.stripe_customer_id;
+  const email = String(c.email ?? "").trim().toLowerCase();
+  if (!email) return null;
+  const r = await stripe("customers/search?query=" + encodeURIComponent("email:'" + email.replace(/'/g, "\\'") + "'") + "&limit=10");
+  for (const cu of (r.data ?? []).sort((a: any, b: any) => b.created - a.created)) {
+    const pm = await stripe("payment_methods?type=card&limit=1&customer=" + cu.id);
+    if (pm.data?.length) {
+      await sb.from("p3b_clients").update({ stripe_customer_id: cu.id }).eq("id", c.id);
+      return cu.id;
+    }
+  }
+  return null;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return ok("zoho-sign webhook");   // Zoho's "Test URL" reachability check
   const raw = await req.text();
@@ -63,7 +81,10 @@ Deno.serve(async (req) => {
       p_email: n.performed_by_email ?? "", p_request_id: String(r.request_id ?? ""), p_request_name: r.request_name ?? "", p_op: op });
     if (error) throw new Error(error.message);
     if (!res?.engagement_id || res.card_on_file) return ok(res?.status ?? "done");
-    const card = await cardOnStripe(res.stripe_customer_id ?? null).catch(() => null);
+    // Dec 16, 2026: a deposit paid today is not linked to the client until the 10 AM charger run, so a client
+    // without a Stripe customer is looked up by email here (newest customer with a saved card) before asking for a card.
+    const cus = res.stripe_customer_id ?? await linkCustomer(res.engagement_id).catch(() => null);
+    const card = await cardOnStripe(cus).catch(() => null);
     if (card) {
       await sb.from("p3b_engagements").update({ card_brand: card.brand, card_last4: card.last4 }).eq("id", res.engagement_id);
       await sb.from("agreement_sign_events").insert({ operation_type: op, performed_by_email: n.performed_by_email, request_id: String(r.request_id ?? ""),
