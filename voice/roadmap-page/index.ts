@@ -14,17 +14,24 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 const EVENTS = new Set(["open", "play", "25", "50", "75", "90", "100", "pdf", "book_click", "thumb_click"]);   // thumb_click: clicked the locked video on the gate
 const LINK_S = 60 * 60 * 6;   // video and PDF links last 6 hours; the page asks again on every visit
 // Booking gate (Dec 2, 2026): roadmaps delivered from this moment open only once the 15-minute review is booked.
-// Roadmaps delivered before stay open. Call roadmaps (live_call) are not gated.
+// Roadmaps delivered before stay open. Call roadmaps (live_call, or a source whose follow-up channel is the call) are not gated.
 const GATE_FROM = Date.parse("2026-12-02T16:05:00Z");
 
-// the lead's review booking (not cancelled): the next upcoming one, else the latest
+// the lead's booked call (not cancelled): the next upcoming one, else the latest.
+// Dec 15, 2026: any booked call unlocks the roadmap, whatever the call: the 15-minute review (debrief_bookings)
+// or any other call booked in Zoho Bookings (booking_reminders, e.g. the 20-minute roadmap call).
 async function review(email: string) {
-  const { data } = await sb.from("debrief_bookings").select("start_at,status")
-    .eq("email", String(email ?? "").trim().toLowerCase()).neq("status", "cancelled").order("start_at", { ascending: false }).limit(5);
-  if (!data?.length) return null;
+  const em = String(email ?? "").trim().toLowerCase();
+  const [{ data: d1 }, { data: d2 }] = await Promise.all([
+    sb.from("debrief_bookings").select("start_at,status").eq("email", em).neq("status", "cancelled").order("start_at", { ascending: false }).limit(5),
+    sb.from("booking_reminders").select("meeting_start_time,is_cancelled").ilike("customer_email", em.replace(/[\\%_]/g, "\\$&"))
+      .or("is_cancelled.is.null,is_cancelled.eq.false").not("meeting_start_time", "is", null).order("meeting_start_time", { ascending: false }).limit(5),
+  ]);
+  const data = [...(d1 ?? []).map((b: any) => ({ start_at: b.start_at })), ...(d2 ?? []).map((b: any) => ({ start_at: b.meeting_start_time }))];
+  if (!data.length) return null;
   const now = Date.now();
   const up = data.filter((b: any) => Date.parse(b.start_at) >= now - 30 * 60 * 1000).sort((a: any, b: any) => Date.parse(a.start_at) - Date.parse(b.start_at));
-  return up[0] ?? data[0];
+  return up[0] ?? data.sort((a: any, b: any) => Date.parse(b.start_at) - Date.parse(a.start_at))[0];
 }
 
 // phone for the calendar form: +country code needed (Zoho picks the flag from it). Unclear local numbers are left out.
@@ -41,7 +48,7 @@ const starsOf = (o: any) => { const m = String(o?.conclusion ?? "").match(/\((\d
 async function byToken(t: string) {
   if (!/^[A-Za-z0-9-]{20,64}$/.test(t ?? "")) return null;
   const { data } = await sb.from("roadmap_requests")
-    .select("id,first_name,last_name,email,phone,language,status,video_path,target_role,sent_at,live_call").eq("token", t).maybeSingle();
+    .select("id,first_name,last_name,email,phone,language,status,video_path,target_role,sent_at,live_call,source").eq("token", t).maybeSingle();
   if (!data || !["video_ready", "sent"].includes(data.status) || !data.video_path) return null;
   return data;
 }
@@ -101,7 +108,9 @@ Deno.serve(async (r) => {
     const q = await byToken(u.searchParams.get("t") ?? "");
     if (!q) return json({ error: "not_found" }, 404);
     const lang = q.language === "FR" ? "FR" : "EN";
-    const gatable = !q.live_call && q.sent_at && Date.parse(q.sent_at) >= GATE_FROM;
+    // Dec 15, 2026: call roadmaps (made because a call is booked) are never gated
+    const { data: src } = await sb.from("roadmap_sources").select("followup_channel").eq("code", q.source ?? "").maybeSingle();
+    const gatable = !q.live_call && src?.followup_channel !== "call" && q.sent_at && Date.parse(q.sent_at) >= GATE_FROM;
     const rv = gatable ? await review(q.email) : null;
     const booked = gatable ? !!rv : true;
     if (u.searchParams.get("check")) return json({ booked });   // the gated page polls this until the booking lands
