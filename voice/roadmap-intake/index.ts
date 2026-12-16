@@ -95,6 +95,44 @@ async function contact(text: string) {
   return out;
 }
 
+/** Call roadmaps only (Dec 16, 2026): current industry, current province or state, and the most logical target role,
+ *  read from the whole resume (or the LinkedIn profile saved as PDF), so Simone does not have to work them out. */
+async function callFields(text: string, lang: string) {
+  const out = { target_industry: "", target_location: "", target_family: "", target_title: "" };
+  const key = Deno.env.get("ANTHROPIC_API_KEY");
+  if (!key || text.length < 50) return out;
+  const fr = lang === "FR";
+  const system = "You read a maintenance and reliability professional's resume (or LinkedIn profile) and return only JSON: "
+    + "{\"industry\":\"\",\"location\":\"\",\"target_family\":\"\",\"target_title\":\"\"}. "
+    + "industry: the industry of their current or most recent job, in 1 to 3 words" + (fr ? " in French (Mines, Pétrole et gaz, Fabrication pharmaceutique)" : " (Mining, Oil and gas, Pharmaceutical manufacturing)") + ". "
+    + "location: where they live and work now. Canada: the province only, full name" + (fr ? " in French (Colombie-Britannique, Ontario, Québec)" : " (British Columbia, Ontario, Quebec)") + ". "
+    + "United States: the state then USA (Texas, USA). Elsewhere: city then country. "
+    + "target_family: the most logical next role for this person, one step up or along their path from the current role and experience, "
+    + "exactly one of: specialist (maintenance specialist), supervisor (maintenance supervisor), planner (maintenance planner), "
+    + "reliability_engineer (reliability engineer), manager (maintenance manager), asset_management (asset management specialist). "
+    + "Use other only when none fits, and then give target_title (a short job title" + (fr ? " in French" : "") + "). Empty string when unknown. No other text.";
+  for (const model of ["claude-haiku-5-5", "claude-sonnet-5-5"]) {
+    try {
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({ model, max_tokens: 2000, system, messages: [{ role: "user", content: text.slice(0, 9000) }] }),
+      });
+      const j = await r.json();
+      if (!r.ok) continue;
+      const m = (j?.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("").match(/\{[\s\S]*\}/);
+      if (m) {
+        const c = JSON.parse(m[0]);
+        out.target_industry = clean(c.industry, 80); out.target_location = clean(c.location, 120);
+        const fam = String(c.target_family ?? "").trim();
+        if (FAMILIES.includes(fam)) out.target_family = fam;
+        else if (fam === "other" && clean(c.target_title, 120)) { out.target_family = "other"; out.target_title = clean(c.target_title, 120); }
+      }
+      break;
+    } catch (_) { /* pre-fill is a convenience: Simone can still type the fields */ }
+  }
+  return out;
+}
+
 Deno.serve(async (r) => {
   if (r.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (r.method !== "POST") return json({ error: "method" }, 405);
@@ -113,7 +151,12 @@ Deno.serve(async (r) => {
 
   if (b.action === "read") {
     if (!UPLOAD.test(b.upload_id ?? "")) return json({ error: "upload" }, 400);
-    try { return json(await contact(await textOf(b.upload_id))); }
+    try {
+      const text = await textOf(b.upload_id);
+      const out: any = await contact(text);
+      if (String(b.src ?? "").toLowerCase() === "call") Object.assign(out, await callFields(text, b.lang === "FR" ? "FR" : "EN"));   // Dec 16, 2026
+      return json(out);
+    }
     catch (_) { return json({ first_name: "", last_name: "", email: "", phone: "" }); }
   }
 

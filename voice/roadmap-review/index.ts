@@ -224,7 +224,30 @@ Deno.serve(async (r) => {
     return json({ message: clean ? `Approved. Clean streak ${streak} of 20.` : "Approved. Corrections logged; clean streak reset." });
   }
 
-  if (a === "regenerate") {
+  // Dec 16, 2026, call roadmaps only: open the lead's resume (or LinkedIn PDF) and change the target, then regenerate
+  if (a === "resume") {
+    if (req.resume_path) {
+      const { data: su } = await sb.storage.from("roadmap-resumes").createSignedUrl(req.resume_path, 60 * 10);
+      if (su?.signedUrl) return json({ url: su.signedUrl });
+    }
+    if (req.resume_text) return json({ text: req.resume_text });
+    return json({ error: "No resume stored for this request." }, 404);
+  }
+  if (a === "retarget") {
+    if (req.source !== "call") return json({ error: "Only call roadmaps can be changed here." }, 400);
+    const FAM = ["specialist", "supervisor", "planner", "reliability_engineer", "manager", "asset_management", "other"];
+    const fam = String(body.target_family || "");
+    const title = String(body.target_title || "").trim().slice(0, 120);
+    const ind = String(body.target_industry || "").trim().slice(0, 80);
+    const loc = String(body.target_location || "").trim().slice(0, 120);
+    if (!FAM.includes(fam)) return json({ error: "Pick a target role." }, 400);
+    if (fam === "other" && !title) return json({ error: "Type the target job title." }, 400);
+    if (!ind || !loc) return json({ error: "Industry and location are required." }, 400);
+    await sb.from("roadmap_requests").update({ target_role: fam, target_family: fam === "other" ? null : fam, target_title: fam === "other" ? title : null,
+      target_industry: ind, target_location: loc, updated_at: now() }).eq("id", id);
+  }
+
+  if (a === "regenerate" || a === "retarget") {
     await logEdits();
     const note = String(body.note || "").trim();
     const newNote = note ? [req.note, "Reviewer instruction: " + note].filter(Boolean).join("\n") : req.note;

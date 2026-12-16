@@ -122,6 +122,41 @@ export const APP_JS = String.raw`/* Ascend roadmap review page. Loaded by the sh
     } catch (e) { box.textContent = e.message; if (/sign in|auth|admin/i.test(e.message)) loginView(e.message); }
   }
 
+  // Dec 16, 2026, call roadmaps only: open the resume (or the LinkedIn PDF) and change the target role, industry and location, then regenerate.
+  function callCard(req) {
+    var FAMS = [["specialist", "Maintenance specialist"], ["supervisor", "Maintenance supervisor"], ["planner", "Maintenance planner"],
+      ["reliability_engineer", "Reliability engineer"], ["manager", "Maintenance manager"], ["asset_management", "Asset management specialist"], ["other", "Other (type the title)"]];
+    var fam = el("select", {}, FAMS.map(function (f) { return el("option", { value: f[0], text: f[1] }); }));
+    fam.value = req.target_family || (req.target_role === "other" || req.target_title ? "other" : "");
+    var title = el("input", { type: "text", value: req.target_title || "", placeholder: "Target job title" });
+    var ind = el("input", { type: "text", value: req.target_industry || "", placeholder: "Industry" });
+    var loc = el("input", { type: "text", value: req.target_location || "", placeholder: "Province, state or country" });
+    var note = el("div", { class: "msg" });
+    function showTitle() { title.style.display = fam.value === "other" ? "" : "none"; }
+    fam.addEventListener("change", showTitle); showTitle();
+    var lbl = function (t) { return el("div", { style: "font-size:12px;color:#666;margin:8px 0 2px", text: t }); };
+    var openBtn = el("button", { text: "Open resume", onclick: async function () {
+      note.textContent = "Opening...";
+      try {
+        var r = await api("resume", { id: req.id });
+        if (r.url) { window.open(r.url, "_blank"); note.textContent = ""; }
+        else if (r.text) { var w = window.open("", "_blank"); if (w) { w.document.title = "Resume"; var pre = w.document.createElement("pre"); pre.style.cssText = "white-space:pre-wrap;font:14px/1.5 Arial;max-width:800px;margin:24px auto"; pre.textContent = r.text; w.document.body.appendChild(pre); } note.textContent = ""; }
+      } catch (e) { note.textContent = e.message; }
+    } });
+    var goBtn = el("button", { text: "Save and regenerate", onclick: async function () {
+      if (!confirm("Save these details and regenerate the roadmap? Edits made to the current draft are replaced.")) return;
+      goBtn.disabled = true; note.textContent = "Saving...";
+      try {
+        var r = await api("retarget", { id: req.id, target_family: fam.value, target_title: title.value, target_industry: ind.value, target_location: loc.value });
+        note.textContent = r.message || "Regenerating."; setTimeout(listView, 1500);
+      } catch (e) { note.textContent = e.message; goBtn.disabled = false; }
+    } });
+    return el("div", { class: "card" }, [el("h3", { text: "Call roadmap: lead details" }),
+      el("div", { style: "font-size:13px;color:#555;margin-bottom:6px", text: "Filled from the resume or LinkedIn profile. Change them and regenerate if they are wrong." }),
+      openBtn, lbl("Target role"), fam, title, lbl("Industry"), ind, lbl("Location"), loc,
+      el("div", { style: "height:10px" }), goBtn, note]);
+  }
+
   // Video and delivery: deck downloads, upload of the exported MP4, the lead's personal page link.
   function deliveryCard(req) {
     var card = el("div", { class: "card" }, [el("h3", { text: "Video and delivery" })]);
@@ -274,6 +309,7 @@ export const APP_JS = String.raw`/* Ascend roadmap review page. Loaded by the sh
     wrap.appendChild(el("div", { class: "top" }, [el("h1", { text: req.first_name + " " + req.last_name }), el("div", {}, [el("span", { class: "pill", text: req.language }), el("span", { class: "pill", text: req.source }), el("span", { class: "pill" + (doc.program === "CAMA" ? " amber" : ""), text: doc.program === "CAMA" ? "CAMA roadmap" : "CMRP roadmap" }), el("span", { class: "pill", text: req.status })])]));
     if (req.error) wrap.appendChild(el("div", { class: "card" }, [el("span", { class: "pill red", text: "error" }), " " + req.error]));
     if (["ready_to_export", "video_ready", "sent"].indexOf(req.status) >= 0) wrap.appendChild(deliveryCard(req));
+    if (req.source === "call") wrap.appendChild(callCard(req));
 
     wrap.appendChild(el("div", { class: "steps" }, [
       el("div", { html: "<b>1. Decide</b><br>Read the profile summary. Not a fit? Click Not a fit." }),

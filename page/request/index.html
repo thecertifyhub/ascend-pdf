@@ -268,6 +268,7 @@
     : ((navigator.language || "").toLowerCase().indexOf("fr") === 0 ? "FR" : "EN");
   var upload = null, fileName = "", reading = false, sent = false;
   var isAd = /^(gads|google_us)$/.test((qs.get("src") || "").toLowerCase());
+  var isCall = (qs.get("src") || "").toLowerCase() === "call";
   if (isAd) {
     ["EN", "FR"].forEach(function (k) { for (var f in AD[k]) T[k][f] = AD[k][f]; });
     var ul = document.createElement("ul"); ul.id = "gets"; ul.className = "gets";
@@ -329,10 +330,19 @@
         return fetch(s.signed_url, { method: "PUT", headers: { "Content-Type": type, "x-upsert": "true" }, body: file })
           .then(function (u) { if (!u.ok) throw new Error("put " + u.status); return s.upload_id; });
       })
-      .then(function (id) { upload = id; return post({ action: "read", upload_id: id }); })
+      .then(function (id) { upload = id; return post({ action: "read", upload_id: id, src: isCall ? "call" : "", lang: L }); })
       .then(function (c) {
         fillIfEmpty("first_name", c.first_name); fillIfEmpty("last_name", c.last_name);
         fillIfEmpty("email", c.email); fillIfEmpty("phone", c.phone);
+        // Dec 16, 2026: call roadmaps (src=call) also get the current industry, province and the most logical target role
+        if (isCall) {
+          fillIfEmpty("target_industry", c.target_industry); fillIfEmpty("target_location", c.target_location);
+          if (c.target_family && !$("target_family").value) {
+            $("target_family").value = c.target_family;
+            if (c.target_family === "other") fillIfEmpty("target_title", c.target_title);
+            paint();
+          }
+        }
         reading = false; dropState(); track("roadmap_resume_uploaded");
         if (!document.querySelector(".bad")) $("formerr").hidden = true;
       })
