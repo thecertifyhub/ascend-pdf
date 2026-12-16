@@ -662,7 +662,8 @@ def build(job):
     SUB = T["live"]["sub"] if job.get("live") else T["sub"]
     long_title = len(T["invest_title"].format(role=role_in)) > 52   # longer titles wrap onto the price tags
     set_lines(s15["title"], T["invest_title_short"] if long_title else T["invest_title"].format(role=role_in))
-    two = bool(job.get("live")) or cama
+    # Dec 16, 2026: call roadmaps (source call, video before the call) also drop self-paced, like the live page
+    two = bool(job.get("live")) or bool(job.get("call")) or cama
     if two:
         # Call roadmaps (Dec 1, 2026; Africa included Dec 4): no self-paced on the call; guided and two certifications, centred.
         LT = T["live"]
@@ -707,6 +708,10 @@ def build(job):
     # green band: [payback headline (gold)], discount line highlighted (bold, white), then the small print
     band = (T["af"]["roi_band"] if pb else T["af"]["pay_band"]) if af else (T["roi_band"] if pb else T["pay_band"])
     lines = [x.format(cur=cur, disc=money(disc)) for x in band]
+    if job.get("call") and not job.get("live"):
+        # Dec 16, 2026: call roadmaps: the discount is offered during the call, not a 15-minute debrief
+        lines[0] = (lines[0].replace("during your 15-minute roadmap debrief", "during our call")
+                    .replace("pendant votre débriefing de 15 minutes", "pendant notre appel"))
     live = None
     if job.get("live"):
         # Live-call roadmap (Dec 1, 2026): the deposit terms Christian presents on the call replace the debrief line.

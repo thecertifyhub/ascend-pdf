@@ -176,7 +176,11 @@ export function plan(doc: any, req?: any) {
 
 /** Personalized slides (1 to 6 and 10), texts with click markers. */
 export function personalTexts(doc: any, req: any, T0: Templates, lang: Lang): SlideText[] {
-  const cama = isCama(doc, req), T = cama ? camaT(T0) : T0;
+  const cama = isCama(doc, req);
+  // Dec 16, 2026: call roadmaps (source call) present two options on slide 15 (no self-paced), like the live page.
+  // s15_call cues: [[2]] guided card, [[3]] two certifications card, [[4]] price band (v2 reveals 2 cards on clicks 1 and 2).
+  const call = !cama && req?.source === "call" && !!T0.s15_call;
+  const T = cama ? camaT(T0) : call ? { ...T0, s15: T0.s15_call, s15_af: T0.s15_call } : T0;
   const PIL = cama ? PILLARS_CAMA : PILLARS, PIL_DE_FR = cama ? PILLARS_DE_FR_CAMA : PILLARS_DE_FR, GT = cama ? GAP_TITLES_CAMA : GAP_TITLES;
   const sv = doc.script_vars ?? {}, td = doc.today ?? {}, tg = doc.target ?? {}, m = doc.market ?? {};
   const fam = m.stated_family ?? tg.target_family ?? "specialist", wfam = m.wage_family ?? fam;
@@ -342,6 +346,8 @@ export function personalTexts(doc: any, req: any, T0: Templates, lang: Lang): Sl
     const text = end < 0 ? `${base} ${roi}` : `${base.slice(0, end + 1)} ${roi}${base.slice(end + 1)}`;
     out.push({ slide: 15, text: fill(text, {}) });
   }
+  // call roadmaps without a payback line: slide 15 is still their own clip (the standard clip names self-paced)
+  if (call && !out.some((x) => x.slide === 15)) out.push({ slide: 15, text: fill(T.s15, {}) });
   return out;
 }
 
