@@ -329,8 +329,10 @@ function buildSchedule(){
       count=Math.max(0,parseInt($('instCount').value,10)||0), freq=$('freq').value, eff=$('effDate').value||today();
   rows=[];
   if(dep>0){ for(var i=0;i<parts;i++) rows.push({kind:'deposit', due:addDays(eff,14*i), amount:0, paid:false, qc:null, locked:false}); }
-  var f=firstInstDate();
-  for(var k=0;k<count;k++) rows.push({kind:'installment', due:f?step(f,freq,k):'', amount:0, paid:false, qc:null, locked:false});
+  var f=firstInstDate(), s=firstStart(), single=(dealType()!=='dfy' && selectedPrograms().length<2 && !!s);
+  // Dec 16, 2026: single programs: installment 1 three days before the start, then installment 2 one period after
+  // the start (biweekly: start + 14 days), and every period after that. Bundles and DFY keep their own rule.
+  for(var k=0;k<count;k++) rows.push({kind:'installment', due:f?(single&&k>=1?step(s,freq,k):step(f,freq,k)):'', amount:0, paid:false, qc:null, locked:false});
   resplit(); relabel(); renderRows();
 }
 function relabel(){
