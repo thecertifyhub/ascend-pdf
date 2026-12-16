@@ -30,7 +30,7 @@ export const APP_JS = String.raw`/* Ascend roadmap review page. Loaded by the sh
     "button{font:inherit;border-radius:8px;border:1px solid var(--green);background:#fff;color:var(--green);padding:8px 14px;cursor:pointer}button.primary{background:var(--amber);border-color:var(--amber);color:#1d2321;font-weight:600}button.danger{border-color:var(--red);color:var(--red)}button:disabled{opacity:.5;cursor:default}",
     "input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#fff;width:100%}textarea{min-height:64px;resize:vertical}",
     ".grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:760px){.grid2{grid-template-columns:1fr}}",
-    ".pill{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;background:var(--green-pale);color:var(--green);margin:2px 4px 2px 0}.pill.red{background:#fbebeb;color:var(--red)}.pill.amber{background:#f9eeda;color:#8a5a00}",
+    ".pill{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;background:var(--green-pale);color:var(--green);margin:2px 4px 2px 0}.pill.red{background:#fbebeb;color:var(--red)}.pill.amber{background:#f9eeda;color:#8a5a00}.pill.green{background:var(--green);color:#fff}.pill.grey{background:#eee;color:#777}",
     ".ev{font-size:13px;color:var(--mute);margin-top:4px}.lbl{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin:8px 0 3px}",
     ".score{width:70px;display:inline-block}.band-green{color:var(--green)}.band-yellow{color:#8a5a00}.band-red{color:var(--red)}",
     ".bar{position:sticky;bottom:0;background:var(--cream);border-top:1px solid var(--line);padding:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}",
@@ -99,13 +99,24 @@ export const APP_JS = String.raw`/* Ascend roadmap review page. Loaded by the sh
       if (j.settings) wrap.insertBefore(el("div", { class: "msg", text: "Review mode: " + j.settings.review_mode + " | clean streak: " + j.settings.clean_streak + " of 20" }), box);
       if (!j.items.length) { box.textContent = "Nothing here."; return; }
       wrap.insertBefore(el("div", { class: "count", text: j.items.length + " roadmap" + (j.items.length > 1 ? "s" : "") + ", newest first. Click a row to review it." }), box);
-      var t = el("table", {}, [el("tr", {}, ["Lead", "Lang", "Source", "Target", "Status", "Flags", "Received"].map(function (h) { return el("th", { text: h }); }))]);
+      // Dec 16, 2026: on the sent list, no flags column; region, page opens and how much of the video was watched instead
+      var sentList = filter.value === "sent";
+      var heads = sentList ? ["Lead", "Lang", "Region", "Source", "Target", "Status", "Page opens", "Video watched", "Received"]
+                           : ["Lead", "Lang", "Source", "Target", "Status", "Flags", "Received"];
+      var t = el("table", {}, [el("tr", {}, heads.map(function (h) { return el("th", { text: h }); }))]);
       j.items.forEach(function (it) {
         var fl = el("td", {}, [it.red ? el("span", { class: "pill red", text: it.red + " red" }) : null, it.flags ? el("span", { class: "pill amber", text: it.flags + " to check" }) : null]);
-        t.appendChild(el("tr", { class: "row", onclick: function () { detailView(it.id); } }, [
-          el("td", { text: it.first_name + " " + it.last_name }), el("td", { text: it.language }), el("td", { text: it.source }),
-          el("td", { text: it.target_title || it.target_family || "" }), el("td", { class: "st" }, [el("span", { class: "pill" + (it.status === "error" ? " red" : ""), text: it.status.replace(/_/g, " ") })]), fl,
-          el("td", { text: new Date(it.created_at).toLocaleString() })]));
+        var opens = el("td", { text: it.opens ? String(it.opens) + (it.gate_opens ? " (" + it.gate_opens + " locked)" : "") : "0",
+          title: it.last_open ? "Last opened " + new Date(it.last_open).toLocaleString() + (it.gate_opens ? ". Locked = opened before booking a call (video hidden)." : "") : "Never opened" });
+        var pct = it.max_pct ? it.max_pct + "%" : (it.played ? "under 25%" : "0%");
+        var watched = el("td", {}, [el("span", { class: "pill" + (it.max_pct >= 75 ? " green" : (!it.max_pct && !it.played ? " grey" : "")), text: pct })]);
+        var cells = [el("td", { text: it.first_name + " " + it.last_name }), el("td", { text: it.language })];
+        if (sentList) cells.push(el("td", { text: it.region || "" }));
+        cells.push(el("td", { text: it.source }), el("td", { text: it.target_title || it.target_family || "" }),
+          el("td", { class: "st" }, [el("span", { class: "pill" + (it.status === "error" ? " red" : ""), text: it.status.replace(/_/g, " ") })]));
+        if (sentList) cells.push(opens, watched); else cells.push(fl);
+        cells.push(el("td", { text: new Date(it.created_at).toLocaleString() }));
+        t.appendChild(el("tr", { class: "row", onclick: function () { detailView(it.id); } }, cells));
       });
       box.appendChild(t);
     } catch (e) { box.textContent = e.message; if (/sign in|auth|admin/i.test(e.message)) loginView(e.message); }

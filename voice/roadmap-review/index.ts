@@ -63,17 +63,22 @@ Deno.serve(async (r) => {
   const a = body.action;
 
   if (a === "list") {
-    let q = sb.from("roadmap_requests").select("id,first_name,last_name,language,source,status,target_family,target_title,created_at").order("created_at", { ascending: false }).limit(200);
+    let q = sb.from("roadmap_requests").select("id,first_name,last_name,language,region,source,status,target_family,target_title,created_at,sent_at").order("created_at", { ascending: false }).limit(200);
     if (body.status && body.status !== "all") q = q.eq("status", body.status);
     const { data: items, error } = await q;
     if (error) return json({ error: error.message }, 500);
     const ids = (items || []).map((i: any) => i.id);
     const { data: drafts } = ids.length ? await sb.from("roadmap_drafts").select("request_id,flags").in("request_id", ids) : { data: [] };
     const fm = new Map((drafts || []).map((d: any) => [d.request_id, d.flags || []]));
+    // Dec 16, 2026: page opens and furthest video milestone per roadmap (roadmap_view_stats), shown on the sent list
+    const { data: vs } = ids.length ? await sb.from("roadmap_view_stats").select("request_id,opens,gate_opens,played,max_pct,last_open").in("request_id", ids) : { data: [] };
+    const vm = new Map((vs || []).map((v: any) => [v.request_id, v]));
     const { data: settings } = await sb.from("roadmap_machine_settings").select("review_mode,clean_streak").eq("id", 1).single();
     return json({ settings, items: (items || []).map((i: any) => {
       const f: any[] = (fm.get(i.id) as any[]) || [];
-      return { ...i, red: f.filter((x) => x.red).length, flags: f.filter((x) => !x.red).length };
+      const v: any = vm.get(i.id) || {};
+      return { ...i, red: f.filter((x) => x.red).length, flags: f.filter((x) => !x.red).length,
+        opens: v.opens ?? 0, gate_opens: v.gate_opens ?? 0, played: !!v.played, max_pct: v.max_pct ?? 0, last_open: v.last_open ?? null };
     }) });
   }
 
