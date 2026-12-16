@@ -545,10 +545,11 @@ function leadLocalOk(d,leadTz){const p=tzParts(d,leadTz);return p.hour*60+p.minu
 function computeSlots(busyBlocks,leadTz){
   const nbd=nextBizDay();
   const nbdVal=etDateValue(nbd);
-  // No padding. A slot needs a 60-minute clear window from its start.
+  // Dec 16, 2026: 20-minute roadmap call + 10-minute buffer, so a slot needs a 30-minute clear window
+  // from its start (two slots per hour, at :00 and :30). Was 60 minutes for the 45-minute session.
   // Grid alignment (:00/:30) is enforced by the 30-minute scan step, so a
   // candidate landing mid-gap is rejected and the next grid point is tried.
-  const WINDOW=3600000;
+  const WINDOW=1800000;
   const free=[];
   const cur=new Date(nbd);const lim=new Date(nbd);lim.setDate(lim.getDate()+10);
   while(cur<lim){
