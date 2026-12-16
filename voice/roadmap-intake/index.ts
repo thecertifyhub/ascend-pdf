@@ -104,7 +104,8 @@ async function callFields(text: string, lang: string) {
   const fr = lang === "FR";
   const system = "You read a maintenance and reliability professional's resume (or LinkedIn profile) and return only JSON: "
     + "{\"industry\":\"\",\"location\":\"\",\"target_family\":\"\",\"target_title\":\"\"}. "
-    + "industry: the industry of their most recent maintenance, reliability, engineering or industrial job (the current job when it is one), in 1 to 3 words" + (fr ? " in French (Mines, Pétrole et gaz, Fabrication pharmaceutique)" : " (Mining, Oil and gas, Pharmaceutical manufacturing)") + ". "
+    + "industry: the sector their maintenance, reliability or engineering work is in, from their most recent such job (the current job when it is one), in 1 to 3 words. "
+    + "Name the sector of the work, not the employer's business: facilities or building systems work for a bank, hospital, university or office owner is " + (fr ? "Gestion des installations" : "Facilities management") + "" + (fr ? " in French (Mines, Pétrole et gaz, Fabrication pharmaceutique)" : " (Mining, Oil and gas, Pharmaceutical manufacturing)") + ". "
     + "location: where they live and work now. Canada: the province only, full name" + (fr ? " in French (Colombie-Britannique, Ontario, Québec)" : " (British Columbia, Ontario, Quebec)") + ". "
     + "United States: the state then USA (Texas, USA). Elsewhere: city then country. "
     + "target_family: the most logical next role for this person, one step up or along their path from the current role and experience, "
