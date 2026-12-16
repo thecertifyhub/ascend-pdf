@@ -55,7 +55,7 @@ async function settings() { const { data } = await sb.from("billing_settings").s
 
 async function loadRow(id: string) {
   const { data } = await sb.from("p3b_installments")
-    .select("*, e:p3b_engagements!inner(id, billing_mode, product, product_name, currency, program_start_date, access_sent_at, status, self_paced, client_id, partner_name, c:p3b_clients!inner(id, email, first_name, last_name, language, stripe_customer_id, zoho_customer_id))")
+    .select("*, e:p3b_engagements!inner(id, billing_mode, product, product_name, currency, program_start_date, access_sent_at, status, self_paced, client_id, partner_name, awaiting_approval, c:p3b_clients!inner(id, email, first_name, last_name, language, stripe_customer_id, zoho_customer_id))")
     .eq("id", id).single();
   if (data) {
     // Referral credit (Dec 7, 2026): credit = share of the client's credit on a Pending row, or the credit used on a Paid row.
@@ -204,6 +204,16 @@ async function charge(rowId: string, manual = false) {
   if (!row) return { row: rowId, result: "not found" };
   if (row.payment_status !== "Pending") return { row: rowId, result: "not pending (" + row.payment_status + ")" };
   if (row.e.billing_mode !== "rows" || row.e.status !== "active") return { row: rowId, result: "engagement not billed by rows / not active" };
+  // Dec 16, 2026: the client has not approved this schedule yet. Never charged (not even a manual charge) until
+  // p3b_engagements.awaiting_approval is set back to false. Christian is alerted once, on the due date.
+  if (row.e.awaiting_approval) {
+    if (row.last_error !== "awaiting client approval") {
+      await sb.from("p3b_installments").update({ last_error: "awaiting client approval", last_attempt_at: new Date().toISOString() }).eq("id", row.id);
+      if (!manual) await alert(row, s, "Not charged: awaiting client approval",
+        "This payment is due today but nothing was charged: the client has not approved the schedule yet (deal on hold). Once the client confirms, remove the hold and the payment is charged at the next run (10 AM).");
+    }
+    return { row: rowId, result: "awaiting client approval" };
+  }
   const c = row.e.c, cur = String(row.e.currency ?? "CAD").toLowerCase();
   if (!(Number(row.due) > 0)) {   // fully covered by a referral credit: nothing to charge
     await sb.from("p3b_installments").update({ payment_status: "Paid", paid_at: new Date().toISOString(), last_error: null }).eq("id", row.id).eq("payment_status", "Pending");
