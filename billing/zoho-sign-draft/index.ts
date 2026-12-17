@@ -8,6 +8,8 @@
 //   connect -> { client_id, client_secret, code }  one-time: exchanges a Self Client grant code for a refresh token (stored in Vault)
 //   draft   -> { email, html, request_name }      returns { request_id, url }
 //   list    -> {}                                  returns { requests: [{ request_id, request_name, status, created, modified, emails }] }
+//   recall  -> { request_id }                      recalls a sent request (Dec 17, 2026)
+//   submit  -> { request_id }                      sends a draft to its recipients (Dec 17, 2026)
 // Zoho Canada data centre: accounts.zohocloud.ca / sign.zohocloud.ca
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
@@ -130,6 +132,21 @@ Deno.serve(async (req) => {
       return json({ request_id: rid, status: zj.requests.request_status, fields, url: ZS_HOME.replace("#/requests/all", "#/request/new/" + rid),
         replaced_previous: info.existing_request && info.existing_request !== rid ? info.existing_request : null,
         pages: pr.headers.get("X-Pages") });
+    }
+    // Dec 17, 2026: recall a sent request (the client can no longer sign it), and send a draft for signature.
+    if (b.action === "recall" && b.request_id) {
+      const token = await accessToken();
+      const r = await fetch(SIGN + "/requests/" + encodeURIComponent(String(b.request_id)) + "/recall", { method: "POST", headers: { Authorization: "Zoho-oauthtoken " + token } });
+      const j = await r.json();
+      if (j.code !== 0) throw new Error("Zoho Sign recall: " + (j.message ?? r.status));
+      return json({ recalled: String(b.request_id), status: j.requests?.request_status ?? "recalled" });
+    }
+    if (b.action === "submit" && b.request_id) {
+      const token = await accessToken();
+      const r = await fetch(SIGN + "/requests/" + encodeURIComponent(String(b.request_id)) + "/submit", { method: "POST", headers: { Authorization: "Zoho-oauthtoken " + token } });
+      const j = await r.json();
+      if (j.code !== 0) throw new Error("Zoho Sign submit: " + (j.message ?? r.status));
+      return json({ submitted: String(b.request_id), status: j.requests?.request_status ?? null });
     }
     // Read-only checks of a sent request (Dec 7, 2026): its fields, and the signed PDF (base64).
     if (b.action === "inspect" && b.request_id) {
