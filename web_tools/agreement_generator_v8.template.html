@@ -126,7 +126,9 @@ button.ghost{background:white;color:var(--green);border:1px solid var(--green);p
 <div class="panel">
   <h2>Payment schedule</h2>
   <div class="row">
-    <div><label>Total</label><input type="number" id="total" step="1"></div>
+    <div><label>Total (program price)</label><input type="number" id="total" step="1"></div>
+    <div><label>Discount description</label><input type="text" id="discLabel" placeholder="e.g. SMRP membership"></div>
+    <div><label>Discount amount</label><input type="number" id="discAmt" step="1" min="0" placeholder="0"></div>
     <div><label>Deposit total</label><input type="number" id="depTotal" step="1"></div>
     <div><label>Deposit in how many parts</label><input type="number" id="depParts" min="1" step="1"></div>
     <div><label>Installments</label><input type="number" id="instCount" min="0" step="1"></div>
@@ -308,6 +310,9 @@ function defaults(){
   if(region()==='AF') return {total:P.one, dep:0, depParts:1, count:5, freq:'monthly'};
   return {total:P.one, dep:P.dep1, depParts:1, count:6, freq:'biweekly'};
 }
+// Dec 17, 2026: optional discount line. The payments are split from the price after the discount.
+function discAmt(){ var d=num($('discAmt').value); return d>0?r2(d):0; }
+function netTotal(){ return r2(num($('total').value)-discAmt()); }
 function applyDefaults(){
   var d=defaults();
   $('total').value=d.total; $('depTotal').value=d.dep; $('depParts').value=d.depParts; $('instCount').value=d.count; $('freq').value=d.freq;
@@ -341,7 +346,7 @@ function relabel(){
 }
 // Even split inside each group (deposit, installments); edited rows keep their amount, rounding lands on the last free row.
 function resplit(){
-  var total=num($('total').value), dep=num($('depTotal').value);
+  var total=netTotal(), dep=num($('depTotal').value);
   [['deposit',dep],['installment',r2(total-dep)]].forEach(function(g){
     var grp=rows.filter(function(r){return r.kind===g[0];}); if(!grp.length) return;
     var fixed=grp.filter(function(r){return r.locked||r.paid;}), free=grp.filter(function(r){return !(r.locked||r.paid);});
@@ -363,11 +368,12 @@ function renderRows(){
       '<button type="button" class="ghost" data-i="'+i+'" data-a="del" title="Remove this row">&times;</button></td></tr>';
   });
   $('schedRows').innerHTML=html;
-  var sum=r2(rows.reduce(function(s,r){return s+num(r.amount);},0)), total=num($('total').value);
+  var sum=r2(rows.reduce(function(s,r){return s+num(r.amount);},0)), total=netTotal();
   $('schedSum').textContent=money(sum,c);
   var g=$('guard');
-  if(Math.abs(sum-total)>0.005){ g.className='guard bad'; g.textContent='The rows add up to '+money(sum,c)+', the total is '+money(total,c)+'. Difference: '+money(r2(total-sum),c)+'.'; }
-  else { g.className='guard good'; g.textContent='Balanced: the rows add up to the total.'; }
+  var dl=discAmt()>0?' after the discount ('+money(num($('total').value),c)+' minus '+money(discAmt(),c)+')':'';
+  if(Math.abs(sum-total)>0.005){ g.className='guard bad'; g.textContent='The rows add up to '+money(sum,c)+', the total'+dl+' is '+money(total,c)+'. Difference: '+money(r2(total-sum),c)+'.'; }
+  else { g.className='guard good'; g.textContent='Balanced: the rows add up to the total'+(dl?dl+', '+money(total,c):'')+'.'; }
 }
 function onRowEdit(e){
   var t=e.target, i=+t.getAttribute('data-i'), f=t.getAttribute('data-f'); if(isNaN(i)||!f) return;
@@ -473,13 +479,18 @@ function scheduleTable(d){
   }).join('');
   return '<div class="keep-together" style="page-break-inside:avoid;margin:16px 0 18px 0;"><p style="margin-bottom:6px"><strong>Payment Schedule</strong></p>'+
     '<table style="width:100%;border-collapse:collapse;"><thead><tr><th style="'+th+'">Payment</th><th style="'+th+'">Due Date</th><th style="'+th+'text-align:right">Amount</th><th style="'+th+'">Status</th></tr></thead><tbody>'+body+
+    (d.discount>0 ? '<tr><td style="'+td+'" colspan="2">Program price</td><td style="'+td+'text-align:right">'+esc(money(d.price,d.cur))+'</td><td style="'+td+'"></td></tr>'+
+      '<tr><td style="'+td+'" colspan="2">'+esc(d.discLabel)+'</td><td style="'+td+'text-align:right">&minus;'+esc(money(d.discount,d.cur))+'</td><td style="'+td+'"></td></tr>' : '')+
     '<tr><td style="'+td+'font-weight:600" colspan="2">Total</td><td style="'+td+'text-align:right;font-weight:600">'+esc(money(d.total,d.cur))+'</td><td style="'+td+'"></td></tr></tbody></table></div>';
 }
 
 // Payment terms shared by every agreement
 function paymentTerms(d){
   var s='';
-  s+='<div class="fee-block"><div class="total-row"><span class="total-label">Total Investment</span><span class="total-value">'+esc(money(d.total,d.cur))+'</span></div>'+
+  s+='<div class="fee-block">'+(d.discount>0 ?
+     '<div class="install-row"><span>Program price</span><strong>'+esc(money(d.price,d.cur))+'</strong></div>'+
+     '<div class="install-row"><span>'+esc(d.discLabel)+'</span><strong>&minus;'+esc(money(d.discount,d.cur))+'</strong></div>'+
+     '<div class="total-row" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">' : '<div class="total-row">')+'<span class="total-label">Total Investment</span><span class="total-value">'+esc(money(d.total,d.cur))+'</span></div>'+
      '<div class="install-row"><span>Number of payments</span><strong>'+d.rows.length+'</strong></div>'+
      '<div class="install-row"><span>Paid to date</span><strong>'+esc(money(d.paidSum,d.cur))+'</strong></div></div>';
   s+='<p>The total investment above is payable according to the payment schedule below. All amounts include applicable sales taxes and are payable in '+d.cur+'.</p>';
@@ -708,13 +719,16 @@ function collect(){
   if(t==='selfpaced' && !$('startSP').value) err.push('start date');
   if(!rows.length) err.push('payment schedule');
   rows.forEach(function(r,i){ if(!r.due) err.push('due date of row '+(i+1)); if(!(num(r.amount)>0)) err.push('amount of row '+(i+1)); });
-  var total=num($('total').value), sum=r2(rows.reduce(function(s,r){return s+num(r.amount);},0));
+  var price=num($('total').value), disc=discAmt(), discLabel=$('discLabel').value.trim();
+  if(disc>0 && !discLabel) err.push('discount description');
+  if(disc>0 && disc>=price) err.push('a discount smaller than the program price');
+  var total=netTotal(), sum=r2(rows.reduce(function(s,r){return s+num(r.amount);},0));
   if(Math.abs(sum-total)>0.005) err.push('a balanced schedule (rows '+money(sum,cur())+' vs total '+money(total,cur())+')');
   if(err.length) throw new Error('Missing or wrong: '+err.join(', ')+'.');
   var P=progs.map(function(x){return PROGRAMS[x.code];});
   var sorted=rows.slice().sort(function(a,b){ return a.due<b.due?-1:a.due>b.due?1:0; });
   var now=new Date();
-  return { type:t, partner:$('partner').value, progs:progs, name:name, email:$('email').value.trim(), eff:$('effDate').value, cur:cur(), total:total,
+  return { type:t, partner:$('partner').value, progs:progs, name:name, email:$('email').value.trim(), eff:$('effDate').value, cur:cur(), total:total, price:price, discount:disc, discLabel:discLabel,
     start: t==='program'?progs[0].start:(t==='selfpaced'?$('startSP').value:''),
     rows:sorted, paidSum:r2(sorted.filter(function(r){return r.paid;}).reduce(function(s,r){return s+num(r.amount);},0)),
     anyGuarantee: t==='program' && P.some(function(p){return p.guarantee!=='none';}),
@@ -753,7 +767,7 @@ function payload(d){
 function save(){
   if(!currentDeal){ setStatus('Generate the preview first.','error'); return; }
   var p=payload(currentDeal);
-  var msg='Save this deal for '+p.email+'?\n\n'+p.billing.product_name+'\n'+p.billing.rows.length+' payments, total '+money(p.billing.total,p.currency)+
+  var msg='Save this deal for '+p.email+'?\n\n'+p.billing.product_name+'\n'+p.billing.rows.length+' payments, total '+money(p.billing.total,p.currency)+(currentDeal.discount>0?' (after '+currentDeal.discLabel+' discount of '+money(currentDeal.discount,p.currency)+')':'')+
           (p.delivery.length?'\nDelivery only: '+p.delivery.map(function(x){return x.code;}).join(', '):'')+
           (p.partner ? '\n\nPaid through '+p.partner+' (partner): nothing is charged. The client gets reminders to pay through the partner; you mark each payment received in Deals.'
                      : '\n\nEvery scheduled payment will be charged automatically to the card on file on its date. If the client has no card yet, the payment reminders and the due-date email include a secure pay link; paying saves the card for the next payments.');
@@ -814,7 +828,7 @@ document.addEventListener('DOMContentLoaded',function(){
   ['dealType','region','prog1','prog2','prog3','start1','startSP'].forEach(function(id){ $(id).addEventListener('change',function(){ if(/^prog/.test(id)) fillStartsFromLookup(); refreshForm(); applyDefaults(); }); });
   ['start2','start3'].forEach(function(id){ $(id).addEventListener('change',refreshForm); });
   $('effDate').addEventListener('change',buildSchedule);
-  ['total','depTotal'].forEach(function(id){ $(id).addEventListener('input',function(){ resplit(); renderRows(); }); });
+  ['total','depTotal','discAmt'].forEach(function(id){ $(id).addEventListener('input',function(){ resplit(); renderRows(); }); });
   ['depParts','instCount','freq'].forEach(function(id){ $(id).addEventListener('change',buildSchedule); });
   $('resetBtn').addEventListener('click',applyDefaults);
   $('rebuildBtn').addEventListener('click',buildSchedule);
