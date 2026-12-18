@@ -553,13 +553,13 @@
       if (view.billing !== "all" && d.billing !== view.billing) return false;
       var q = view.q.toLowerCase(); return !q || (d.name + " " + d.email + " " + (d.product_name || "") + " " + (d.product || "")).toLowerCase().indexOf(q) >= 0;
     }).forEach(function (d) { if (d.status === "cancelled") return; out += conv(d.outstanding, d.currency);
-      // Until a new client pays his first installment, the payments up to and including it are uncertain
-      // (a deposit does not count). An upgrade or an upsell carries the client's Stripe payment history (d.proven), so it is not uncertain.
-      var unsureOpen = !d.proven;
+      // Dec 18, 2026 (Christian): until a new client pays a first installment (a deposit does not count), ALL of that client's
+      // scheduled payments are uncertain. An upgrade or an upsell carries the client's Stripe payment history (d.proven), so it is not uncertain.
+      var unsureDeal = !d.proven && !(d.rows || []).some(function (r) { return r.status === "Paid" && r.kind !== "deposit"; });
       (d.rows || []).forEach(function (r) { if (r.status !== "Pending" || !r.due) return;
         if (r.due >= t && r.due <= in30) due30 += conv(r.amount, d.currency);
         if (r.due < t) overAmt += conv(r.amount, d.currency);
-        var flag = unsureOpen; if (unsureOpen && r.kind !== "deposit") unsureOpen = false;
+        var flag = unsureDeal;
         if (d.stage === "pipeline") return;
         if (r.due >= fa && r.due <= fr.b) { sched += conv(r.amount, d.currency); schedN++;
           if (flag) { unsure += conv(r.amount, d.currency); unsureN++; } }
@@ -589,8 +589,9 @@
         '<div class="fc-grid">' +
           // a range that starts today has nothing collected yet: Expected is the scheduled total, shown once
           cell("Expected, gross", dmoney(got + sched), (past ? "collected so far + still scheduled" : schedN + " scheduled payments, pipeline excluded"), "big") + netEst +
+          cell("Expected, certain", dmoney(got + sched - unsure), "Expected less the uncertain payments: the figure to plan spending on", "big") +
           (past ? cell("Collected so far", dmoney(got), gotN + " payments in Stripe") + cell("Still scheduled", dmoney(sched), schedN + " payments, pipeline excluded") : "") +
-          cell("Uncertain", dmoney(unsure), unsureN + " first installments of new clients", unsureN ? "red" : "") +
+          cell("Uncertain", dmoney(unsure), unsureN + " payments of new clients who have not paid an installment yet", unsureN ? "red" : "") +
           (lateN ? cell("Late in this range", dmoney(late), lateN + " overdue payments, not in Expected", "red") : "") +
         "</div></div>";
     }
@@ -640,7 +641,7 @@
       (rows || '<tr><td colspan="8" class="empty">No deal in this period.</td></tr>') + "</tbody>" +
       (list.length ? '<tfoot><tr><td colspan="3">' + list.length + " deal(s), in " + view.disp + '</td><td class="num money">' + dmoney(tt) + '</td><td class="num money">' + dmoney(tp) + '</td><td class="num money">' + dmoney(to) + "</td><td colspan=\"2\"></td></tr></tfoot>" : "") +
       "</table></div>" +
-      '<p class="note">Collected, gross: money actually received in Stripe in the period (charges, less refunds), read from Stripe every 30 minutes, days counted in Toronto time; payments made outside Stripe are not counted, except payments collected by a partner (Marius) and marked received in the deal, which count on the date received with no fee. Collected, net: gross less the Stripe fees on those payments, what reaches your bank. Net est. in the forecast: scheduled payments less your average Stripe cost over the last 180 days. Pipeline: deals entered in the period that are not yet a sale. Sales: a deal counts on the date it has both a signed agreement and its first payment received in Stripe, at full value (deals entered before the e-signature go-live count as signed once paid). Cash forecast: for the range you pick (rolling ranges start today, calendar ranges are whole months or quarters), money already collected in Stripe in the range plus unpaid payments still scheduled in it, on every deal except the pipeline (no payment and no signature); until a new client pays his first installment (a deposit does not count), the payments up to and including it are flagged as uncertain; upgrades and upsells from clients who have already paid installments in Stripe are not. Overdue: every open deal, counted from today. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
+      '<p class="note">Collected, gross: money actually received in Stripe in the period (charges, less refunds), read from Stripe every 30 minutes, days counted in Toronto time; payments made outside Stripe are not counted, except payments collected by a partner (Marius) and marked received in the deal, which count on the date received with no fee. Collected, net: gross less the Stripe fees on those payments, what reaches your bank. Net est. in the forecast: scheduled payments less your average Stripe cost over the last 180 days. Pipeline: deals entered in the period that are not yet a sale. Sales: a deal counts on the date it has both a signed agreement and its first payment received in Stripe, at full value (deals entered before the e-signature go-live count as signed once paid). Cash forecast: for the range you pick (rolling ranges start today, calendar ranges are whole months or quarters), money already collected in Stripe in the range plus unpaid payments still scheduled in it, on every deal except the pipeline (no payment and no signature); until a new client pays a first installment (a deposit does not count), all of that client&#39;s scheduled payments are flagged as uncertain, and Expected, certain is Expected less those payments; upgrades and upsells from clients who have already paid installments in Stripe are not. Overdue: every open deal, counted from today. The table lists the deals whose deal date falls in the period. Market: CAD deals are Canada; USD deals are United States or Africa and international, from the client&#39;s booking time zone. Amounts are converted at ' + fxNote + "; the table also shows each deal in its own currency.</p>";
 
     var ck = document.getElementById("ck"); if (ck) ck.addEventListener("toggle", function () { view.ckOpen = ck.open; });
     bindFollowups();
