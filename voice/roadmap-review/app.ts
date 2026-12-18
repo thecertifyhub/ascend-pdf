@@ -90,19 +90,30 @@ export const APP_JS = String.raw`/* Ascend roadmap review page. Loaded by the sh
     var filter = el("select", {}, ["to_review", "hold", "error", "approved", "ready_to_export", "video_ready", "sent", "not_fit", "all"].map(function (s) { return el("option", { value: s, text: s.replace("_", " ") }); }));
     filter.value = state.filter || "to_review";
     filter.addEventListener("change", function () { state.filter = filter.value; listView(); });
-    wrap.appendChild(el("div", { class: "top" }, [el("h1", { text: "Roadmap review" }), el("div", { class: "ctl" }, [filter, el("button", { text: "Sign out", onclick: async function () { await sb.auth.signOut(); loginView(); } })])]));
+    // Dec 18, 2026: search by first name, last name or email, across every roadmap
+    var search = el("input", { type: "search", placeholder: "Search name or email", value: state.q || "", style: "min-width:220px" });
+    var searchTimer = null;
+    search.addEventListener("input", function () {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () { state.q = search.value.trim(); state.focusSearch = true; listView(); }, 350);
+    });
+    wrap.appendChild(el("div", { class: "top" }, [el("h1", { text: "Roadmap review" }), el("div", { class: "ctl" }, [search, filter, el("button", { text: "Sign out", onclick: async function () { await sb.auth.signOut(); loginView(); } })])]));
+    if (state.focusSearch) { state.focusSearch = false; search.focus(); try { search.setSelectionRange(search.value.length, search.value.length); } catch (e) {} }
     var box = el("div", { class: "card", text: "Loading..." });
     wrap.appendChild(box);
     try {
-      var j = await api("list", { status: filter.value });
+      var j = await api("list", { status: filter.value, q: state.q || "" });
       box.innerHTML = "";
       if (j.settings) wrap.insertBefore(el("div", { class: "msg", text: "Review mode: " + j.settings.review_mode + " | clean streak: " + j.settings.clean_streak + " of 20" }), box);
-      if (!j.items.length) { box.textContent = "Nothing here."; return; }
-      wrap.insertBefore(el("div", { class: "count", text: j.items.length + " roadmap" + (j.items.length > 1 ? "s" : "") + ", newest first. Click a row to review it." }), box);
+      if (!j.items.length) { box.textContent = state.q ? "No roadmap matches \u201c" + state.q + "\u201d." : "Nothing here."; return; }
+      wrap.insertBefore(el("div", { class: "count", text: j.items.length + " roadmap" + (j.items.length > 1 ? "s" : "") + (state.q ? " matching \u201c" + state.q + "\u201d" : "") + ", newest first. Click a row to review it." }), box);
       // Dec 16, 2026: on the sent list, no flags column; region, page opens and how much of the video was watched instead
       var sentList = filter.value === "sent";
       var heads = sentList ? ["Lead", "Lang", "Region", "Source", "Target", "Status", "Page opens", "Video watched", "Received"]
                            : ["Lead", "Lang", "Source", "Target", "Status", "Flags", "Received"];
+      // Dec 18, 2026: the live-call page (the one presented on the call), for call roadmaps
+      var hasCall = j.items.some(function (it) { return it.call; });
+      if (hasCall) heads = heads.slice(0, heads.length - 1).concat(["Live call page", heads[heads.length - 1]]);
       var t = el("table", {}, [el("tr", {}, heads.map(function (h) { return el("th", { text: h }); }))]);
       j.items.forEach(function (it) {
         var fl = el("td", {}, [it.red ? el("span", { class: "pill red", text: it.red + " red" }) : null, it.flags ? el("span", { class: "pill amber", text: it.flags + " to check" }) : null]);
@@ -115,6 +126,16 @@ export const APP_JS = String.raw`/* Ascend roadmap review page. Loaded by the sh
         cells.push(el("td", { text: it.source }), el("td", { text: it.target_title || it.target_family || "" }),
           el("td", { class: "st" }, [el("span", { class: "pill" + (it.status === "error" ? " red" : ""), text: it.status.replace(/_/g, " ") })]));
         if (sentList) cells.push(opens, watched); else cells.push(fl);
+        if (hasCall) {
+          var lc = el("td", { onclick: function (ev) { ev.stopPropagation(); } });
+          if (it.live_url) {
+            lc.appendChild(el("a", { href: it.live_url, target: "_blank", rel: "noopener", text: "Open", style: "margin-right:8px;font-weight:600" }));
+            var cp = el("button", { text: "Copy", class: "small" });
+            cp.addEventListener("click", function () { var u = it.live_url; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { cp.textContent = "Copied"; setTimeout(function () { cp.textContent = "Copy"; }, 1500); }).catch(function () { window.prompt("Copy the link:", u); }); });
+            lc.appendChild(cp);
+          } else if (it.call) lc.appendChild(el("span", { class: "pill grey", text: "not ready" }));
+          cells.push(lc);
+        }
         cells.push(el("td", { text: new Date(it.created_at).toLocaleString() }));
         t.appendChild(el("tr", { class: "row", onclick: function () { detailView(it.id); } }, cells));
       });

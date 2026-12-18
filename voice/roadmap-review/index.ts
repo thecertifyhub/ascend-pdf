@@ -63,8 +63,14 @@ Deno.serve(async (r) => {
   const a = body.action;
 
   if (a === "list") {
-    let q = sb.from("roadmap_requests").select("id,first_name,last_name,language,region,source,status,target_family,target_title,created_at,sent_at").order("created_at", { ascending: false }).limit(200);
+    let q = sb.from("roadmap_requests").select("id,first_name,last_name,email,language,region,source,status,target_family,target_title,created_at,sent_at,token,live_call").order("created_at", { ascending: false }).limit(200);
     if (body.status && body.status !== "all") q = q.eq("status", body.status);
+    // Dec 18, 2026: search by first name, last name or email, across every roadmap (not only the newest 200)
+    const term = String(body.q ?? "").trim().replace(/[%_,()*\\]/g, " ").replace(/\s+/g, " ").slice(0, 60);
+    if (term) {
+      const words = term.split(" ").filter(Boolean);
+      for (const w of words) q = q.or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%,email.ilike.%${w}%`);
+    }
     const { data: items, error } = await q;
     if (error) return json({ error: error.message }, 500);
     const ids = (items || []).map((i: any) => i.id);
@@ -77,7 +83,12 @@ Deno.serve(async (r) => {
     return json({ settings, items: (items || []).map((i: any) => {
       const f: any[] = (fm.get(i.id) as any[]) || [];
       const v: any = vm.get(i.id) || {};
-      return { ...i, red: f.filter((x) => x.red).length, flags: f.filter((x) => !x.red).length,
+      // Dec 18, 2026: the page Christian presents on a live call (roadmap-live), for call roadmaps only. Records no viewing event.
+      const isCall = i.source === "call" || i.live_call === true;
+      const liveReady = isCall && i.token && !["received", "generating", "not_fit", "error"].includes(i.status);
+      const { token: _t, live_call: _lc, ...rest } = i;
+      return { ...rest, call: isCall, live_url: liveReady ? "https://ascendleadershipgroup.ca/roadmap-live/?id=" + i.token : null,
+        red: f.filter((x) => x.red).length, flags: f.filter((x) => !x.red).length,
         opens: v.opens ?? 0, gate_opens: v.gate_opens ?? 0, played: !!v.played, max_pct: v.max_pct ?? 0, last_open: v.last_open ?? null };
     }) });
   }
