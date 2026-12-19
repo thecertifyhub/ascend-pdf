@@ -9,6 +9,8 @@ def put(url, data, ctype):
 
 if __name__ == "__main__":
     a = json.load(open(sys.argv[1]))
+    if not a.get("job"):
+        a["job"] = requests.get(a["job_url"], timeout=60).json()
     out = film.render(a["job"], a["workers"], a.get("pieces_per_worker", 3))
     tu = time.time()
     s = a["slots"]

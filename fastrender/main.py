@@ -27,13 +27,13 @@ def probe(ctx: TaskContext) -> dict:
 
 
 @app.task(plan="4c-8g")
-def film4(ctx: TaskContext, job: dict, slots: dict) -> dict:
-    return _script("runner.py", {"job": job, "slots": slots, "workers": 4})
+def film4(ctx: TaskContext, slots: dict) -> dict:
+    return _script("runner.py", {"job_url": slots["job_url"], "slots": slots, "workers": 4})
 
 
 @app.task(plan="8c-32g")
-def film8(ctx: TaskContext, job: dict, slots: dict) -> dict:
-    return _script("runner.py", {"job": job, "slots": slots, "workers": 8})
+def film8(ctx: TaskContext, slots: dict) -> dict:
+    return _script("runner.py", {"job_url": slots["job_url"], "slots": slots, "workers": 8})
 
 
 @app.task(plan="4c-8g")
