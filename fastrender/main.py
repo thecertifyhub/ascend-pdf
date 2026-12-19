@@ -1,39 +1,44 @@
 """Test only (Dec 19, 2026): film the roadmap video in parallel pieces. Production (ascend-pdf) is not touched."""
-import os, subprocess, time, platform
-from render import TaskContext, Workflows
+import json, os, subprocess, sys, tempfile, time, platform
+from render import Retry, TaskContext, Workflows
 
-app = Workflows(default_timeout=1800)
+HERE = os.path.dirname(os.path.abspath(__file__))
+app = Workflows(default_timeout=3600, default_retry=Retry(max_retries=0, wait_duration_ms=1000))
 
 
-def ffmpeg():
-    import imageio_ffmpeg
-    return imageio_ffmpeg.get_ffmpeg_exe()
+def _script(name, payload):
+    """Run a helper in its own process (Playwright's sync API cannot run inside the SDK's event loop)."""
+    d = tempfile.mkdtemp()
+    i, o = os.path.join(d, "in.json"), os.path.join(d, "out.json")
+    json.dump(payload, open(i, "w"))
+    t = time.time()
+    r = subprocess.run([sys.executable, os.path.join(HERE, name), i, o], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"{name} failed: {r.stderr[-3000:]}")
+    out = json.load(open(o))
+    out["wall_s"] = round(time.time() - t, 1)
+    out["cpus"] = os.cpu_count()
+    return out
 
 
 @app.task(plan="4c-8g")
 def probe(ctx: TaskContext) -> dict:
-    """Can this machine run Chromium and ffmpeg? One screenshot, 30 encoded frames."""
-    from playwright.sync_api import sync_playwright
-    out = {"cpus": os.cpu_count(), "python": platform.python_version(), "os": platform.platform()}
-    t = time.time()
-    with sync_playwright() as p:
-        b = p.chromium.launch(args=["--disable-gpu", "--no-sandbox"])
-        pg = b.new_page(viewport={"width": 1920, "height": 1080})
-        pg.set_content("<body style='margin:0;background:#245741;color:#fff;font:80px sans-serif'>Probe</body>")
-        shot = pg.screenshot(type="jpeg", quality=88)
-        out["chromium"] = b.version
-        b.close()
-    out["shot_bytes"] = len(shot)
-    ff = ffmpeg()
-    r = subprocess.run([ff, "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", "30", "-c:v", "mjpeg", "-i", "-",
-                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "/tmp/p.mp4"],
-                       input=shot * 1 if False else b"".join([shot] * 30), capture_output=True)
-    out["ffmpeg_rc"] = r.returncode
-    out["ffmpeg_err"] = r.stderr.decode()[-500:]
-    out["mp4_bytes"] = os.path.getsize("/tmp/p.mp4") if r.returncode == 0 else 0
-    out["fc_list"] = subprocess.run("fc-list | wc -l", shell=True, capture_output=True, text=True).stdout.strip()
-    out["seconds"] = round(time.time() - t, 2)
-    return out
+    return _script("probe_run.py", {})
+
+
+@app.task(plan="4c-8g")
+def film4(ctx: TaskContext, job: dict, slots: dict) -> dict:
+    return _script("runner.py", {"job": job, "slots": slots, "workers": 4})
+
+
+@app.task(plan="8c-32g")
+def film8(ctx: TaskContext, job: dict, slots: dict) -> dict:
+    return _script("runner.py", {"job": job, "slots": slots, "workers": 8})
+
+
+@app.task(plan="4c-8g")
+def compare(ctx: TaskContext, live: str, test: str, still_slots: list) -> dict:
+    return _script("compare.py", {"live": live, "test": test, "still_slots": still_slots})
 
 
 if __name__ == "__main__":
