@@ -387,6 +387,13 @@
       target_location: val("target_location"), in_mr: inMr(), note: val("note"), consent: true })
       .then(function (j) {
         if (j.ok) {
+          if (j.token) {   // Google US fast path (Dec 19, 2026): straight to the lead's page, where the roadmap is being prepared
+            if ((qs.get("src") || "").toLowerCase() !== "google_test") track("roadmap_request");
+            if (/^(gads|google_us|google_ca)$/.test((qs.get("src") || "").toLowerCase()) && !qs.get("va")) { try { gtag("event", "conversion", { send_to: "AW-16966280262/vBozCJ2Zu8IdEMbIk5o_", transport_type: "beacon" }); } catch (e) {} }
+            setText("send", t.sending);
+            setTimeout(function () { location.href = "/roadmap/?id=" + encodeURIComponent(j.token); }, 900);
+            return;
+          }
           $("form").hidden = true; $("done").hidden = false; track("roadmap_request"); if (/^(gads|google_us|google_ca)$/.test((qs.get("src") || "").toLowerCase()) && !qs.get("va")) { try { gtag("event", "conversion", { send_to: "AW-16966280262/vBozCJ2Zu8IdEMbIk5o_", transport_type: "beacon" }); } catch (e) {} }
           $("done_p").setAttribute("data-email", val("email")); doneText();
           try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (x) {}

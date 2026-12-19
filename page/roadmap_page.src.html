@@ -126,6 +126,32 @@
     .gate { margin-top:-96px; } .cap { position:static; background:none; color:var(--body); padding:12px 2px 0; font-size:15px; text-align:left; } .tease { grid-template-columns:1fr; } .lock { padding:24px; }
     .brand img { height:32px; } .play span { width:72px; height:72px; } .play svg { width:28px; height:28px; }
   }
+  /* waiting page (Dec 19, 2026, Google US fast path): progress, 5 slides about the program, booking calendar */
+  .prep { margin-top:-150px; position:relative; z-index:2; }
+  .slides { position:relative; background:var(--green-deep); color:var(--white); border-radius:10px; box-shadow:0 24px 60px rgba(26,64,48,.28); overflow:hidden; min-height:300px; }
+  .slide { position:absolute; inset:0; padding:44px 48px 64px; opacity:0; transition:opacity .6s ease; display:flex; flex-direction:column; justify-content:center; pointer-events:none; }
+  .slide.on { opacity:1; position:relative; pointer-events:auto; }
+  .slide .k { color:var(--gold); font-size:13px; font-weight:700; letter-spacing:2px; text-transform:uppercase; margin-bottom:12px; }
+  .slide h2 { font-family:var(--display); font-weight:600; font-size:32px; line-height:1.2; letter-spacing:-.5px; margin-bottom:12px; text-wrap:balance; }
+  .slide p { color:var(--mist); font-size:17px; max-width:640px; }
+  .slide .cta-button { margin-top:22px; align-self:flex-start; }
+  .dots { position:absolute; left:48px; bottom:24px; display:flex; gap:10px; }
+  .dots button { width:10px; height:10px; border-radius:50%; border:0; background:rgba(255,255,255,.3); cursor:pointer; padding:0; }
+  .dots button.on { background:var(--gold); width:26px; border-radius:6px; }
+  .snav { position:absolute; right:20px; bottom:14px; display:flex; gap:8px; }
+  .snav button { width:38px; height:38px; border-radius:50%; border:1px solid rgba(255,255,255,.3); background:transparent; color:var(--white); font-size:18px; cursor:pointer; }
+  .snav button:hover { border-color:var(--gold); color:var(--gold); }
+  .pcard { margin-top:24px; background:var(--white); border:1px solid var(--line); border-radius:10px; padding:26px 30px; box-shadow:0 18px 40px rgba(26,64,48,.10); }
+  .pcard h3 { font-size:13px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--green); margin-bottom:6px; }
+  .pcard .eta { color:var(--body); font-size:15px; margin-top:10px; }
+  .psteps { list-style:none; padding:0; margin:12px 0 0; }
+  .psteps li { display:flex; align-items:center; gap:12px; padding:6px 0; color:#8a8a8a; font-size:15.5px; }
+  .psteps li i { flex:none; width:20px; height:20px; border-radius:50%; border:2px solid #d6d2c4; display:inline-flex; align-items:center; justify-content:center; font-style:normal; font-size:12px; }
+  .psteps li.now { color:var(--ink); font-weight:600; } .psteps li.now i { border-color:var(--gold); border-top-color:transparent; animation:spin .9s linear infinite; }
+  .psteps li.done { color:var(--ink); } .psteps li.done i { background:var(--green); border-color:var(--green); color:var(--white); }
+  @media (max-width:768px) {
+    .prep { margin-top:-96px; } .slide { padding:30px 24px 64px; } .slide h2 { font-size:25px; } .slide p { font-size:16px; } .dots { left:24px; } .slides { min-height:340px; } .pcard { padding:22px; }
+  }
 </style>
 </head>
 <body>
@@ -141,6 +167,19 @@
     <p class="hero-sub" id="sub"></p>
   </div></section>
 
+  <div class="container prep" id="prep" hidden>
+    <div class="slides" id="slides" aria-live="polite"></div>
+    <section class="pcard" id="pcard">
+      <h3 id="p_h"></h3>
+      <ul class="psteps" id="psteps"></ul>
+      <p class="eta" id="p_eta"></p>
+    </section>
+    <section class="lock" id="plock">
+      <h2 id="pl_h"></h2><p id="pl_p"></p>
+      <div class="cal" id="prep-cal"></div>
+      <a class="cal-alt" id="pcal_alt" target="_blank" rel="noopener"></a>
+    </section>
+  </div>
   <div class="container" id="gate" hidden>
     <div class="gate">
       <div class="locked" id="locked">
@@ -220,6 +259,25 @@
   var T = {
     EN: {
       pre: "Your personalized roadmap",
+      p_pre: "Your free roadmap",
+      p_title: function (n) { return n ? [n, ", your roadmap is being prepared"] : ["", "Your roadmap is being prepared"]; },
+      p_sub: "Built from your resume: where you stand today, what the market pays, and the most logical path to your CMRP.",
+      p_h: "Progress",
+      p_steps: ["Resume received", "Writing your roadmap", "Recording your narration", "Building your video"],
+      p_eta: "About 25 minutes in total. You can close this page: we will email you the link, and coming back here shows your progress.",
+      p_slow: "This is taking a little longer than usual. Your roadmap will arrive by email as soon as it is ready, and it will open on this page.",
+      pl_h: "Book your 15-minute roadmap review",
+      pl_p: "Pick a time that works for you. We go through your roadmap together and answer your questions.",
+      pl_booked: function (w) { return (w ? w + ". " : "") + "Your roadmap will open on this page as soon as it is ready."; },
+      s_booked: ["You are booked", "See you at your review", "Your personalized roadmap will be ready momentarily, and it will open right here on this page."],
+      s_next: "Next", s_prev: "Previous", s_go: "Choose a time",
+      slides: [
+        ["While you wait", "Book your 15-minute roadmap review", "Your personalized roadmap will be ready momentarily. Pick your time now and we will go through it together on the call."],
+        ["Private 1-on-1 mentorship", "Coaching built around your schedule", "Private sessions with Christian Dimene, CMRP, planned around your work schedule, including rotations and shift work."],
+        ["A clear 8-week plan", "A milestone every week", "You always know what to complete this week, so you can pace yourself and stay on track."],
+        ["Everything you need to pass", "Training, simulators and exam fees", "On-demand training on the 5 pillars of the SMRP Body of Knowledge, 11 timed exam simulators, your CMRP exam fees and 1 year of SMRP membership, with a pass guarantee."],
+        ["Career positioning", "Make the CMRP count", "We reposition your resume and LinkedIn profile so the CMRP becomes a real lever for your next career move."]
+      ],
       title: function (n) { return n ? [n, ", here is your roadmap"] : ["", "Here is your roadmap"]; },
       sub: function (r) { return "Where you stand today, what the market pays and looks for" + (r ? " as " + aAn(r) : "") + ", and the most logical path to get there."; },
       hint: function (m) { return "About " + m + (m > 1 ? " minutes" : " minute") + ". Book your debrief right after watching."; },
@@ -270,6 +328,25 @@
     },
     FR: {
       pre: "Votre feuille de route personnalisée",
+      p_pre: "Votre feuille de route gratuite",
+      p_title: function (n) { return n ? [n, ", votre feuille de route est en préparation"] : ["", "Votre feuille de route est en préparation"]; },
+      p_sub: "Construite à partir de votre CV : où vous en êtes aujourd'hui, ce que le marché paie et le chemin le plus logique vers votre CMRP.",
+      p_h: "Progression",
+      p_steps: ["CV reçu", "Rédaction de votre feuille de route", "Enregistrement de la narration", "Montage de votre vidéo"],
+      p_eta: "Environ 25 minutes au total. Vous pouvez fermer cette page : nous vous enverrons le lien par courriel, et revenir ici affiche la progression.",
+      p_slow: "Cela prend un peu plus de temps que d'habitude. Votre feuille de route vous sera envoyée par courriel dès qu'elle sera prête, et elle s'ouvrira sur cette page.",
+      pl_h: "Réservez votre revue de 15 minutes",
+      pl_p: "Choisissez le moment qui vous convient. Nous parcourons ensemble votre feuille de route et répondons à vos questions.",
+      pl_booked: function (w) { return (w ? w.charAt(0).toUpperCase() + w.slice(1) + ". " : "") + "Votre feuille de route s'ouvrira sur cette page dès qu'elle sera prête."; },
+      s_booked: ["Votre revue est réservée", "À bientôt pour votre revue", "Votre feuille de route personnalisée sera prête dans quelques instants et s'ouvrira directement sur cette page."],
+      s_next: "Suivant", s_prev: "Précédent", s_go: "Choisir un moment",
+      slides: [
+        ["Pendant que vous patientez", "Réservez votre revue de 15 minutes", "Votre feuille de route personnalisée sera prête dans quelques instants. Choisissez votre moment dès maintenant et nous la parcourrons ensemble pendant l'appel."],
+        ["Mentorat privé individuel", "Un accompagnement adapté à votre horaire", "Des séances privées avec Christian Dimene, CMRP, planifiées selon votre horaire de travail, y compris les rotations et le travail par quarts."],
+        ["Un plan clair de 8 semaines", "Un jalon chaque semaine", "Vous savez toujours quoi compléter cette semaine, pour avancer à votre rythme et garder le cap."],
+        ["Tout ce qu'il faut pour réussir", "Formation, simulateurs et frais d'examen", "Une formation à la demande sur les 5 piliers du corpus de connaissances de la SMRP, 11 simulateurs d'examen chronométrés, vos frais d'examen CMRP et 1 an d'adhésion à la SMRP, avec une garantie de réussite."],
+        ["Positionnement de carrière", "Faites compter votre CMRP", "Nous repositionnons votre CV et votre profil LinkedIn pour que le CMRP devienne un véritable levier pour votre prochain poste."]
+      ],
       title: function (n) { return n ? [n, ", voici votre feuille de route"] : ["", "Voici votre feuille de route"]; },
       sub: function (r) { return "Où vous en êtes aujourd'hui, ce que le marché paie et recherche" + (r ? " pour le poste de " + r : "") + ", et le chemin le plus logique pour y arriver."; },
       hint: function (m) { return "Environ " + m + (m > 1 ? " minutes" : " minute") + ". Réservez votre débriefing dès la fin de la vidéo."; },
@@ -461,6 +538,77 @@
     });
     if (qs.get("booked")) booked(); else next();
   }
+  // Waiting page (Dec 19, 2026, Google US fast path): shown right after the form while the roadmap and video are made.
+  // Checks every 15 seconds; reloads into the normal page (gate or video) as soon as the video is ready.
+  function prep(d, L, t) {
+    document.title = (L === "FR" ? "Votre feuille de route" : "Your roadmap") + " | Ascend Leadership Group";
+    txt("pre", t.p_pre);
+    var parts = t.p_title(d.first_name), h1 = $("title");
+    if (parts[0]) { var n = document.createElement("span"); n.className = "name"; n.textContent = parts[0]; h1.appendChild(n); }
+    h1.appendChild(document.createTextNode(parts[1]));
+    txt("sub", t.p_sub); txt("p_h", t.p_h); txt("pl_h", t.pl_h); txt("pl_p", t.pl_p); txt("pcal_alt", t.cal_alt);
+    ["res_label", "res_h", "q1", "r1", "q2", "r2", "res_foot"].forEach(function (k) { txt(k, t[k]); });
+    // slides: first one invites the booking, then four program features; 8 seconds each, paused while hovered
+    var box = $("slides"), cur = 0, hold = false, html = "", list = t.slides.slice();
+    if (d.booked) list[0] = t.s_booked;
+    list.forEach(function (sl, i) {
+      html += '<div class="slide' + (i === 0 ? " on" : "") + '"><span class="k">' + esc(sl[0]) + "</span><h2>" + esc(sl[1]) + "</h2><p>" + esc(sl[2]) + "</p>" +
+        (i === 0 && !d.booked ? '<a class="cta-button" href="#plock" id="s_go">' + esc(t.s_go) + "</a>" : "") + "</div>";
+    });
+    html += '<div class="dots">' + list.map(function (_, i) { return '<button type="button" aria-label="' + (i + 1) + '"' + (i === 0 ? ' class="on"' : "") + "></button>"; }).join("") + "</div>";
+    html += '<div class="snav"><button type="button" id="s_prev" aria-label="' + esc(t.s_prev) + '">&#8249;</button><button type="button" id="s_next" aria-label="' + esc(t.s_next) + '">&#8250;</button></div>';
+    box.innerHTML = html;
+    var sl = box.querySelectorAll(".slide"), dt = box.querySelectorAll(".dots button");
+    function show(i) { cur = (i + sl.length) % sl.length; for (var k = 0; k < sl.length; k++) { sl[k].classList.toggle("on", k === cur); dt[k].classList.toggle("on", k === cur); } }
+    for (var k = 0; k < dt.length; k++) (function (k) { dt[k].addEventListener("click", function () { show(k); }); })(k);
+    $("s_prev").addEventListener("click", function () { show(cur - 1); });
+    $("s_next").addEventListener("click", function () { show(cur + 1); });
+    box.addEventListener("mouseenter", function () { hold = true; }); box.addEventListener("mouseleave", function () { hold = false; });
+    setInterval(function () { if (!hold) show(cur + 1); }, 8000);
+    if ($("s_go")) $("s_go").addEventListener("click", function (e) { e.preventDefault(); try { $("plock").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (x) {} });
+    function steps(stage, slow) {
+      $("psteps").innerHTML = t.p_steps.map(function (l, i) {
+        var c = i < stage ? "done" : i === stage ? "now" : "";
+        return '<li class="' + c + '"><i>' + (i < stage ? "&#10003;" : "") + "</i>" + esc(l) + "</li>";
+      }).join("");
+      txt("p_eta", slow ? t.p_slow : t.p_eta);
+    }
+    function bookedView(rv) {
+      var w = "";
+      try { if (rv && rv.start_at) w = new Date(rv.start_at).toLocaleString(L === "FR" ? "fr-CA" : "en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }); } catch (e) {}
+      txt("pl_h", t.rv_title); txt("pl_p", t.pl_booked(w)); $("prep-cal").hidden = true; $("pcal_alt").hidden = true;
+    }
+    steps(d.step || 1, d.slow);
+    if (d.booked) bookedView(d.review);
+    else if (d.booking_url) {
+      var bu = d.booking_url.split("?"), sid = bu[0].replace(/\/+$/, "").split("/").pop();
+      var pf = d.prefill || {}, kv = [];
+      function put(k, v) { v = String(v || "").replace(/[;:]/g, " ").trim(); if (v) kv.push(k + ":" + encodeURIComponent(v)); }
+      put("First Name", pf.first); put("Last Name", pf.last); put("Email", pf.email); put("Contact Number", pf.phone);
+      var embed = bu[0].replace(/\/[^\/]*$/, "") + "/portal-embed#/" + sid + (kv.length ? "?defaultParams=" + encodeURIComponent(kv.join(";")) : "");
+      var sc = document.createElement("script");
+      sc.src = "https://bookings.nimbuspop.com/assets/embed.js";
+      sc.onload = function () { try { Bookings.inlineEmbed({ url: embed, parent: "#prep-cal", height: "600px" }); } catch (e) {} };
+      document.head.appendChild(sc);
+      $("pcal_alt").href = d.booking_url; $("pcal_alt").addEventListener("click", function () { send("book_click"); });
+    }
+    $("room").hidden = true; $("gate").hidden = true; $("prep").hidden = false;
+    $("loading").hidden = true; $("main").hidden = false;
+    try { localStorage.setItem("ascend_rm_t", token); } catch (e) {}
+    var started = Date.now(), wasBooked = !!d.booked;
+    function poll(fast) {
+      fetch(API + "?t=" + encodeURIComponent(token) + "&check=1", { headers: { "Accept": "application/json" } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (x) {
+          if (x && !x.preparing) { location.replace(location.pathname + "?id=" + encodeURIComponent(token)); return; }   // ready: normal page
+          if (x) { steps(x.step || 1, x.slow); if (x.booked && !wasBooked) { wasBooked = true; location.replace(location.pathname + "?id=" + encodeURIComponent(token)); return; } }
+          if (Date.now() - started < 3 * 3600000) setTimeout(poll, fast ? 3000 : 15000);
+        })
+        .catch(function () { setTimeout(poll, 15000); });
+    }
+    window.addEventListener("message", function (e) { if (e.origin === location.origin && e.data && e.data.ascend === "booked") poll(true); });
+    setTimeout(poll, 15000);
+  }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
   fetch(API + "?t=" + encodeURIComponent(token) + MEQ, { headers: { "Accept": "application/json" } })
@@ -468,6 +616,7 @@
     .then(function (d) {
       var L = d.lang === "FR" ? "FR" : "EN", t = T[L];
       chrome(L);
+      if (d.preparing) { prep(d, L, t); return; }
       if (d.gated) { gate(d, L, t); return; }
       document.title = (L === "FR" ? "Votre feuille de route" : "Your roadmap") + " | Ascend Leadership Group";
       txt("pre", t.pre);

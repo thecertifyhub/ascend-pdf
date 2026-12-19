@@ -98,6 +98,39 @@ async function live(t: string) {
   });
 }
 
+/** Waiting page (Dec 19, 2026, Google US fast path): right after the form, the lead lands on their page while the
+ *  roadmap is written and the video is made. Shows the progress and the booking calendar; the page reloads itself
+ *  when the video is ready. Only for fast path sources; every other request stays "not found" until it is sent. */
+async function preparing(u: URL) {
+  const t = u.searchParams.get("t") ?? "";
+  if (!/^[A-Za-z0-9-]{20,64}$/.test(t)) return json({ error: "not_found" }, 404);
+  const { data: q } = await sb.from("roadmap_requests")
+    .select("id,first_name,last_name,email,phone,language,status,source,created_at,video_path,live_call").eq("token", t).maybeSingle();
+  if (!q || q.live_call || !["google_us", "google_test"].includes(q.source)) return json({ error: "not_found" }, 404);
+  const lang = q.language === "FR" ? "FR" : "EN";
+  // steps: 1 roadmap being written, 2 voice being recorded, 3 video being built
+  const step = ["received", "generating"].includes(q.status) ? 1 : ["to_review", "approved"].includes(q.status) ? 2 : q.status === "voiced" ? 3 : 3;
+  const mins = (Date.now() - Date.parse(q.created_at)) / 60000;
+  const stuck = ["error", "not_fit"].includes(q.status) || (q.status === "to_review" && mins > 10);
+  const rv = await review(q.email);
+  if (u.searchParams.get("check")) return json({ preparing: true, step, booked: !!rv, slow: stuck || mins > 60 });
+  const { data: s0 } = await sb.from("roadmap_machine_settings").select("booking_url_en,booking_url_fr").eq("id", 1).single();
+  const base = (lang === "FR" ? s0?.booking_url_fr : s0?.booking_url_en) ?? null;
+  const name = [q.first_name, q.last_name].map((x: any) => String(x ?? "").trim()).filter(Boolean).join(" ");
+  const booking_url = base ? base + (base.includes("?") ? "&" : "?") + "Name=" + encodeURIComponent(name) + "&Email=" + encodeURIComponent(String(q.email ?? "").trim()) : null;
+  if (u.searchParams.get("me") !== "1") {
+    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const { count } = await sb.from("roadmap_views").select("id", { count: "exact", head: true }).eq("request_id", q.id).eq("event", "open").eq("detail", "wait").gte("at", since);
+    if (!count) await sb.from("roadmap_views").insert({ request_id: q.id, event: "open", detail: "wait" });   // landed on the waiting page
+  }
+  return json({
+    preparing: true, step, slow: stuck || mins > 60, booked: !!rv,
+    review: rv ? { start_at: rv.start_at, upcoming: Date.parse(rv.start_at) > Date.now() } : null,
+    first_name: String(q.first_name ?? "").trim().split(/\s+/)[0], lang, booking_url,
+    prefill: { first: String(q.first_name ?? "").trim(), last: String(q.last_name ?? "").trim(), email: String(q.email ?? "").trim(), phone: phoneE164(q.phone) },
+  });
+}
+
 Deno.serve(async (r) => {
   if (r.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const u = new URL(r.url);
@@ -106,7 +139,7 @@ Deno.serve(async (r) => {
 
   if (r.method === "GET") {
     const q = await byToken(u.searchParams.get("t") ?? "");
-    if (!q) return json({ error: "not_found" }, 404);
+    if (!q) return await preparing(u);
     const lang = q.language === "FR" ? "FR" : "EN";
     // Dec 16, 2026: only the live roadmap call source (src=call) is never gated. followup_channel='call' means Simone phones the lead.
     const gatable = !q.live_call && q.source !== "call" && q.sent_at && Date.parse(q.sent_at) >= GATE_FROM;
@@ -180,7 +213,11 @@ Deno.serve(async (r) => {
 
   if (r.method === "POST") {
     const b = await r.json().catch(() => ({}));
-    const q = await byToken(b.t);
+    let q: any = await byToken(b.t);
+    if (!q && /^[A-Za-z0-9-]{20,64}$/.test(b.t ?? "")) {   // waiting page (fast path): booking clicks before the video is ready
+      const { data: w } = await sb.from("roadmap_requests").select("id,source").eq("token", b.t).maybeSingle();
+      if (w && ["google_us", "google_test"].includes(w.source)) q = w;
+    }
     if (!q) return json({ error: "not_found" }, 404);
     const ev = String(b.event ?? "");
     if (!EVENTS.has(ev)) return json({ error: "bad_event" }, 400);

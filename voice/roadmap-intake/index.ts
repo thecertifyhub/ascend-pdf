@@ -215,7 +215,7 @@ Deno.serve(async (r) => {
       target_role: f.target_family, target_family: f.target_family === "other" ? null : f.target_family,
       target_title: f.target_title || null, note: f.note || null, phone: f.phone || null,
       consent_at: now, resume_path: b.upload_id, status: "received",
-    }).select("id").single();
+    }).select("id,token").single();
     if (error) return json({ error: "save" }, 500);
 
     // the generator drafts the roadmap for Christian's review (status received -> generating -> to_review).
@@ -225,6 +225,8 @@ Deno.serve(async (r) => {
     EdgeRuntime.waitUntil(fetch(URL_ + "/functions/v1/roadmap-generate", { method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + SERVICE }, body: JSON.stringify({ request_id: row.id }) })
       .then((x) => x.text()).catch(() => null));
+    // Dec 19, 2026: Google US fast path: the form sends the lead straight to their page (the waiting page)
+    if (source === "google_us" || source === "google_test") return json({ ok: true, token: row.token });
     return json({ ok: true });
   }
   return json({ error: "action" }, 400);

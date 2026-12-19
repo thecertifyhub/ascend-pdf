@@ -62,6 +62,30 @@ Deno.serve(async (r) => {
   const body = await r.json().catch(() => ({}));
   const a = body.action;
 
+  // Dec 19, 2026 (Christian): Google US fast path. The database asks for this (engine secret) once the draft is written.
+  // Approved without review unless the generator raised a red flag; the clean streak is left alone.
+  if (a === "auto_approve") {
+    if (!engOk) return json({ error: "engine only" }, 403);
+    const { data: req } = await sb.from("roadmap_requests").select("id,source,status,language,first_name,last_name,email,token").eq("id", body.id).single();
+    if (!req || !["google_us", "google_test"].includes(req.source) || req.status !== "to_review") return json({ skipped: true });
+    const { data: draft } = await sb.from("roadmap_drafts").select("json_generated,flags").eq("request_id", req.id).single();
+    const red = (draft?.flags || []).filter((f: any) => f.red);
+    const nm = [req.first_name, req.last_name].filter(Boolean).join(" ");
+    if (!draft?.json_generated || red.length) {
+      await sb.from("cadence_outbox").insert({ lead_email: "fast:" + req.email, program: "ROADMAP", type: "roadmap_fast_held", to_email: "info@thecertifyhub.com", bcc: [],
+        subject: (req.source === "google_test" ? "TEST: " : "") + "Google Ads roadmap needs your review: " + nm,
+        html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:640px"><p>The roadmap for <b>' + nm +
+          "</b> was not approved automatically: " + (red.length ? red.map((f: any) => String((f.code ? f.code + ": " : "") + (f.reason || "red flag"))).join("; ") : "no draft found") +
+          '.</p><p>The lead is waiting on their page. Please review it now: <a href="https://ascendleadershipgroup.ca/roadmap/roadmap-review.html">Review page</a></p></div>',
+        send_date: new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" }), scheduled_for: now() });
+      return json({ held: true, red: red.length });
+    }
+    const lang = req.language === "FR" ? "FR" : "EN";
+    await sb.from("roadmap_drafts").update({ json_approved: tidy(draft.json_generated, lang), approved_at: now() }).eq("request_id", req.id);
+    await sb.from("roadmap_requests").update({ status: "approved", reviewed_at: now(), updated_at: now() }).eq("id", req.id).eq("status", "to_review");
+    return json({ approved: true });
+  }
+
   if (a === "list") {
     let q = sb.from("roadmap_requests").select("id,first_name,last_name,email,language,region,source,status,target_family,target_title,created_at,sent_at,token,live_call").order("created_at", { ascending: false }).limit(200);
     if (body.status && body.status !== "all") q = q.eq("status", body.status);
