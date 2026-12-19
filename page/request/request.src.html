@@ -267,7 +267,7 @@
   var L = (qs.get("lang") || "").toLowerCase() === "fr" ? "FR" : (qs.get("lang") || "").toLowerCase() === "en" ? "EN"
     : ((navigator.language || "").toLowerCase().indexOf("fr") === 0 ? "FR" : "EN");
   var upload = null, fileName = "", reading = false, sent = false;
-  var isAd = /^(gads|google_us)$/.test((qs.get("src") || "").toLowerCase());
+  var isAd = /^(gads|google_us|google_test)$/.test((qs.get("src") || "").toLowerCase());
   var isCall = (qs.get("src") || "").toLowerCase() === "call";
   if (isAd) {
     ["EN", "FR"].forEach(function (k) { for (var f in AD[k]) T[k][f] = AD[k][f]; });
