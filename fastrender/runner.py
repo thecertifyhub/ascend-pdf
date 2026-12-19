@@ -20,4 +20,4 @@ if __name__ == "__main__":
     t = out["timing"]
     t["upload_s"] = round(time.time() - tu, 1)
     json.dump({"timing": t, "seconds": out["seconds"], "scenes": out["scenes"], "mp4_bytes": len(out["mp4"]),
-               "pdf_bytes": len(out["pdf"]), "paths": {k: v["path"] for k, v in s.items()}}, open(sys.argv[2], "w"))
+               "pdf_bytes": len(out["pdf"]), "paths": {k: v["path"] for k, v in s.items() if isinstance(v, dict)}}, open(sys.argv[2], "w"))
