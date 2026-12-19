@@ -101,6 +101,23 @@ async function live(t: string) {
 /** Waiting page (Dec 19, 2026, Google US fast path): right after the form, the lead lands on their page while the
  *  roadmap is written and the video is made. Shows the progress and the booking calendar; the page reloads itself
  *  when the video is ready. Only for fast path sources; every other request stays "not found" until it is sent. */
+// Waiting-page progress (Dec 19, 2026): an estimate from the real stage and the usual time of each stage, never 100
+// before the video is ready. Writing 0-25% (about 75 s), narration 25-40% (about 45 s), filming 40-95% (about 200 s),
+// then a slow creep to 99%. Returns [now, 15 seconds from now] so the page can animate between checks.
+function progress(status: string, created: string, updated: string): [number, number] {
+  const at = (s: number) => {
+    const sc = s - Date.parse(created) / 1000, su = s - Date.parse(updated || created) / 1000;
+    let p: number;
+    if (["received", "generating"].includes(status)) p = 25 * Math.min(1, sc / 75) - 1;
+    else if (["to_review", "approved", "voiced"].includes(status)) p = 25 + 15 * Math.min(1, su / 45) - 1;
+    else if (status === "building") p = su <= 200 ? 40 + 55 * su / 200 : 95 + 4 * (1 - Math.exp(-(su - 200) / 120));
+    else p = 5;
+    return Math.max(1, Math.min(99, Math.round(p)));
+  };
+  const now = Date.now() / 1000;
+  return [at(now), at(now + 15)];
+}
+
 async function preparing(u: URL) {
   const t = u.searchParams.get("t") ?? "";
   if (!/^[A-Za-z0-9-]{20,64}$/.test(t)) return json({ error: "not_found" }, 404);
@@ -112,8 +129,10 @@ async function preparing(u: URL) {
   const step = ["received", "generating"].includes(q.status) ? 1 : ["to_review", "approved"].includes(q.status) ? 2 : q.status === "voiced" ? 3 : 3;
   const mins = (Date.now() - Date.parse(q.created_at)) / 60000;
   const stuck = ["error", "not_fit"].includes(q.status) || (q.status === "to_review" && mins > 10);
+  const slow = stuck || mins > 15;   // Dec 19, 2026: about 5 minutes in total now (video filmed on Render Workflows)
+  const pp = progress(q.status, q.created_at, q.updated_at);
   const rv = await review(q.email);
-  if (u.searchParams.get("check")) return json({ preparing: true, step, booked: !!rv, slow: stuck || mins > 60 });
+  if (u.searchParams.get("check")) return json({ preparing: true, step, booked: !!rv, slow, pct: pp[0], pct_next: pp[1] });
   const { data: s0 } = await sb.from("roadmap_machine_settings").select("booking_url_en,booking_url_fr").eq("id", 1).single();
   const base = (lang === "FR" ? s0?.booking_url_fr : s0?.booking_url_en) ?? null;
   const name = [q.first_name, q.last_name].map((x: any) => String(x ?? "").trim()).filter(Boolean).join(" ");
@@ -124,7 +143,7 @@ async function preparing(u: URL) {
     if (!count) await sb.from("roadmap_views").insert({ request_id: q.id, event: "open", detail: "wait" });   // landed on the waiting page
   }
   return json({
-    preparing: true, step, slow: stuck || mins > 60, booked: !!rv,
+    preparing: true, step, slow, booked: !!rv, pct: pp[0], pct_next: pp[1],
     review: rv ? { start_at: rv.start_at, upcoming: Date.parse(rv.start_at) > Date.now() } : null,
     first_name: String(q.first_name ?? "").trim().split(/\s+/)[0], lang, booking_url,
     prefill: { first: String(q.first_name ?? "").trim(), last: String(q.last_name ?? "").trim(), email: String(q.email ?? "").trim(), phone: phoneE164(q.phone) },
