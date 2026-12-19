@@ -109,7 +109,7 @@ function progress(status: string, created: string, updated: string): [number, nu
     const sc = s - Date.parse(created) / 1000, su = s - Date.parse(updated || created) / 1000;
     let p: number;
     if (["received", "generating"].includes(status)) p = 25 * Math.min(1, sc / 75) - 1;
-    else if (["to_review", "approved", "voiced"].includes(status)) p = 25 + 15 * Math.min(1, su / 45) - 1;
+    else if (["to_review", "approved", "voicing", "voiced"].includes(status)) p = 25 + 15 * Math.min(1, su / 45) - 1;
     else if (status === "building") p = su <= 200 ? 40 + 55 * su / 200 : 95 + 4 * (1 - Math.exp(-(su - 200) / 120));
     else p = 5;
     return Math.max(1, Math.min(99, Math.round(p)));

@@ -142,7 +142,8 @@ def _run_v2_remote(req_id):
     try:
         r = requests.post(f"{RENDER_API}/task-runs", headers=h, timeout=30,
                           json={"task": WORKFLOW_TASK, "input": [req_id], "idempotencyKey": f"build-{req_id}-{int(time.time() // 3600)}"})
-        r.raise_for_status()
+        if r.status_code >= 300:
+            raise RuntimeError(f"{r.status_code}: {r.text[:300]}")
         run = r.json()["id"]
         engine.log("roadmap", req_id, "workflow started", run)
     except Exception as e:
