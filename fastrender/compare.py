@@ -39,7 +39,7 @@ if __name__ == "__main__":
     out["worst"] = [{"frame": n, "t": round((n - 1) / 30, 2), "db": v} for n, v in lows]
     # sound: decoded audio difference
     r = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", A, "-i", B, "-filter_complex",
-                        "[0:a][1:a]amix=inputs=2:weights='1 -1':normalize=0,volumedetect", "-f", "null", "-"],
+                        "[0:a][1:a]amerge=inputs=2,pan=stereo|c0=c0-c2|c1=c1-c3,volumedetect", "-f", "null", "-"],
                        capture_output=True, text=True)
     out["audio_diff"] = [l.split("] ")[-1] for l in r.stderr.splitlines() if "volume" in l]
     # stills of the worst frames, side by side, for a look

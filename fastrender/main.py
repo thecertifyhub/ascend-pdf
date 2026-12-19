@@ -41,5 +41,11 @@ def compare(ctx: TaskContext, live: str, test: str, still_slots: list) -> dict:
     return _script("compare.py", {"live": live, "test": test, "still_slots": still_slots})
 
 
+
+@app.task(plan="2c-4g")
+def stills(ctx: TaskContext, live: str, test: str, times: list) -> dict:
+    return _script("stills.py", {"live": live, "test": test, "times": times})
+
+
 if __name__ == "__main__":
     app.start()

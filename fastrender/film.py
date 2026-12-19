@@ -58,7 +58,9 @@ def film_piece(a):
     t = time.time()
     tmp = out + ".part.mp4"
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(FPS), "-c:v", "mjpeg", "-i", "-",
-                           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", str(FPS), tmp],
+                           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                           # same colour tags as the live server's ffmpeg writes (tv range, bt470bg)
+                           "-color_range", "tv", "-colorspace", "bt470bg", "-r", str(FPS), tmp],
                           stdin=subprocess.PIPE)
     last, lastsig, shots = None, None, 0
     for fi in range(f0, f1):
