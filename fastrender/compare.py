@@ -36,6 +36,14 @@ if __name__ == "__main__":
     out["frames_identical"] = sum(1 for _, v in vals if v >= 999)
     out["frames_below_45db"] = sum(1 for _, v in vals if v < 45)
     out["frames_below_40db"] = sum(1 for _, v in vals if v < 40)
+    segs, cur = [], None
+    for n, v in vals:
+        if v < 40:
+            if cur and n - cur[1] <= 15:
+                cur[1] = n; cur[2] = min(cur[2], v)
+            else:
+                cur = [n, n, v]; segs.append(cur)
+    out["low_segments"] = [{"from_s": round((a - 1) / 30, 2), "to_s": round((b - 1) / 30, 2), "min_db": m} for a, b, m in segs]
     out["worst"] = [{"frame": n, "t": round((n - 1) / 30, 2), "db": v} for n, v in lows]
     # sound: decoded audio difference
     r = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", A, "-i", B, "-filter_complex",
