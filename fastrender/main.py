@@ -47,5 +47,12 @@ def stills(ctx: TaskContext, live: str, test: str, times: list) -> dict:
     return _script("stills.py", {"live": live, "test": test, "times": times})
 
 
+
+@app.task(plan="8c-32g", timeout_seconds=2400)
+def build(ctx: TaskContext, req_id: str) -> dict:
+    """Production: film and save one approved v2 roadmap (started by ascend-pdf, which falls back to its own render)."""
+    return _script("prod.py", {"req_id": req_id, "workers": 8})
+
+
 if __name__ == "__main__":
     app.start()

@@ -1,6 +1,6 @@
 """Background job for the Free Roadmap build: fetch the approved roadmap from Supabase, build the
 PPTX and PDF, and hand both back through the secret-checked RPCs (same pattern as engine.py)."""
-import base64, re, threading, traceback
+import base64, os, re, threading, traceback
 import requests
 import engine, roadmap
 
@@ -125,6 +125,54 @@ def _run_v2(req_id, job):
         engine.log("roadmap", req_id, "built v2", {k: v for k, v in meta.items() if k != "log"} | {"mp4_bytes": len(out["mp4"])})
 
 
+RENDER_API = "https://api.render.com/v1"
+WORKFLOW_TASK = os.environ.get("VIDEO_WORKFLOW_TASK", "ascend-fastrender-test/build")
+
+
+def _run_v2_remote(req_id):
+    """Dec 19, 2026: film the v2 video on Render Workflows (8 CPUs in parallel, about 3 minutes instead of about 24).
+    The workflow does every step _run_v2 does (same RPCs, same files). Returns True when it finished the roadmap;
+    False means: build here as before (no API key, the run could not start, it failed, or it took too long),
+    but only while the roadmap is still building and has no video, so nothing is ever delivered twice."""
+    import time
+    key = os.environ.get("RENDER_API_KEY")
+    if not key:
+        return False
+    h = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    try:
+        r = requests.post(f"{RENDER_API}/task-runs", headers=h, timeout=30,
+                          json={"task": WORKFLOW_TASK, "input": [req_id], "idempotencyKey": f"build-{req_id}-{int(time.time() // 3600)}"})
+        r.raise_for_status()
+        run = r.json()["id"]
+        engine.log("roadmap", req_id, "workflow started", run)
+    except Exception as e:
+        engine.log("roadmap", req_id, "workflow not started", str(e)[:300])
+        return False
+    deadline, status = time.time() + 35 * 60, None
+    while time.time() < deadline:
+        time.sleep(10)
+        try:
+            d = requests.get(f"{RENDER_API}/task-runs/{run}", headers=h, timeout=30).json()
+            status = d.get("status")
+        except Exception:
+            continue   # a missed check is not a failure
+        if status == "completed":
+            engine.log("roadmap", req_id, "workflow done", str(d.get("results"))[:500])
+            return True
+        if status in ("failed", "canceled"):
+            engine.log("roadmap", req_id, "workflow " + status, str(d.get("error"))[:1000])
+            break
+    try:
+        st = engine.rpc("roadmap_build_state", p_secret=engine.ENGINE_SECRET, p_id=req_id) or {}
+    except Exception:
+        st = {}
+    if st.get("video_at") or st.get("status") not in ("building", "ready_to_export"):
+        engine.log("roadmap", req_id, "workflow ended, roadmap already past building: no local build", str(st))
+        return True
+    engine.log("roadmap", req_id, "workflow fallback: building here", status)
+    return False
+
+
 _lock = threading.Lock()
 _running = set()
 
@@ -145,7 +193,8 @@ def _run(req_id):
             engine.log("roadmap", req_id, "not in a buildable status")
             return
         if (job.get("request") or {}).get("video_style") == "v2" and not job.get("live"):
-            _run_v2(req_id, job)
+            if not _run_v2_remote(req_id):
+                _run_v2(req_id, job)
             return
         pptx, meta = roadmap.build(job)
         pdf = roadmap.to_pdf(pptx)
