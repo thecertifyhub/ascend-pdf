@@ -263,7 +263,7 @@
       p_title: function (n) { return n ? [n, ", your roadmap is being prepared"] : ["", "Your roadmap is being prepared"]; },
       p_sub: "Built from your resume: where you stand today, what the market pays, and the most logical path to your CMRP.",
       p_h: "Progress",
-      p_steps: ["Resume received", "Writing your roadmap", "Recording your narration", "Building your video"],
+      p_steps: ["Resume received", "Writing your roadmap", "Building your personalized roadmap"],
       p_eta: "About 25 minutes in total. You can close this page: we will email you the link, and coming back here shows your progress.",
       p_slow: "This is taking a little longer than usual. Your roadmap will arrive by email as soon as it is ready, and it will open on this page.",
       pl_h: "Book your 15-minute roadmap review",
@@ -332,7 +332,7 @@
       p_title: function (n) { return n ? [n, ", votre feuille de route est en pr\u00e9paration"] : ["", "Votre feuille de route est en pr\u00e9paration"]; },
       p_sub: "Construite \u00e0 partir de votre CV : o\u00f9 vous en \u00eates aujourd'hui, ce que le march\u00e9 paie et le chemin le plus logique vers votre CMRP.",
       p_h: "Progression",
-      p_steps: ["CV re\u00e7u", "R\u00e9daction de votre feuille de route", "Enregistrement de la narration", "Montage de votre vid\u00e9o"],
+      p_steps: ["CV re\u00e7u", "R\u00e9daction de votre feuille de route", "Cr\u00e9ation de votre feuille de route personnalis\u00e9e"],
       p_eta: "Environ 25 minutes au total. Vous pouvez fermer cette page : nous vous enverrons le lien par courriel, et revenir ici affiche la progression.",
       p_slow: "Cela prend un peu plus de temps que d'habitude. Votre feuille de route vous sera envoy\u00e9e par courriel d\u00e8s qu'elle sera pr\u00eate, et elle s'ouvrira sur cette page.",
       pl_h: "R\u00e9servez votre revue de 15 minutes",
@@ -567,6 +567,7 @@
     setInterval(function () { if (!hold) show(cur + 1); }, 8000);
     if ($("s_go")) $("s_go").addEventListener("click", function (e) { e.preventDefault(); try { $("plock").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (x) {} });
     function steps(stage, slow) {
+      stage = Math.min(stage, t.p_steps.length - 1);   // API steps 1 to 3: writing, then narration and video shown as one step
       $("psteps").innerHTML = t.p_steps.map(function (l, i) {
         var c = i < stage ? "done" : i === stage ? "now" : "";
         return '<li class="' + c + '"><i>' + (i < stage ? "&#10003;" : "") + "</i>" + esc(l) + "</li>";
