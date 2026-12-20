@@ -132,7 +132,7 @@ async function preparing(u: URL) {
   const slow = stuck || mins > 15;   // Dec 19, 2026: about 5 minutes in total now (video filmed on Render Workflows)
   const pp = progress(q.status, q.created_at, q.updated_at);
   const rv = await review(q.email);
-  if (u.searchParams.get("check")) return json({ preparing: true, step, booked: !!rv, slow, pct: pp[0], pct_next: pp[1] });
+  if (u.searchParams.get("check")) return json({ preparing: true, step, booked: !!rv, review: rv || null, slow, pct: pp[0], pct_next: pp[1] });
   const { data: s0 } = await sb.from("roadmap_machine_settings").select("booking_url_en,booking_url_fr").eq("id", 1).single();
   const base = (lang === "FR" ? s0?.booking_url_fr : s0?.booking_url_en) ?? null;
   const name = [q.first_name, q.last_name].map((x: any) => String(x ?? "").trim()).filter(Boolean).join(" ");

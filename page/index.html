@@ -129,8 +129,10 @@
   /* waiting page (Dec 19, 2026, Google US fast path): progress, 5 slides about the program, booking calendar */
   .prep { margin-top:-150px; position:relative; z-index:2; }
   .slides { position:relative; background:var(--green-deep); color:var(--white); border-radius:10px; box-shadow:0 24px 60px rgba(26,64,48,.28); overflow:hidden; min-height:300px; }
-  .slide { position:absolute; inset:0; padding:44px 48px 64px; opacity:0; transition:opacity .6s ease; display:flex; flex-direction:column; justify-content:center; pointer-events:none; }
-  .slide.on { opacity:1; position:relative; pointer-events:auto; }
+  .slide { position:absolute; inset:0; padding:44px 48px 64px; opacity:0; transform:translateY(12px); transition:opacity .7s ease, transform .7s ease; display:flex; flex-direction:column; justify-content:center; pointer-events:none; }
+  .slide.on { opacity:1; transform:none; position:relative; pointer-events:auto; }
+  .slide.out { opacity:0; transform:translateY(-8px); position:relative; transition-duration:.4s; }
+  .pdone { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:50%; background:var(--gold); color:var(--green-deep); font-weight:800; margin-right:10px; vertical-align:middle; }
   .slide .k { color:var(--gold); font-size:13px; font-weight:700; letter-spacing:2px; text-transform:uppercase; margin-bottom:12px; }
   .slide h2 { font-family:var(--display); font-weight:600; font-size:32px; line-height:1.2; letter-spacing:-.5px; margin-bottom:12px; text-wrap:balance; }
   .slide p { color:var(--mist); font-size:17px; max-width:640px; }
@@ -276,6 +278,7 @@
       pl_booked: function (w) { return (w ? w + ". " : "") + "Your roadmap will open on this page as soon as it is ready."; },
       s_booked: ["You are booked", "See you at your review", "Your personalized roadmap will be ready momentarily, and it will open right here on this page."],
       s_next: "Next", s_prev: "Previous", s_go: "Choose a time",
+      pb_saving: "Saving your time. This page updates by itself in a moment.",
       slides: [
         ["While you wait", "Book your 15-minute roadmap review", "Your personalized roadmap will be ready momentarily. Pick your time now and we will go through it together on the call."],
         ["Private 1-on-1 mentorship", "Coaching built around your schedule", "Private sessions with Christian Dimene, CMRP, planned around your work schedule, including rotations and shift work."],
@@ -345,6 +348,7 @@
       pl_booked: function (w) { return (w ? w.charAt(0).toUpperCase() + w.slice(1) + ". " : "") + "Votre feuille de route s'ouvrira sur cette page d\u00e8s qu'elle sera pr\u00eate."; },
       s_booked: ["Votre revue est r\u00e9serv\u00e9e", "\u00c0 bient\u00f4t pour votre revue", "Votre feuille de route personnalis\u00e9e sera pr\u00eate dans quelques instants et s'ouvrira directement sur cette page."],
       s_next: "Suivant", s_prev: "Pr\u00e9c\u00e9dent", s_go: "Choisir un moment",
+      pb_saving: "Enregistrement de votre cr\u00e9neau. Cette page se met \u00e0 jour d'elle-m\u00eame dans un instant.",
       slides: [
         ["Pendant que vous patientez", "R\u00e9servez votre revue de 15 minutes", "Votre feuille de route personnalis\u00e9e sera pr\u00eate dans quelques instants. Choisissez votre moment d\u00e8s maintenant et nous la parcourrons ensemble pendant l'appel."],
         ["Mentorat priv\u00e9 individuel", "Un accompagnement adapt\u00e9 \u00e0 votre horaire", "Des s\u00e9ances priv\u00e9es avec Christian Dimene, CMRP, planifi\u00e9es selon votre horaire de travail, y compris les rotations et le travail par quarts."],
@@ -564,12 +568,27 @@
     html += '<div class="snav"><button type="button" id="s_prev" aria-label="' + esc(t.s_prev) + '">&#8249;</button><button type="button" id="s_next" aria-label="' + esc(t.s_next) + '">&#8250;</button></div>';
     box.innerHTML = html;
     var sl = box.querySelectorAll(".slide"), dt = box.querySelectorAll(".dots button");
-    function show(i) { cur = (i + sl.length) % sl.length; for (var k = 0; k < sl.length; k++) { sl[k].classList.toggle("on", k === cur); dt[k].classList.toggle("on", k === cur); } }
+    // Dec 19, 2026: the current slide fades out, then the next one fades in (no overlap)
+    var fadeT = null, shownAt = Date.now();
+    function show(i) {
+      shownAt = Date.now();
+      var nx = (i + sl.length) % sl.length;
+      if (nx === cur && !fadeT) return;
+      var was = sl[cur]; cur = nx;
+      for (var k = 0; k < dt.length; k++) dt[k].classList.toggle("on", k === cur);
+      clearTimeout(fadeT);
+      for (var j = 0; j < sl.length; j++) if (sl[j] !== was) sl[j].classList.remove("on", "out");
+      was.classList.remove("on"); was.classList.add("out");
+      fadeT = setTimeout(function () { fadeT = null; was.classList.remove("out"); sl[cur].classList.add("on"); }, 400);
+    }
+    function firstSlide(c) {   // the first slide becomes "You are booked" once the review is booked
+      sl[0].innerHTML = '<span class="k">' + esc(c[0]) + "</span><h2>" + esc(c[1]) + "</h2><p>" + esc(c[2]) + "</p>";
+    }
     for (var k = 0; k < dt.length; k++) (function (k) { dt[k].addEventListener("click", function () { show(k); }); })(k);
     $("s_prev").addEventListener("click", function () { show(cur - 1); });
     $("s_next").addEventListener("click", function () { show(cur + 1); });
     box.addEventListener("mouseenter", function () { hold = true; }); box.addEventListener("mouseleave", function () { hold = false; });
-    setInterval(function () { if (!hold) show(cur + 1); }, 8000);
+    setInterval(function () { if (!hold && Date.now() - shownAt >= 8000) show(cur + 1); }, 500);   // 8 s after the last change, manual or not
     if ($("s_go")) $("s_go").addEventListener("click", function (e) { e.preventDefault(); try { $("plock").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (x) {} });
     // one progress bar (Dec 19, 2026): the server's estimate now and 15 s later; the bar moves between the two until the next check
     var bar = { from: 1, to: 1, t0: Date.now(), shown: 1 };
@@ -614,12 +633,27 @@
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (x) {
           if (x && !x.preparing) { location.replace(location.pathname + "?id=" + encodeURIComponent(token)); return; }   // ready: normal page
-          if (x) { steps(x.step || 1, x.slow, x.pct, x.pct_next); if (x.booked && !wasBooked) { wasBooked = true; location.replace(location.pathname + "?id=" + encodeURIComponent(token)); return; } }
-          if (Date.now() - started < 3 * 3600000) setTimeout(poll, fast ? 3000 : 15000);
+          if (x) {
+            steps(x.step || 1, x.slow, x.pct, x.pct_next);
+            if (x.booked && !wasBooked) {   // Dec 19, 2026: updated in place, no reload
+              wasBooked = true; saving = false; clearTimeout(saveT);
+              bookedView(x.review); firstSlide(t.s_booked); show(0);
+            }
+          }
+          if (Date.now() - started < 3 * 3600000) setTimeout(poll, saving ? 3000 : 15000);
         })
         .catch(function () { setTimeout(poll, 15000); });
     }
-    window.addEventListener("message", function (e) { if (e.origin === location.origin && e.data && e.data.ascend === "booked") poll(true); });
+    // booked in the calendar: confirm right away, then show the date and time once the booking reaches our system
+    var saving = false, saveT = null;
+    window.addEventListener("message", function (e) {
+      if (e.origin !== location.origin || !e.data || e.data.ascend !== "booked" || wasBooked || saving) return;
+      saving = true;
+      $("prep-cal").hidden = true; $("pcal_alt").hidden = true;
+      $("pl_h").innerHTML = '<span class="pdone">&#10003;</span>' + esc(t.s_booked[0]); txt("pl_p", t.pb_saving);
+      saveT = setTimeout(function () { if (!wasBooked) { saving = false; txt("pl_p", t.pl_booked("")); } }, 180000);
+      poll(true);
+    });
     setTimeout(poll, 15000);
   }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }

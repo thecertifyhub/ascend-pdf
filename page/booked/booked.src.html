@@ -10,6 +10,7 @@
   .box { padding:40px 24px; max-width:520px; }
   .spin { width:46px; height:46px; margin:0 auto 18px; border:4px solid rgba(255,255,255,.2); border-top-color:#fdb338; border-radius:50%; animation:spin 0.9s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
+  .done { width:46px; height:46px; margin:0 auto 18px; border-radius:50%; background:#fdb338; color:#0f2a1f; font-size:26px; font-weight:700; line-height:46px; }
   h1 { font-size:24px; margin:0 0 8px; } p { color:#c9d6cf; margin:0; line-height:1.5; }
 </style>
 </head>
@@ -27,7 +28,17 @@
   document.getElementById("p").textContent = t.p;
   var inFrame = false;
   try { inFrame = window.parent !== window && window.parent.location.origin === location.origin; } catch (e) {}
-  if (inFrame) { window.parent.postMessage({ ascend: "booked" }, location.origin); return; }
+  if (inFrame) {
+    // Dec 19, 2026: inside the waiting page (roadmap still being prepared): a check mark, not "your roadmap is loading"
+    var wait = false;
+    try { var pr = window.parent.document.getElementById("prep"); wait = !!pr && !pr.hidden; } catch (e) {}
+    if (wait) {
+      var sp = document.getElementById("spin");
+      sp.className = "done"; sp.textContent = "\u2713";
+      document.getElementById("p").textContent = fr ? "Enregistrement de votre cr\u00e9neau\u2026" : "Saving your time\u2026";
+    }
+    window.parent.postMessage({ ascend: "booked" }, location.origin); return;
+  }
   var tok = null;
   try { tok = localStorage.getItem("ascend_rm_t"); } catch (e) {}
   if (tok) { location.replace("/roadmap/?id=" + encodeURIComponent(tok) + "&booked=1"); return; }
