@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Unsubscribe | Ascend Leadership Group</title>
+<style>
+  :root { --green:#245741; --gold:#C29A3B; --cream:#f8f4ec; --ink:#1d1d1b; --muted:#6E6A5E; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--cream); color:var(--ink); font-family:Arial, Helvetica, sans-serif; line-height:1.6; }
+  .wrap { max-width:520px; margin:0 auto; padding:48px 20px; }
+  .card { background:#fff; border-top:8px solid var(--green); border-radius:6px; padding:32px 28px; box-shadow:0 2px 14px rgba(0,0,0,.06); }
+  .brand { font-weight:bold; color:var(--green); letter-spacing:.3px; margin-bottom:22px; }
+  .brand span { color:var(--gold); }
+  h1 { font-size:22px; margin:0 0 12px; color:var(--green); }
+  p { margin:0 0 14px; font-size:15px; }
+  .email { font-weight:bold; word-break:break-all; }
+  button { background:var(--green); color:#fff; border:0; border-radius:4px; padding:12px 22px; font-size:15px; font-weight:bold; cursor:pointer; }
+  button[disabled] { opacity:.6; cursor:default; }
+  .small { font-size:13px; color:var(--muted); margin-top:18px; }
+  .check { display:inline-block; width:34px; height:34px; border-radius:50%; background:var(--gold); color:#fff; text-align:center; line-height:34px; font-weight:bold; margin-bottom:10px; }
+  .hide { display:none; }
+</style>
+</head>
+<body>
+<div class="wrap"><div class="card">
+  <div class="brand">Ascend <span>Leadership Group</span></div>
+
+  <div id="ask">
+    <h1 id="h_ask"></h1>
+    <p id="p_ask"></p>
+    <p class="email" id="em"></p>
+    <button id="go"></button>
+  </div>
+
+  <div id="done" class="hide">
+    <div class="check">&#10003;</div>
+    <h1 id="h_done"></h1>
+    <p id="p_done"></p>
+  </div>
+
+  <div id="bad" class="hide">
+    <h1 id="h_bad"></h1>
+    <p id="p_bad"></p>
+  </div>
+
+  <p class="small" id="foot"></p>
+</div></div>
+
+<script>
+(function () {
+  var SB = "https://jbncsigalbtfwkxpgwso.supabase.co";
+  var KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpibmNzaWdhbGJ0ZndreHBnd3NvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyMDUxODcsImV4cCI6MjA5Mjc4MTE4N30.KML-1uKz7J0YYy0Z3Y8VHZhcrPRd9AR8PqdqbUaP9LY";
+  var q = new URLSearchParams(window.location.search);
+  var email = (q.get("e") || "").trim().toLowerCase();
+  var token = (q.get("t") || "").trim();
+  var fr = (q.get("l") || "").toLowerCase() === "fr";
+  var T = fr ? {
+    h_ask: "Se d\u00e9sabonner",
+    p_ask: "Vous ne recevrez plus nos courriels d'information ni nos messages texte \u00e0 l'adresse suivante :",
+    go: "Me d\u00e9sabonner",
+    busy: "Un instant...",
+    h_done: "Vous \u00eates d\u00e9sabonn\u00e9",
+    p_done: "C'est fait. Vous ne recevrez plus nos courriels d'information ni nos messages texte. Si vous \u00eates client d'un programme en cours, vous recevrez seulement les courriels li\u00e9s \u00e0 votre programme.",
+    h_bad: "Lien non valide",
+    p_bad: "Ce lien ne fonctionne pas. Pour vous d\u00e9sabonner, r\u00e9pondez simplement \u00e0 n'importe lequel de nos courriels avec le mot \u00ab D\u00e9sabonner \u00bb dans l'objet.",
+    err: "Un probl\u00e8me est survenu. Veuillez r\u00e9essayer dans un instant.",
+    foot: "Une question ? \u00c9crivez-nous \u00e0 info@thecertifyhub.com."
+  } : {
+    h_ask: "Unsubscribe",
+    p_ask: "You will no longer receive our information emails or text messages at:",
+    go: "Unsubscribe me",
+    busy: "One moment...",
+    h_done: "You're unsubscribed",
+    p_done: "Done. You will no longer receive our information emails or text messages. If you are a client in a running program, you will only receive emails about your program.",
+    h_bad: "This link is not valid",
+    p_bad: "This link does not work. To unsubscribe, simply reply to any of our emails with the word \"Unsubscribe\" in the subject.",
+    err: "Something went wrong. Please try again in a moment.",
+    foot: "Questions? Write to us at info@thecertifyhub.com."
+  };
+  if (fr) document.documentElement.lang = "fr";
+  for (var k in T) { var el = document.getElementById(k); if (el) el.textContent = T[k]; }
+  document.getElementById("em").textContent = email;
+
+  function show(id) {
+    ["ask", "done", "bad"].forEach(function (x) { document.getElementById(x).className = (x === id ? "" : "hide"); });
+  }
+  if (!email || !token) { show("bad"); return; }
+
+  var btn = document.getElementById("go");
+  btn.addEventListener("click", function () {
+    btn.disabled = true; btn.textContent = T.busy;
+    fetch(SB + "/rest/v1/rpc/optout_signed", {
+      method: "POST",
+      headers: { "apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_email: email, p_token: token })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.ok) { show("done"); }
+      else if (d && d.error === "invalid link") { show("bad"); }
+      else { btn.disabled = false; btn.textContent = T.go; alertBox(); }
+    }).catch(function () { btn.disabled = false; btn.textContent = T.go; alertBox(); });
+  });
+  function alertBox() { document.getElementById("p_ask").textContent = T.err; }
+})();
+</script>
+</body>
+</html>
