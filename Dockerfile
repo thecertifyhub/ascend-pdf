@@ -15,4 +15,5 @@ COPY app.py engine.py assets.enc roadmap.py roadmap_job.py roadmap_timing.py roa
 COPY v2/ ./v2/
 COPY tools/closing/ ./tools/closing/
 COPY templates/ ./templates/
+COPY page/unsubscribe/ ./page/unsubscribe/
 CMD gunicorn -b 0.0.0.0:${PORT:-10000} -w 1 --threads 4 --timeout 300 app:app

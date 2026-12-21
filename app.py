@@ -32,6 +32,22 @@ def health():
     return "ok"
 
 
+_UNSUB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "page", "unsubscribe", "index.html")
+
+
+@app.get("/unsubscribe")
+@app.get("/unsubscribe/")
+def unsubscribe_page():
+    # Dec 21, 2026: public opt-out page. The link carries the email + a signed token;
+    # the page's one button calls the Supabase RPC optout_signed (anon), nothing is recorded here.
+    with open(_UNSUB, encoding="utf-8") as f:
+        body = f.read()
+    r = Response(body, mimetype="text/html")
+    r.headers["Cache-Control"] = "no-store"
+    r.headers["X-Robots-Tag"] = "noindex"
+    return r
+
+
 @app.post("/pdf")
 def pdf():
     k = request.headers.get("X-Api-Key", "")
