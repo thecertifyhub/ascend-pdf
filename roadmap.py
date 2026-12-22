@@ -681,8 +681,8 @@ def build(job):
     af = pr.get("region") == "AF"
     if cama:
         drop.append(14)   # proof slide: no CAMA results yet (Christian, Dec 6, 2026)
-    if af and not two:
-        # Africa ladder (Nov 28): self-paced, self-paced + weekly group coaching, full guided program.
+    if False and af and not two:   # Dec 22, 2026 (Christian): Africa uses the same three tiers as CA/US (self-paced 1 300 -> 800 USD, no group coaching)
+        # Africa ladder (Nov 28, retired Dec 22): self-paced, self-paced + weekly group coaching, full guided program.
         # The debrief discount applies to the full program only; the two lower tiers show one fixed price.
         A = T["af"]
         for i, k in enumerate(["self_paced", "group_coaching"]):
@@ -706,7 +706,7 @@ def build(job):
     cur = T["cur"].get(pr["currency"], pr["currency"])
     pb = payback(doc, pr)
     # green band: [payback headline (gold)], discount line highlighted (bold, white), then the small print
-    band = (T["af"]["roi_band"] if pb else T["af"]["pay_band"]) if af else (T["roi_band"] if pb else T["pay_band"])
+    band = T["roi_band"] if pb else T["pay_band"]   # Dec 22, 2026: same band for every region (discount on each option)
     lines = [x.format(cur=cur, disc=money(disc)) for x in band]
     if job.get("call") and not job.get("live"):
         # Dec 16, 2026: call roadmaps: the discount is offered during the call, not a 15-minute debrief

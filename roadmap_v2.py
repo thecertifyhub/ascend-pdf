@@ -657,7 +657,7 @@ def build(job, manifest, assets):
             # the full guided program always carries the highlight and the Recommended badge (Christian, Dec 12, 2026)
             guided = bool(re.search(r"guid", L(D, 15, f"tier{i}_label", 0) or "", re.I))
             deck_tag = L(D, 15, "tier1_tag_label", 0) if i == 1 else (L(D, 15, "tier2_save_label", 0) if i == 2 else "")
-            tag = X["recommended"] if guided else ("" if region_af else deck_tag)
+            tag = X["recommended"] if guided else deck_tag   # Dec 22, 2026: Africa shows the same tags as CA/US
             hot = guided
             els.append(E((f'<div class="badge">{esc(tag)}</div>' if tag else "") + f'<div class="tierlbl">{esc(L(D, 15, f"tier{i}_label", 0))}</div>'
                          + f'<div class="pds fit" style="height:120px" data-min="16">{esc(" ".join(L(D, 15, f"tier{i}_text")))}</div>',
