@@ -141,7 +141,7 @@ def _run_v2_remote(req_id):
     h = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     try:
         r = requests.post(f"{RENDER_API}/task-runs", headers=h, timeout=30,
-                          json={"task": WORKFLOW_TASK, "input": [req_id], "idempotencyKey": f"build-{req_id}-{int(time.time() // 3600)}"})
+                          json={"task": WORKFLOW_TASK, "input": [req_id], "idempotencyKey": f"build-{req_id}-{int(time.time() // 60)}"})   # Dec 22, 2026: per minute (was per hour: a rebuild within the hour got the old run back and never filmed)
         if r.status_code >= 300:
             raise RuntimeError(f"{r.status_code}: {r.text[:300]}")
         run = r.json()["id"]
