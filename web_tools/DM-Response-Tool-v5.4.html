@@ -477,10 +477,15 @@ function setCalConnected(email){
 const EN_DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const FR_DAYS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 const EN_MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
-const FR_MONTHS=['janvier','fevrier','mars','avril','mai','juin','juillet','aout','septembre','octobre','novembre','decembre'];
+const FR_MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+// Dec 23, 2026: slots are searched over SCAN_DAYS calendar days (was 10), and never before AVAIL_FROM
+// (Eastern date, YYYYMMDD). Christian is off until Monday, January 4, 2027. Once that date is past, AVAIL_FROM has no effect.
+const SCAN_DAYS=21;
+const AVAIL_FROM=20270104;
 // Calendar days between today and d, counted in Eastern Time
 function etMidnightUTC(d){const p=tzParts(d,'America/Toronto');return Date.UTC(p.year,p.month-1,p.day);}
 function daysOut(d){return Math.round((etMidnightUTC(d)-etMidnightUTC(new Date()))/86400000);}
+function withDateFor(d){return daysOut(d)>=7;}
 
 function tzParts(date,tz){
   const f=new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
@@ -504,6 +509,12 @@ function nextBizDay(){
   const p=tzParts(new Date(),'America/Toronto');
   let d=new Date(Date.UTC(p.year,p.month-1,p.day,12,0,0));
   do{d=new Date(d.getTime()+86400000);}while(!isETBusinessDay(d));
+  // Never start before AVAIL_FROM (12:00 UTC on that Eastern date, same anchor as above).
+  if(etDateValue(d)<AVAIL_FROM){
+    const y=Math.floor(AVAIL_FROM/10000),m=Math.floor(AVAIL_FROM/100)%100,dd=AVAIL_FROM%100;
+    d=new Date(Date.UTC(y,m-1,dd,12,0,0));
+    while(!isETBusinessDay(d))d=new Date(d.getTime()+86400000);
+  }
   return d;
 }
 function formatSlot(utcDate,tz,lang,withDate){
@@ -513,10 +524,10 @@ function formatSlot(utcDate,tz,lang,withDate){
   if(lang==='fr'){
     const dayName=dayIdx>=0?FR_DAYS[dayIdx]:dayStr.toLowerCase();
     const datePart=withDate?` ${comp.day} ${FR_MONTHS[comp.month-1]}`:'';
-    return`${dayName}${datePart} a ${comp.hour}h${comp.minute===0?'00':String(comp.minute).padStart(2,'0')}`;
+    return`${dayName}${datePart} à ${comp.hour}h${comp.minute===0?'00':String(comp.minute).padStart(2,'0')}`;
   }else{
     const dayName=dayIdx>=0?EN_DAYS[dayIdx]:dayStr;
-    const datePart=withDate?` ${EN_MONTHS[comp.month-1]} ${comp.day}`:'';
+    const datePart=withDate?`, ${EN_MONTHS[comp.month-1]} ${comp.day}`:'';
     let h=comp.hour;const ampm=h>=12?'PM':'AM';
     if(h>12)h-=12;if(h===0)h=12;
     return`${dayName}${datePart} at ${h}:${String(comp.minute).padStart(2,'0')} ${ampm}`;
@@ -525,7 +536,7 @@ function formatSlot(utcDate,tz,lang,withDate){
 
 async function fetchBusy(){
   const nbd=nextBizDay();
-  const end=new Date(nbd);end.setDate(end.getDate()+10);
+  const end=new Date(nbd);end.setDate(end.getDate()+SCAN_DAYS);
   const url='https://graph.microsoft.com/v1.0/me/calendarView'
     +`?startDateTime=${encodeURIComponent(nbd.toISOString())}`
     +`&endDateTime=${encodeURIComponent(end.toISOString())}`
@@ -551,7 +562,7 @@ function computeSlots(busyBlocks,leadTz){
   // candidate landing mid-gap is rejected and the next grid point is tried.
   const WINDOW=1800000;
   const free=[];
-  const cur=new Date(nbd);const lim=new Date(nbd);lim.setDate(lim.getDate()+10);
+  const cur=new Date(nbd);const lim=new Date(nbd);lim.setDate(lim.getDate()+SCAN_DAYS);
   while(cur<lim){
     if(isETBusinessDay(cur)&&isETWorkingHour(cur)&&etDateValue(cur)>=nbdVal&&leadLocalOk(cur,leadTz)){
       const se=new Date(cur.getTime()+WINDOW);
@@ -608,12 +619,12 @@ function renderSlotsCard(){
   const tz=getActiveTz();
   const lang=detectLang(document.getElementById('msgInput').value);
   if(cachedSlots&&cachedSlots.tz!==tz){document.getElementById('slotsBody').innerHTML='<div class="slots-empty">Timezone changed. Reloading slots...</div>';return;}
-  if(!cachedSlots){document.getElementById('slotsBody').innerHTML='<div class="slots-empty">No slots found in next 10 days.</div>';return;}
+  if(!cachedSlots){document.getElementById('slotsBody').innerHTML='<div class="slots-empty">No slots found in the next '+SCAN_DAYS+' days.</div>';return;}
   const label=p=>p==='am'?'Morning':'Afternoon';
-  const wd=cachedSlots.slot1?daysOut(cachedSlots.slot1)>=7:false;
+  // A slot carries its date when it is 7 or more days out (each slot on its own).
   let html='';
-  if(cachedSlots.slot1)html+=`<div class="slot-row"><span class="slot-badge ${cachedSlots.p1}">${label(cachedSlots.p1)}</span><span>${formatSlot(cachedSlots.slot1,tz,lang,wd)}</span></div>`;
-  if(cachedSlots.slot2)html+=`<div class="slot-row"><span class="slot-badge ${cachedSlots.p2}">${label(cachedSlots.p2)}</span><span>${formatSlot(cachedSlots.slot2,tz,lang,wd)}</span></div>`;
+  if(cachedSlots.slot1)html+=`<div class="slot-row"><span class="slot-badge ${cachedSlots.p1}">${label(cachedSlots.p1)}</span><span>${formatSlot(cachedSlots.slot1,tz,lang,withDateFor(cachedSlots.slot1))}</span></div>`;
+  if(cachedSlots.slot2)html+=`<div class="slot-row"><span class="slot-badge ${cachedSlots.p2}">${label(cachedSlots.p2)}</span><span>${formatSlot(cachedSlots.slot2,tz,lang,withDateFor(cachedSlots.slot2))}</span></div>`;
   document.getElementById('slotsBody').innerHTML=html||'<div class="slots-empty">No slots found.</div>';
 }
 
@@ -1072,11 +1083,12 @@ async function generate(){
   cachedSlotTokens={s1:'',s2:''};
   if(cachedSlots&&cachedSlots.tz===tz){
     hasLiveSlots=true;
-    const wd=cachedSlots.slot1?daysOut(cachedSlots.slot1)>=7:false;
-    const e1=cachedSlots.slot1?formatSlot(cachedSlots.slot1,tz,'en',wd):null;
-    const e2=cachedSlots.slot2?formatSlot(cachedSlots.slot2,tz,'en',wd):null;
-    const f1=cachedSlots.slot1?formatSlot(cachedSlots.slot1,tz,'fr',wd):null;
-    const f2=cachedSlots.slot2?formatSlot(cachedSlots.slot2,tz,'fr',wd):null;
+    const w1=cachedSlots.slot1?withDateFor(cachedSlots.slot1):false;
+    const w2=cachedSlots.slot2?withDateFor(cachedSlots.slot2):false;
+    const e1=cachedSlots.slot1?formatSlot(cachedSlots.slot1,tz,'en',w1):null;
+    const e2=cachedSlots.slot2?formatSlot(cachedSlots.slot2,tz,'en',w2):null;
+    const f1=cachedSlots.slot1?formatSlot(cachedSlots.slot1,tz,'fr',w1):null;
+    const f2=cachedSlots.slot2?formatSlot(cachedSlots.slot2,tz,'fr',w2):null;
     const tzSlot=cachedSlots.slot2||cachedSlots.slot1;
     tzAbbr=tzSlot?getTzAbbr(tzSlot,tz):'';
     cachedSlotTokens={s1:e1||'',s2:e2||''};
