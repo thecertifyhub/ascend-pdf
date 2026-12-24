@@ -28,7 +28,7 @@ const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const ACCOUNTS = "https://accounts.zohocloud.ca";
 const BOOKS = "https://www.zohoapis.ca/books/v3";
 const ORG = "110001634948";
-const CUTOVER = Date.parse("2026-12-24T00:00:00-05:00") / 1000;
+const CUTOVER = Date.parse("2026-12-23T00:00:00-05:00") / 1000; // first payouts booked by this job: the two created Dec 23 (arriving Dec 29)
 const ACC = {
   clearing: { cad: "66863000000014654", usd: "66863000001068046" } as Record<string, string>,
   bank: { cad: "66863000000014638", usd: "66863000000036187" } as Record<string, string>,
@@ -183,7 +183,8 @@ async function post(p: any, log: string[]) {
 }
 
 // ---------- checks ----------
-async function checks(rows: Row[], paidOut: Set<string>) {
+type Flight = { currency: string; amount: number; fees: number; refunds: number; other: number };
+async function checks(rows: Row[], paidOut: Set<string>, inflight: Flight[]) {
   // payouts held or unmatched after 5 days
   const { data: open } = await sb.from("payout_postings").select("*").neq("status", "matched");
   for (const o of open ?? []) {
@@ -216,17 +217,22 @@ async function checks(rows: Row[], paidOut: Set<string>) {
       if (emails.length && !emails.includes(stripeEmail)) rows.push({ section: "Books", item: label, problem: `Recorded in Zoho for ${pay.customer_name} (${emails[0]}), but the Stripe payer is ${stripeEmail}.` });
     }
   }
-  // clearing balance vs Stripe balance
-  const bal = await stripe("balance");
+  // clearing balance vs Stripe. Zoho clearing holds GROSS amounts until a payout is booked, so compare it with
+  // the gross of every Stripe charge not yet swept into a payout, plus payouts Stripe has sent but Zoho has not booked.
   const ba = await books("GET", "/bankaccounts");
+  const recent = await stripe("payouts?limit=20");
   for (const cur of ["cad", "usd"]) {
-    const s = [...bal.available, ...bal.pending].filter((x: any) => x.currency === cur).reduce((a: number, x: any) => a + x.amount, 0) / 100;
     const z = Number((ba.bankaccounts ?? []).find((b: any) => b.account_id === ACC.clearing[cur])?.balance ?? 0) - (cur === "cad" ? CLEARING_CAD_RESIDUAL : 0);
-    // payouts already deducted by Stripe but not yet transferred in Zoho
-    const { data: unposted } = await sb.from("payout_postings").select("payout_amount").eq("currency", cur).in("status", ["new", "held"]);
-    const inFlight = (unposted ?? []).reduce((a: number, x: any) => a + Number(x.payout_amount), 0);
-    const diff = r2(z - s - inFlight);
-    if (Math.abs(diff) > 0.01) rows.push({ section: "Books", item: `Stripe Clearing ${cur.toUpperCase()}`, problem: `Zoho ${r2(z).toFixed(2)} vs Stripe ${s.toFixed(2)}${inFlight ? ` + ${inFlight.toFixed(2)} payouts not booked` : ""}: difference ${diff.toFixed(2)}.` });
+    const lastPo = Math.max(0, ...(recent.data ?? []).filter((x: any) => x.currency === cur && x.status !== "failed" && x.status !== "canceled").map((x: any) => x.created));
+    const txns = lastPo ? await stripeAll(`balance_transactions?currency=${cur}&created[gte]=${lastPo - 14 * 86400}`) : [];
+    const unswept = txns.filter((t: any) => t.type !== "payout" && t.available_on > lastPo);
+    const gross = unswept.filter((t: any) => t.type === "charge" || t.type === "payment").reduce((a: number, t: any) => a + t.amount, 0) / 100;
+    const otherLines = unswept.filter((t: any) => !["charge", "payment", "stripe_fee", "tax", "fee"].includes(t.type));
+    const notBooked = (inflight ?? []).filter((x) => x.currency === cur);
+    const inFlight = r2(notBooked.reduce((a, x) => a + x.amount + x.fees + x.refunds + x.other, 0));
+    const diff = r2(z - gross - inFlight);
+    if (Math.abs(diff) > 0.01) rows.push({ section: "Books", item: `Stripe Clearing ${cur.toUpperCase()}`, problem: `Zoho ${r2(z).toFixed(2)} vs Stripe ${r2(gross).toFixed(2)} in charges not yet paid out${inFlight ? ` + ${inFlight.toFixed(2)} in payouts not yet booked` : ""}: difference ${diff.toFixed(2)}.` });
+    for (const t of otherLines) rows.push({ section: "Books", item: `Stripe ${t.type} ${(t.amount / 100).toFixed(2)} ${cur.toUpperCase()} (${t.source ?? t.id})`, problem: "Not a charge or fee. Check whether Zoho needs a refund or adjustment." });
   }
   void paidOut;
 }
@@ -264,17 +270,21 @@ Deno.serve(async (req) => {
     const log: string[] = []; const rows: Row[] = [];
     const payouts = (await stripeAll(`payouts?created[gte]=${CUTOVER}`)).filter((x: any) => ["in_transit", "paid"].includes(x.status));
     const paidOut = new Set<string>();
+    const inflight: Flight[] = [];
     for (const po of payouts) {
       try {
         const p = await plan(po);
         p.charges.forEach((c: string) => paidOut.add(c));
-        if (dry) { log.push(`${p.id} ${p.amount} ${p.currency}: fees ${p.fees}, ${p.charges.length} charges${p.hold.length ? ", HOLD: " + p.hold.join("; ") : ""}`); continue; }
+        const f = { currency: p.currency, amount: p.amount, fees: p.fees, refunds: p.refunds, other: p.other };
+        if (dry) { inflight.push(f); log.push(`${p.id} ${p.amount} ${p.currency}: fees ${p.fees}, ${p.charges.length} charges${p.hold.length ? ", HOLD: " + p.hold.join("; ") : ""}`); continue; }
         await post(p, log);
+        const { data: st } = await sb.from("payout_postings").select("status").eq("payout_id", p.id).maybeSingle();
+        if (!st || !["posted", "matched"].includes(st.status)) inflight.push(f);
       } catch (e) {
         rows.push({ section: "Books", item: `Stripe payout ${po.id}`, problem: "Could not be processed: " + String((e as Error)?.message ?? e) });
       }
     }
-    try { await checks(rows, paidOut); } catch (e) { rows.push({ section: "Books", item: "Payout recorder checks", problem: "Could not run: " + String((e as Error)?.message ?? e) }); }
+    try { await checks(rows, paidOut, inflight); } catch (e) { rows.push({ section: "Books", item: "Payout recorder checks", problem: "Could not run: " + String((e as Error)?.message ?? e) }); }
     await sb.from("payout_recorder_runs").insert({ dry_run: dry, count: rows.length, rows, log });
     return json({ dry, count: rows.length, rows, log });
   } catch (e) {
