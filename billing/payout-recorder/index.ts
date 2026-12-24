@@ -276,6 +276,8 @@ Deno.serve(async (req) => {
         p.charges.forEach((c: string) => paidOut.add(c));
         const f = { currency: p.currency, amount: p.amount, fees: p.fees, refunds: p.refunds, other: p.other };
         if (dry) { inflight.push(f); log.push(`${p.id} ${p.amount} ${p.currency}: fees ${p.fees}, ${p.charges.length} charges${p.hold.length ? ", HOLD: " + p.hold.join("; ") : ""}`); continue; }
+        const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+        if (p.arrival > today) { inflight.push(f); log.push(`${p.id} ${p.amount} ${p.currency}: waits for its arrival day ${p.arrival}`); continue; }
         await post(p, log);
         const { data: st } = await sb.from("payout_postings").select("status").eq("payout_id", p.id).maybeSingle();
         if (!st || !["posted", "matched"].includes(st.status)) inflight.push(f);
