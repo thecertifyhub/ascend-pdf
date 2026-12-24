@@ -4,6 +4,7 @@
 //   2. client emails that contradict the records, last 24 hours   (database + Stripe for save-card emails)
 //   3. live tool files that differ from the latest version in the repo
 //   4. watch list: builds past their expected first real run, not confirmed (database: build_watch)
+//   5. books: issues from the morning payout-recorder run (payout_recorder_runs)
 // Call: POST with header x-engine-secret (pr_settings.engine_secret). Returns { count, rows, html } and saves it in system_check_runs.
 // Runs at 8:50 AM Toronto (cron system-check -> system_check_kick()).
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -80,6 +81,16 @@ async function liveFilesCheck(): Promise<Row[]> {
   return out;
 }
 
+// 5. Books (Dec 24, 2026): issues found by the payout-recorder run of the morning (payouts held or unmatched,
+//    Stripe charges with no Zoho payment, wrong customer or currency, clearing balance vs Stripe).
+async function booksCheck(): Promise<Row[]> {
+  const { data } = await sb.from("payout_recorder_runs").select("ran_at, rows").eq("dry_run", false).order("ran_at", { ascending: false }).limit(1);
+  const last = data?.[0];
+  if (!last) return [{ section: "Books", item: "Payout recorder", problem: "No run found yet." }];
+  if (Date.now() - Date.parse(last.ran_at) > 26 * 3600e3) return [{ section: "Books", item: "Payout recorder", problem: "Last run " + toronto(new Date(last.ran_at)) + ": no run in the last 26 hours." }];
+  return (last.rows ?? []) as Row[];
+}
+
 function render(rows: Row[]) {
   if (!rows.length) return "";
   const tr = rows.map((r) => `<tr><td style="padding:8px 6px;border-bottom:1px solid #e5e5e5;vertical-align:top">${esc(r.section)}</td>` +
@@ -107,7 +118,8 @@ Deno.serve(async (req) => {
   });
   await run("Save-card emails vs Stripe", saveCardCheck);
   await run("Live tool files", liveFilesCheck);
-  const order = ["Failed job", "Email vs records", "Live tool", "Watch list", "System check"];
+  await run("Books (payout recorder)", booksCheck);
+  const order = ["Failed job", "Email vs records", "Books", "Live tool", "Watch list", "System check"];
   rows.sort((a, b) => order.indexOf(a.section) - order.indexOf(b.section));
   const html = render(rows);
   // saved for the 9 AM BILLING CHECK email (Make reads the latest run)
