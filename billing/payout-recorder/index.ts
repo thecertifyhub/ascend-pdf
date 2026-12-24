@@ -225,7 +225,7 @@ async function checks(rows: Row[], paidOut: Set<string>, inflight: Flight[]) {
     const z = Number((ba.bankaccounts ?? []).find((b: any) => b.account_id === ACC.clearing[cur])?.balance ?? 0) - (cur === "cad" ? CLEARING_CAD_RESIDUAL : 0);
     const lastPo = Math.max(0, ...(recent.data ?? []).filter((x: any) => x.currency === cur && x.status !== "failed" && x.status !== "canceled").map((x: any) => x.created));
     const txns = lastPo ? await stripeAll(`balance_transactions?currency=${cur}&created[gte]=${lastPo - 14 * 86400}`) : [];
-    const unswept = txns.filter((t: any) => t.type !== "payout" && t.available_on > lastPo);
+    const unswept = txns.filter((t: any) => t.type !== "payout" && t.available_on > lastPo && !paidOut.has(t.source)); // a payout can carry funds that only become available on its arrival day
     const gross = unswept.filter((t: any) => t.type === "charge" || t.type === "payment").reduce((a: number, t: any) => a + t.amount, 0) / 100;
     const otherLines = unswept.filter((t: any) => !["charge", "payment", "stripe_fee", "tax", "fee"].includes(t.type));
     const notBooked = (inflight ?? []).filter((x) => x.currency === cur);
@@ -234,7 +234,6 @@ async function checks(rows: Row[], paidOut: Set<string>, inflight: Flight[]) {
     if (Math.abs(diff) > 0.01) rows.push({ section: "Books", item: `Stripe Clearing ${cur.toUpperCase()}`, problem: `Zoho ${r2(z).toFixed(2)} vs Stripe ${r2(gross).toFixed(2)} in charges not yet paid out${inFlight ? ` + ${inFlight.toFixed(2)} in payouts not yet booked` : ""}: difference ${diff.toFixed(2)}.` });
     for (const t of otherLines) rows.push({ section: "Books", item: `Stripe ${t.type} ${(t.amount / 100).toFixed(2)} ${cur.toUpperCase()} (${t.source ?? t.id})`, problem: "Not a charge or fee. Check whether Zoho needs a refund or adjustment." });
   }
-  void paidOut;
 }
 
 // ---------- main ----------
