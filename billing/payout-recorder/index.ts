@@ -118,7 +118,8 @@ async function analyse(payout: any) {
     else if (t.type === "refund" || t.type === "payment_refund") { refunds += -t.net; odd.push(`refund ${(-t.net / 100).toFixed(2)} (${t.source})`); }
     else { other += -t.net; odd.push(`${t.type} ${(-t.net / 100).toFixed(2)} (${t.source ?? t.id})`); }
   }
-  const p = { id: payout.id, currency: cur, amount: payout.amount / 100, arrival: day(payout.arrival_date), created: day(payout.created),
+  const p = { id: payout.id, currency: cur, amount: payout.amount / 100, arrival: new Date(payout.arrival_date * 1000).toISOString().slice(0, 10), // Stripe arrival dates are UTC calendar days
+     created: day(payout.created),
     status: payout.status, gross: gross / 100, fees: r2(fees / 100), refunds: refunds / 100, other: other / 100, charges, odd };
   const check = r2(p.gross - p.fees - p.refunds - p.other);
   if (Math.abs(check - p.amount) > 0.005) odd.push(`totals do not add up: ${check} vs payout ${p.amount}`);
