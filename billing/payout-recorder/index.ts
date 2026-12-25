@@ -331,6 +331,12 @@ Deno.serve(async (req) => {
       }
       return json({ results: out });
     }
+    // categorize or match one uncategorized feed line (Claude's Monday categorization, agreed Dec 25, 2026)
+    if (b.action === "zoho_feed_post") {
+      const path = String(b.path ?? "");
+      if (!/^\/banktransactions\/uncategorized\/\d+\/(categorize(\/[a-z_]+)?|match)$/.test(path)) return json({ error: "path not allowed" }, 400);
+      return json(await books("POST", path, b.body, Object.fromEntries(Object.entries(b.query ?? {}).map(([k, v]) => [k, String(v)]))));
+    }
     if (b.action === "plan") {
       const payout = await stripe("payouts/" + b.payout);
       return json(await plan(payout));
