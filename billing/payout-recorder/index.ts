@@ -236,6 +236,56 @@ async function checks(rows: Row[], paidOut: Set<string>, inflight: Flight[]) {
   }
 }
 
+// ---------- other feed lines (Dec 25, 2026, agreed with Christian) ----------
+// Bank rules in Zoho categorize the regular vendors on import. This step: (1) matches a line to a transfer or card
+// payment already recorded on the other side when there is exactly one with the same amount (Visa payment from RBC,
+// moves between RBC and Wise); (2) lists every line still uncategorized after 2 days, with the account used before.
+const FEED_ACCOUNTS: [string, string][] = [["66863000000043081", "Visa"], ["66863000000014638", "RBC CAD"], ["66863000000036187", "RBC USD"], ["66863000001063297", "Wise USD"]];
+async function feedWork(rows: Row[], log: string[], dry: boolean) {
+  const today = Date.parse(new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" }) + "T12:00:00Z");
+  for (const [acct, label] of FEED_ACCOUNTS) {
+    const list = (await books("GET", "/banktransactions", undefined, { account_id: acct, filter_by: "Status.Uncategorized", per_page: "200" })).banktransactions ?? [];
+    for (const t of list) {
+      const amt = Number(t.amount);
+      const desc = String(t.description || t.payee || "").trim();
+      let matched = false;
+      try {
+        const m = await books("GET", `/banktransactions/uncategorized/${t.transaction_id}/match`);
+        const cands = (m.matching_transactions ?? []).filter((c: any) =>
+          ["transfer_fund", "card_payment"].includes(c.transaction_type) && Math.abs(Number(c.amount) - amt) < 0.005 &&
+          !String(c.reference_number ?? "").startsWith("po_"));   // payout transfers are matched by the payout step
+        if (cands.length === 1) {
+          const c = cands[0];
+          if (dry) log.push(`${label} ${t.date} ${amt} "${desc}": would match ${c.transaction_type} ${c.transaction_id}`);
+          else {
+            await books("POST", `/banktransactions/uncategorized/${t.transaction_id}/match`, { transactions_to_be_matched: [{ transaction_id: c.transaction_id, transaction_type: c.transaction_type }] }, { account_id: acct });
+            log.push(`${label} ${t.date} ${amt} "${desc}": matched ${c.transaction_type} ${c.transaction_id}`);
+          }
+          matched = true;
+        }
+      } catch (e) { log.push(`${label} ${t.date} ${amt}: match lookup failed: ${String((e as Error)?.message ?? e)}`); }
+      if (matched) continue;
+      const age = Math.floor((today - Date.parse(t.date + "T12:00:00Z")) / 864e5);
+      if (age < 2) continue;
+      // payout deposits waiting for the payout step are reported there, not here
+      if (label.startsWith("RBC") && t.debit_or_credit === "debit" && /stripe|misc payment|deposit/i.test(desc)) continue;
+      let hint = "";
+      const word = (desc.toLowerCase().match(/[a-z]{4,}/) ?? [""])[0];
+      if (word) {
+        try {
+          const ex = (await books("GET", "/expenses", undefined, { description_contains: word, per_page: "20" })).expenses ?? [];
+          const counts: Record<string, number> = {};
+          for (const x of ex) counts[x.account_name] = (counts[x.account_name] ?? 0) + 1;
+          const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+          if (best) hint = ` Recorded before as ${best[0]} (${best[1]} time${best[1] > 1 ? "s" : ""}).`;
+        } catch (_) { /* no hint */ }
+      }
+      const sign = t.debit_or_credit === "debit" ? "in" : "out";
+      rows.push({ section: "Books", item: `${label} ${t.date}: ${amt.toFixed(2)} ${sign}, ${desc || "(no description)"}`, problem: `Not categorized after ${age} days (no rule, no single match).${hint || " New vendor: categorize it in Zoho."}` });
+    }
+  }
+}
+
 // ---------- main ----------
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -316,6 +366,7 @@ Deno.serve(async (req) => {
         rows.push({ section: "Books", item: `Stripe payout ${po.id}`, problem: "Could not be processed: " + String((e as Error)?.message ?? e) });
       }
     }
+    try { await feedWork(rows, log, dry); } catch (e) { rows.push({ section: "Books", item: "Bank feed lines", problem: "Could not run: " + String((e as Error)?.message ?? e) }); }
     try { await checks(rows, paidOut, inflight); } catch (e) { rows.push({ section: "Books", item: "Payout recorder checks", problem: "Could not run: " + String((e as Error)?.message ?? e) }); }
     await sb.from("payout_recorder_runs").insert({ dry_run: dry, count: rows.length, rows, log });
     return json({ dry, count: rows.length, rows, log });
