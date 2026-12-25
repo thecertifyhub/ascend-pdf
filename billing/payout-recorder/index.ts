@@ -372,7 +372,7 @@ Deno.serve(async (req) => {
     return json({ dry, count: rows.length, rows, log });
   } catch (e) {
     const msg = String((e as Error)?.message ?? e);
-    await sb.from("payout_recorder_runs").insert({ dry_run: !!b.dry, count: 1, rows: [{ section: "Books", item: "Payout recorder", problem: "Run failed: " + msg }], log: [] });
+    if (!b.action || b.action === "run") await sb.from("payout_recorder_runs").insert({ dry_run: !!b.dry, count: 1, rows: [{ section: "Books", item: "Payout recorder", problem: "Run failed: " + msg }], log: [] });
     return json({ error: msg }, 500);
   }
 });
