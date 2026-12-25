@@ -261,6 +261,12 @@ Deno.serve(async (req) => {
   if (!ok) return json({ error: "unauthorized" }, 401);
 
   try {
+    // read-only Zoho lookup for maintenance (bank feed text, rules): GET only, banking paths only
+    if (b.action === "zoho_get") {
+      const path = String(b.path ?? "");
+      if (!/^\/(bankaccounts|banktransactions|bankstatements|chartofaccounts|settings\/taxes)(\/|$)/.test(path)) return json({ error: "path not allowed" }, 400);
+      return json(await books("GET", path, undefined, Object.fromEntries(Object.entries(b.query ?? {}).map(([k, v]) => [k, String(v)]))));
+    }
     if (b.action === "plan") {
       const payout = await stripe("payouts/" + b.payout);
       return json(await plan(payout));
