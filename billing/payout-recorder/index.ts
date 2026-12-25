@@ -267,6 +267,12 @@ Deno.serve(async (req) => {
       if (!/^\/(bankaccounts|banktransactions|bankstatements|chartofaccounts|settings\/taxes)(\/|$)/.test(path)) return json({ error: "path not allowed" }, 400);
       return json(await books("GET", path, undefined, Object.fromEntries(Object.entries(b.query ?? {}).map(([k, v]) => [k, String(v)]))));
     }
+    // bank rules maintenance: create (POST) or update (PUT) one rule; agreed with Christian Dec 25, 2026
+    if (b.action === "zoho_rule") {
+      const m = b.method === "PUT" ? "PUT" : "POST";
+      if (m === "PUT" && !/^\d+$/.test(String(b.rule_id ?? ""))) return json({ error: "rule_id required" }, 400);
+      return json(await books(m, m === "PUT" ? "/bankaccounts/rules/" + b.rule_id : "/bankaccounts/rules", b.body));
+    }
     if (b.action === "plan") {
       const payout = await stripe("payouts/" + b.payout);
       return json(await plan(payout));
