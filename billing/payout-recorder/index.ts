@@ -267,11 +267,22 @@ Deno.serve(async (req) => {
     }
     const dry = !!b.dry;
     const log: string[] = []; const rows: Row[] = [];
-    const payouts = (await stripeAll(`payouts?created[gte]=${CUTOVER}`)).filter((x: any) => ["in_transit", "paid"].includes(x.status));
+    // Only recent payouts (last 21 days) plus any older one not yet matched: finished payouts are not re-read every day.
+    const since = Math.max(CUTOVER, Math.floor(Date.now() / 1000) - 21 * 86400);
+    const { data: done } = await sb.from("payout_postings").select("payout_id,status,charge_ids");
+    const matched = new Map((done ?? []).filter((r: any) => r.status === "matched").map((r: any) => [r.payout_id, r.charge_ids ?? []]));
+    const recentPo = (await stripeAll(`payouts?created[gte]=${since}`)).filter((x: any) => ["in_transit", "paid"].includes(x.status));
+    const olderOpen = (done ?? []).filter((r: any) => r.status !== "matched" && !recentPo.some((x: any) => x.id === r.payout_id));
+    const payouts = [...recentPo];
+    for (const r of olderOpen) {
+      try { payouts.push(await stripe("payouts/" + r.payout_id)); }
+      catch (e) { rows.push({ section: "Books", item: `Stripe payout ${r.payout_id}`, problem: "Could not be read from Stripe: " + String((e as Error)?.message ?? e) }); }
+    }
     const paidOut = new Set<string>();
     const inflight: Flight[] = [];
     for (const po of payouts) {
       try {
+        if (matched.has(po.id)) { (matched.get(po.id) as string[]).forEach((c) => paidOut.add(c)); continue; }
         const p = await plan(po);
         p.charges.forEach((c: string) => paidOut.add(c));
         const f = { currency: p.currency, amount: p.amount, fees: p.fees, refunds: p.refunds, other: p.other };
