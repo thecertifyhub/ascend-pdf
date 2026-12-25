@@ -1,4 +1,4 @@
-// system-check (Dec 16, 2026): the "System checks" section of the daily 9 AM BILLING CHECK email (Make scenario
+// system-check (Dec 16, 2026; email rows trimmed Dec 25): the "System checks" section of the daily 9 AM BILLING CHECK email (Make scenario
 // "Daily: Billing Check (Stripe vs Contract)"). Read only: it reports, it never changes anything.
 //   1. scheduled jobs that failed in the last 24 hours            (database: system_check_db)
 //   2. client emails that contradict the records, last 24 hours   (database + Stripe for save-card emails)
@@ -121,8 +121,14 @@ Deno.serve(async (req) => {
   await run("Books (payout recorder)", booksCheck);
   const order = ["Failed job", "Email vs records", "Books", "Live tool", "Watch list", "System check"];
   rows.sort((a, b) => order.indexOf(a.section) - order.indexOf(b.section));
-  const html = render(rows);
-  // saved for the 9 AM BILLING CHECK email (Make reads the latest run)
-  await sb.from("system_check_runs").insert({ count: rows.length, html, rows });
-  return json({ count: rows.length, rows, html });
+  // Dec 25, 2026 (Christian: the email had become too big to read every day): the email carries only what needs him,
+  // money problems and broken jobs. The watch list, live file drift and bank lines to categorize are Claude's work:
+  // they stay in rows (full list) for Claude's Monday session, not in the email count or html.
+  const forClaude = (r: Row) => r.section === "Watch list" || r.section === "Live tool" ||
+    (r.section === "Books" && r.problem.startsWith("Not categorized after"));
+  const emailRows = rows.filter((r) => !forClaude(r));
+  const html = render(emailRows);
+  // saved for the 9 AM BILLING CHECK email (Make reads the latest run: count and html = email rows only)
+  await sb.from("system_check_runs").insert({ count: emailRows.length, html, rows });
+  return json({ count: emailRows.length, claude_count: rows.length - emailRows.length, rows, html });
 });
