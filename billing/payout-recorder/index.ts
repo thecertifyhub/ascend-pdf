@@ -269,9 +269,17 @@ Deno.serve(async (req) => {
     }
     // bank rules maintenance: create (POST) or update (PUT) one rule; agreed with Christian Dec 25, 2026
     if (b.action === "zoho_rule") {
-      const m = b.method === "PUT" ? "PUT" : "POST";
-      if (m === "PUT" && !/^\d+$/.test(String(b.rule_id ?? ""))) return json({ error: "rule_id required" }, 400);
-      return json(await books(m, m === "PUT" ? "/bankaccounts/rules/" + b.rule_id : "/bankaccounts/rules", b.body));
+      const items: any[] = Array.isArray(b.items) ? b.items : [b];
+      const out: any[] = [];
+      for (const it of items) {   // one after the other, one Zoho token for the whole batch
+        const m = it.method === "PUT" ? "PUT" : "POST";
+        try {
+          if (m === "PUT" && !/^\d+$/.test(String(it.rule_id ?? ""))) throw new Error("rule_id required");
+          const r = await books(m, m === "PUT" ? "/bankaccounts/rules/" + it.rule_id : "/bankaccounts/rules", it.body);
+          out.push({ name: it.body?.rule_name, ok: true, rule_id: r.rule?.rule_id ?? it.rule_id });
+        } catch (e) { out.push({ name: it.body?.rule_name, ok: false, error: String((e as Error)?.message ?? e) }); }
+      }
+      return json({ results: out });
     }
     if (b.action === "plan") {
       const payout = await stripe("payouts/" + b.payout);
