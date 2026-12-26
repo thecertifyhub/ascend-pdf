@@ -319,8 +319,8 @@ Deno.serve(async (req) => {
       const row: any = { attempt_id: a.id, position: pos, updated_at: new Date().toISOString() };
       if ("choice" in body) row.choice_idx = body.choice === null ? null : ord[Number(body.choice)];
       if ("bookmarked" in body) row.bookmarked = !!body.bookmarked;
-      const { data: cur } = await sb.from("sim_answers").select("*").eq("attempt_id", a.id).eq("position", pos).maybeSingle();
-      const { error } = await sb.from("sim_answers").upsert({ choice_idx: cur?.choice_idx ?? null, bookmarked: cur?.bookmarked ?? false, ...row });
+      // Partial upsert: only the fields sent are written, so a bookmark and an answer saved at the same time never overwrite each other.
+      const { error } = await sb.from("sim_answers").upsert(row, { onConflict: "attempt_id,position" });
       if (error) throw error;
       return j({ ok: true, server_now: new Date().toISOString() });
     }
