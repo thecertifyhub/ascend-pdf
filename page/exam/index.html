@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Exam Simulator | Ascend Leadership Group</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--green:#245741;--green-d:#1b4232;--green-p:#e6f0eb;--amber:#fdb338;--cream:#f8f4ec;--ink:#1f2a24;--mut:#5f6b64;--line:#e2ddd2;--red:#c94a3f;--over:#d4622a;--card:#fff}
@@ -99,6 +99,42 @@ table.hist th{background:#faf8f3;font-weight:600;color:var(--mut)}
 .rv .ro.bad{background:#fbe9e7;border-color:#f0c4bd}
 .rv .fb{margin-top:10px;font-size:14px;background:#faf8f3;border-radius:8px;padding:10px 12px;line-height:1.5}
 .tag{font-size:12px;font-weight:600;margin-left:6px}
+
+/* home (portal style) */
+:root{--pg:#23573f;--gold:#c9a74a;--gold-p:#f4ecd6}
+.serif{font-family:'Cormorant Garamond',Georgia,serif}
+.hero{background:var(--pg);color:#f5f1e6;border-radius:22px;padding:28px;position:relative;overflow:hidden;margin-top:8px}
+.hero::after{content:"";position:absolute;right:-60px;bottom:-90px;width:300px;height:200px;border:26px solid rgba(255,255,255,.05);border-radius:30px;transform:rotate(-30deg)}
+.pill{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);color:var(--gold);font-weight:600;font-size:14px;border-radius:10px;padding:7px 12px}
+.pill i{width:9px;height:9px;border-radius:50%;background:var(--gold)}
+.hgrid{display:flex;gap:28px;align-items:center;margin-top:18px;flex-wrap:wrap}
+.ring{width:150px;height:150px;flex:none;position:relative}
+.ring svg{transform:rotate(-90deg)}
+.ring .v{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .v b{font-size:34px;font-weight:600;color:#fff}.ring .v span{font-size:13px;opacity:.8}
+.kicker{color:var(--gold);letter-spacing:3px;font-weight:600;font-size:14px}
+.hero h1{font-family:'Cormorant Garamond',Georgia,serif;font-size:44px;line-height:1.05;margin:6px 0 10px;font-weight:600;color:#fff}
+.hero p{margin:0;font-size:17px;opacity:.9;max-width:520px}
+.btn.gold{background:var(--gold);color:#1f2a24;border-radius:14px;padding:14px 22px;font-size:17px;margin-top:20px}
+.ptabs{display:flex;gap:8px;margin:18px 0 0}
+.ptab{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:7px 14px;font-weight:600;font-size:14px;color:var(--mut)}
+.ptab.on{background:var(--pg);border-color:var(--pg);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}
+.stat b{display:block;font-size:26px;color:var(--pg);font-weight:700}.stat span{font-size:13px;color:var(--mut)}
+.secth{display:flex;align-items:baseline;gap:10px;margin:28px 0 12px}.secth h2{margin:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:26px}
+.tcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.tc{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;text-align:left;color:var(--ink);display:flex;flex-direction:column;gap:8px;min-height:150px;transition:transform .12s,box-shadow .12s}
+.tc:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(35,87,63,.12)}
+.tc .tn{font-family:'Cormorant Garamond',Georgia,serif;font-size:24px;font-weight:600;line-height:1}
+.tc .tm{font-size:13px;color:var(--mut)}
+.tc .mb{height:8px;background:var(--line);border-radius:9px;position:relative;margin-top:auto}
+.tc .mb i{display:block;height:100%;border-radius:9px}
+.tc .mb s{position:absolute;top:-3px;width:2px;height:14px;background:var(--ink);opacity:.5}
+.tc.lock{background:#f3f1ec;color:var(--mut)}.tc.lock:hover{transform:none;box-shadow:none}
+.st{align-self:flex-start;font-size:12px;font-weight:600;border-radius:99px;padding:3px 9px}
+.st.ns{background:#eef0ee;color:var(--mut)}.st.ip{background:#fff4dc;color:#8a5a00}.st.ok{background:var(--green-p);color:var(--green)}.st.no{background:#fbe9e7;color:var(--red)}.st.lk{background:#e7e4dc;color:var(--mut)}
+@media (max-width:700px){.tcards{grid-template-columns:repeat(2,1fr)}.tc{min-height:132px;padding:13px}.tc .tn{font-size:21px}.stats{grid-template-columns:repeat(2,1fr)}.hero h1{font-size:34px}.ring{width:120px;height:120px}}
 </style>
 </head>
 <body>
@@ -123,10 +159,7 @@ table.hist th{background:#faf8f3;font-weight:600;color:var(--mut)}
 
 <!-- home -->
 <div id="vHome" class="wrap hide">
-  <h1 id="hHello">My exams</h1>
-  <p class="mut" id="hSub"></p>
-  <div id="hList"></div>
-  <div id="hHistWrap" class="hide"><h2>My attempts</h2><table class="hist"><thead><tr><th>Exam</th><th>Attempt</th><th>Date</th><th>Score</th><th></th></tr></thead><tbody id="hHist"></tbody></table></div>
+  <div id="hBody"><p class="mut">Loading...</p></div>
 </div>
 
 <!-- exam -->
@@ -221,45 +254,75 @@ async function signOut() { await sb.auth.signOut(); show("vLogin"); }
 // ---------- home ----------
 const fmtDate = (s) => s ? new Date(s).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
 const fmtMin = (m) => m ? (m % 60 ? Math.floor(m / 60) + "h" + String(m % 60).padStart(2, "0") : (m / 60) + "h") : "No time limit";
+let PROG = null;
 async function goHome() {
-  show("vHome"); $("hList").innerHTML = '<p class="mut">Loading...</p>';
-  try { ME = await api("me"); } catch (e) { $("hList").innerHTML = '<p class="err">' + esc(e.message) + "</p>"; return; }
-  $("hHello").textContent = ME.name ? "Welcome, " + ME.name.split(" ")[0] : "My exams";
+  show("vHome"); $("hBody").innerHTML = '<p class="mut">Loading...</p>';
+  try { ME = await api("me"); } catch (e) { $("hBody").innerHTML = '<p class="err">' + esc(e.message) + "</p>"; return; }
   if (!ME.tests.length) {
-    $("hSub").textContent = "";
-    $("hList").innerHTML = '<div class="card">Your mock exams are not on this simulator yet. Please keep using the links in your portal.</div>';
-    $("hHistWrap").classList.add("hide"); return;
+    $("hBody").innerHTML = '<div class="hero"><span class="pill"><i></i>Exam simulator</span><h1>' + esc(hello()) + '</h1><p>Your mock exams are not on this simulator yet. Please keep using the links in your portal.</p></div>';
+    return;
   }
-  $("hSub").textContent = "Each exam runs in one sitting. Your answers are saved as you go, so you can reconnect if your connection drops. The timer keeps running.";
-  const by = {};
-  for (const a of ME.attempts) (by[a.test_code] ??= []).push(a);
-  const groups = [["CMRP", "mock", "CMRP mock exams"], ["CAMA", "mock", "CAMA mock exams"], ["CAMA", "quiz", "CAMA module quizzes"], ["PMP", "mock", "PMP mock exams"], ["PMP", "quiz", "PMP quizzes"]];
-  let html = "";
-  for (const [p, k, label] of groups) {
-    const ts = ME.tests.filter((t) => t.program === p && t.kind === k);
-    if (!ts.length) continue;
-    html += "<h2>" + label + '</h2><div class="tests">';
-    for (const t of ts) {
-      const at = by[t.code] || [], open = at.find((a) => a.status === "open"), done = at.filter((a) => a.status === "submitted");
-      const best = done.length ? Math.max(...done.map((a) => +a.score_pct)) : null;
-      const st = open ? '<span class="chip open">In progress</span>' : best === null ? "" : '<span class="chip ' + (done.some((a) => a.passed) ? "" : "fail") + '">Best ' + best + "%</span>";
-      const locked = t.locked && !open;
-      html += '<div class="trow"' + (locked ? ' style="opacity:.6"' : "") + '><div style="flex:1"><div class="t">' + esc(t.title) + " " + (locked ? '<span class="chip" style="background:#eee;color:#5f6b64">Locked</span>' : st) + '</div><div class="meta">' + t.question_count + " questions &middot; " + fmtMin(t.time_limit_min) + " &middot; pass mark " + (+t.pass_pct) + "%" + (done.length ? " &middot; " + done.length + " attempt" + (done.length > 1 ? "s" : "") : "") + "</div>" + (locked && t.lock_reason ? '<div class="meta" style="margin-top:4px">' + esc(t.lock_reason) + "</div>" : "") + "</div>" + (locked ? '<button class="btn sec" disabled>Locked</button>' : '<button class="btn' + (open ? "" : " sec") + '" onclick="startTest(\'' + t.code + "')\">" + (open ? "Resume" : done.length ? "Retake" : "Start") + "</button>") + "</div>";
-    }
-    html += "</div>";
-  }
-  $("hList").innerHTML = html;
-  const done = ME.attempts.filter((a) => a.status === "submitted");
-  $("hHistWrap").classList.toggle("hide", !done.length);
-  const title = Object.fromEntries(ME.tests.map((t) => [t.code, t.title]));
-  $("hHist").innerHTML = done.slice(0, 50).map((a) => "<tr><td>" + esc(title[a.test_code] || a.test_code) + "</td><td>#" + a.attempt_number + "</td><td>" + fmtDate(a.submitted_at) + '</td><td><span class="chip ' + (a.passed ? "" : "fail") + '">' + (+a.score_pct) + '%</span></td><td><button class="btn link" onclick="openResult(\'' + a.id + "')\">Review</button></td></tr>").join("");
+  const progs = [...new Set(ME.tests.map((t) => t.program))];
+  if (!PROG || !progs.includes(PROG)) PROG = progs[0];
+  drawHome(progs);
+}
+const hello = () => { const h = new Date().getHours(); return (h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") + (ME.name ? ", " + ME.name.split(" ")[0] : ""); };
+const short = (t) => t.title.replace(/^(CMRP|CAMA|PMP)\s+/, "").replace(/Mock Exam /, "Mock ").replace(/^Quiz /, "Quiz ");
+function testInfo(t) {
+  const at = ME.attempts.filter((a) => a.test_code === t.code), open = at.find((a) => a.status === "open");
+  const done = at.filter((a) => a.status === "submitted"), best = done.length ? Math.max(...done.map((a) => +a.score_pct)) : null;
+  const passed = best !== null && best >= +t.pass_pct;
+  const state = open ? "ip" : t.locked ? "lk" : best === null ? "ns" : passed ? "ok" : "no";
+  return { at, open, done, best, passed, state };
+}
+function drawHome(progs) {
+  const ts = ME.tests.filter((t) => t.program === PROG), mocks = ts.filter((t) => t.kind === "mock"), quizzes = ts.filter((t) => t.kind === "quiz");
+  const info = Object.fromEntries(ts.map((t) => [t.code, testInfo(t)]));
+  const real = mocks.filter((t) => !t.code.startsWith("test-"));
+  const passedN = real.filter((t) => info[t.code].passed).length, total = real.length || 1;
+  const pct = Math.round(100 * passedN / total);
+  const allDone = ts.flatMap((t) => info[t.code].done).sort((a, b) => new Date(b.submitted_at) - new Date(a.submitted_at));
+  const best = allDone.length ? Math.max(...allDone.map((a) => +a.score_pct)) : null;
+  const last3 = allDone.filter((a) => real.some((t) => t.code === a.test_code)).slice(0, 3);
+  const avg3 = last3.length ? Math.round(10 * last3.reduce((s, a) => s + +a.score_pct, 0) / last3.length) / 10 : null;
+  const resume = ts.find((t) => info[t.code].open);
+  const next = resume || real.find((t) => !t.locked && !info[t.code].passed) || quizzes.find((t) => !info[t.code].passed);
+  const C = 2 * Math.PI * 62;
+  const line = resume ? "You have " + short(resume) + " in progress." : next ? passedN + " of " + real.length + " mock exams passed. Next up: " + short(next) + "." : real.length && passedN === real.length ? "All mock exams passed. Keep your score sharp with a retake." : "Your next mock exams open as you progress through the program.";
+  let h = '<div class="hero"><span class="pill"><i></i>' + (resume ? "In progress" : "Exam simulator") + "</span>" +
+    '<div class="hgrid"><div class="ring"><svg width="100%" height="100%" viewBox="0 0 150 150"><circle cx="75" cy="75" r="62" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="12"/><circle cx="75" cy="75" r="62" fill="none" stroke="#c9a74a" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + (C * pct / 100) + " " + C + '"/></svg><div class="v"><b>' + pct + '%</b><span>mocks passed</span></div></div>' +
+    '<div style="flex:1;min-width:240px"><div class="kicker">' + esc(PROG) + '</div><h1>' + esc(hello()) + "</h1><p>" + esc(line) + "</p>" +
+    (next ? '<button class="btn gold" onclick="openTest(\'' + next.code + '\')">' + (resume ? "Resume " : "Start ") + esc(short(next)) + " &rarr;</button>" : "") + "</div></div></div>";
+  if (progs.length > 1) h += '<div class="ptabs">' + progs.map((p) => '<button class="ptab' + (p === PROG ? " on" : "") + '" onclick="PROG=\'' + p + '\';drawHome(' + JSON.stringify(progs).replace(/"/g, "&quot;") + ')">' + p + "</button>").join("") + "</div>";
+  h += '<div class="stats"><div class="stat"><b>' + passedN + "/" + real.length + '</b><span>Mock exams passed</span></div><div class="stat"><b>' + (best === null ? "&ndash;" : best + "%") + '</b><span>Best score</span></div><div class="stat"><b>' + (avg3 === null ? "&ndash;" : avg3 + "%") + '</b><span>Average, last 3 mocks</span></div><div class="stat"><b>' + allDone.length + '</b><span>Attempts completed</span></div></div>';
+  const cards = (list) => '<div class="tcards">' + list.map((t) => {
+    const i = info[t.code];
+    const label = { ns: "Not started", ip: "In progress", ok: "Passed " + i.best + "%", no: "Best " + i.best + "%", lk: "Locked" }[i.state];
+    const bar = i.best === null ? "" : '<i style="width:' + i.best + "%;background:" + (i.passed ? "var(--green)" : "var(--over)") + '"></i>';
+    return '<button class="tc' + (i.state === "lk" ? " lock" : "") + '" onclick="openTest(\'' + t.code + '\')"><span class="st ' + i.state + '">' + label + '</span><span class="tn">' + esc(short(t)) + '</span><span class="tm">' + t.question_count + " questions &middot; " + fmtMin(t.time_limit_min) + "<br>Pass mark " + (+t.pass_pct) + "%" + (i.done.length ? " &middot; " + i.done.length + " attempt" + (i.done.length > 1 ? "s" : "") : "") + "</span>" +
+      '<span class="mb">' + bar + '<s style="left:' + (+t.pass_pct) + '%"></s></span></button>';
+  }).join("") + "</div>";
+  if (mocks.length) h += '<div class="secth"><h2>Mock exams</h2><span class="small mut">Full exam conditions, one sitting</span></div>' + cards(mocks);
+  if (quizzes.length) h += '<div class="secth"><h2>Module quizzes</h2><span class="small mut">Short knowledge checks, no time limit</span></div>' + cards(quizzes);
+  $("hBody").innerHTML = h;
+}
+function openTest(code) {
+  const t = ME.tests.find((x) => x.code === code), i = testInfo(t);
+  if (i.open) return startTest(code);
+  if (i.state === "lk") return alertBox(esc(short(t)) + " is locked", esc(t.lock_reason || "This exam opens later in your program."));
+  const hist = i.done.slice().sort((a, b) => new Date(b.submitted_at) - new Date(a.submitted_at));
+  modal('<div style="display:flex;align-items:center"><h2 class="serif" style="margin:0;font-size:28px">' + esc(t.title) + '</h2><div class="sp"></div><button class="btn link" onclick="closeModal()">Close</button></div>' +
+    '<p class="mut">' + t.question_count + " questions &middot; " + fmtMin(t.time_limit_min) + " &middot; pass mark " + (+t.pass_pct) + "%</p>" +
+    '<p class="small">' + (t.time_limit_min ? "The timer starts when you begin and keeps running if you close the page. " : "") + "One question per page. You can go back and change answers, bookmark questions, and use the calculator. You cannot finish with unanswered questions.</p>" +
+    (hist.length ? '<table class="hist" style="margin:12px 0"><thead><tr><th>Attempt</th><th>Date</th><th>Score</th><th></th></tr></thead><tbody>' + hist.map((a) => "<tr><td>#" + a.attempt_number + "</td><td>" + fmtDate(a.submitted_at) + '</td><td><span class="chip ' + (a.passed ? "" : "fail") + '">' + (+a.score_pct) + '%</span></td><td><button class="btn link" onclick="closeModal();openResult(\'' + a.id + '\')">Review</button></td></tr>').join("") + "</tbody></table>" : "") +
+    '<div style="text-align:right;margin-top:12px"><button class="btn" onclick="closeModal();startTest(\'' + code + '\', true)">' + (hist.length ? "Retake" : "Start") + " exam</button></div>");
 }
 
 // ---------- exam ----------
-async function startTest(code) {
+async function startTest(code, confirmed) {
   const t = ME?.tests.find((x) => x.code === code);
   const open = ME?.attempts.find((a) => a.test_code === code && a.status === "open");
-  if (t && !open) {
+  if (t && !open && !confirmed) {
     const ok = await confirmBox("Start " + esc(t.title) + "?", t.question_count + " questions, " + fmtMin(t.time_limit_min).toLowerCase() + (t.time_limit_min ? ". The timer starts now and keeps running if you close the page." : ".") + " You can go back and change answers before you finish. You cannot finish with unanswered questions.", "Start exam");
     if (!ok) return;
   }
