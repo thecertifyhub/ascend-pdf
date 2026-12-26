@@ -46,6 +46,9 @@ async function identity(email: string, program: string) {
 
 async function allowedPrograms(email: string, admin: boolean) {
   if (admin) return { programs: ["CMRP", "CAMA", "PMP"], name: null as string | null, pilot: true };
+  const { data: te } = await sb.from("sim_settings").select("v").eq("k", "test_emails").maybeSingle();
+  if ((te?.v ?? "").split(",").map((x: string) => x.trim().toLowerCase()).includes(email))
+    return { programs: ["CMRP", "CAMA", "PMP"], name: "Test Client", pilot: true };
   const { data: p } = await sb.from("sim_pilot").select("email").eq("email", email).maybeSingle();
   const progs: string[] = []; let name: string | null = null;
   for (const prog of ["CMRP", "CAMA", "PMP"]) {
@@ -250,7 +253,16 @@ Deno.serve(async (req) => {
       return j(await importFromRepo(body.ref, body.file ?? "bank_v1.enc", body.key ?? "bank_key_v1", !!body.dry));
     }
 
-    const me = await caller(req);
+    // Server-side test runs (engine secret, from SQL only): act as a test email listed in sim_settings.test_emails.
+    let me: { email: string; admin: boolean };
+    const eng = req.headers.get("x-engine-secret");
+    if (eng && body.as_email) {
+      const { data: st } = await sb.from("pr_settings").select("engine_secret").eq("id", 1).single();
+      const { data: te } = await sb.from("sim_settings").select("v").eq("k", "test_emails").maybeSingle();
+      const list = (te?.v ?? "").split(",").map((x: string) => x.trim().toLowerCase());
+      if (eng !== st?.engine_secret || !list.includes(String(body.as_email).toLowerCase())) return j({ error: "unauthorized" }, 401);
+      me = { email: String(body.as_email).toLowerCase(), admin: false };
+    } else me = await caller(req);
 
     if (action === "me") {
       const acc = await allowedPrograms(me.email, me.admin);
