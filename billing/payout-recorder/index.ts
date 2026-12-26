@@ -7,8 +7,9 @@
 //   2. checks every charge in it has a Zoho payment in the clearing account (reference = charge id);
 //      anything missing, a refund, a dispute or any other line -> the payout is HELD and reported, nothing posted;
 //   3. books ONE expense (Bank Fees and Charges) paid from the clearing account for all Stripe fees, ref = payout id;
-//   4. books ONE transfer clearing -> RBC CAD / RBC USD for the payout amount, ref = payout id;
-//   5. finds the payout's line on the RBC bank feed (same amount, deposit, arrival date -2..+7 days) and matches it
+//   4. books ONE transfer clearing -> the bank account the payout was sent to (RBC CAD, RBC USD, or Wise USD from
+//      Dec 26, 2026) for the payout amount, ref = payout id; the account comes from the payout's Stripe destination;
+//   5. finds the payout's line on that account's bank feed (same amount, deposit, arrival date -2..+7 days) and matches it
 //      to the transfer. If the line is not there yet, it tries again on the next run.
 // Re-runs are safe: each step is stored in payout_postings and never repeated.
 // Checks reported in the daily BILLING CHECK email (system-check reads the latest payout_recorder_runs row):
@@ -31,9 +32,15 @@ const ORG = "110001634948";
 const CUTOVER = Date.parse("2026-12-23T00:00:00-05:00") / 1000; // first payouts booked by this job: the two created Dec 23 (arriving Dec 29)
 const ACC = {
   clearing: { cad: "66863000000014654", usd: "66863000001068046" } as Record<string, string>,
-  bank: { cad: "66863000000014638", usd: "66863000000036187" } as Record<string, string>,
   fees: "66863000000000367",
   currency: { cad: "66863000000000087", usd: "66863000000000081" } as Record<string, string>,
+};
+// Zoho bank account per Stripe payout destination. Christian switched USD payouts from RBC USD to Wise USD on Dec 26, 2026.
+// A payout to any other destination is held and flagged (a new bank account in Stripe needs a line here).
+const BANK_BY_DEST: Record<string, [string, string]> = {
+  ba_1TNXBQEHewLchXHtUszmlLxC: ["66863000000014638", "RBC CAD"],
+  ba_1Rj684EHewLchXHtQ54i3tvA: ["66863000000036187", "RBC USD"],
+  ba_1UqwtQEHewLchXHtwgHCSwIT: ["66863000001063297", "Wise USD"],
 };
 const CLEARING_CAD_RESIDUAL = 52.22; // 2025 setup residual, left for Mubeen (Dec 24, 2026)
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, x-engine-secret", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -118,7 +125,9 @@ async function analyse(payout: any) {
     else if (t.type === "refund" || t.type === "payment_refund") { refunds += -t.net; odd.push(`refund ${(-t.net / 100).toFixed(2)} (${t.source})`); }
     else { other += -t.net; odd.push(`${t.type} ${(-t.net / 100).toFixed(2)} (${t.source ?? t.id})`); }
   }
-  const p = { id: payout.id, currency: cur, amount: payout.amount / 100, arrival: new Date(payout.arrival_date * 1000).toISOString().slice(0, 10), // Stripe arrival dates are UTC calendar days
+  const dest = BANK_BY_DEST[payout.destination as string];
+  if (!dest) odd.push(`paid to a bank account this job does not know (${payout.destination}); add it to BANK_BY_DEST`);
+  const p = { id: payout.id, currency: cur, bank: dest?.[0] ?? "", bankName: dest?.[1] ?? "unknown bank", amount: payout.amount / 100, arrival: new Date(payout.arrival_date * 1000).toISOString().slice(0, 10), // Stripe arrival dates are UTC calendar days
      created: day(payout.created),
     status: payout.status, gross: gross / 100, fees: r2(fees / 100), refunds: refunds / 100, other: other / 100, charges, odd };
   const check = r2(p.gross - p.fees - p.refunds - p.other);
@@ -159,21 +168,21 @@ async function post(p: any, log: string[]) {
     await sb.from("payout_postings").upsert(row);
   }
   if (!row.zoho_transfer_id) {
-    const t = await books("POST", "/banktransactions", { transaction_type: "transfer_fund", from_account_id: ACC.clearing[p.currency], to_account_id: ACC.bank[p.currency],
+    const t = await books("POST", "/banktransactions", { transaction_type: "transfer_fund", from_account_id: ACC.clearing[p.currency], to_account_id: p.bank,
       amount: p.amount, date: p.arrival, reference_number: p.id, description: `Stripe payout ${p.id}`, ...extra });
     row.zoho_transfer_id = t.banktransaction?.transaction_id ?? t.bank_transaction?.transaction_id;
     row.status = "posted"; row.posted_at = new Date().toISOString(); log.push(`${p.id} transfer ${p.amount} ${p.currency}`);
     await sb.from("payout_postings").upsert(row);
   }
   // match the bank feed line
-  const feed = await books("GET", "/banktransactions", undefined, { account_id: ACC.bank[p.currency], filter_by: "Status.Uncategorized", per_page: "200" });
+  const feed = await books("GET", "/banktransactions", undefined, { account_id: p.bank, filter_by: "Status.Uncategorized", per_page: "200" });
   const lo = new Date(p.arrival + "T12:00:00Z"); lo.setUTCDate(lo.getUTCDate() - 2);
   const hi = new Date(p.arrival + "T12:00:00Z"); hi.setUTCDate(hi.getUTCDate() + 7);
   const cands = (feed.banktransactions ?? []).filter((s: any) => s.debit_or_credit === "debit" && Math.abs(Number(s.amount) - p.amount) < 0.005
     && s.date >= lo.toISOString().slice(0, 10) && s.date <= hi.toISOString().slice(0, 10));
   if (cands.length === 1 && row.zoho_transfer_id) {
     await books("POST", `/banktransactions/uncategorized/${cands[0].transaction_id}/match`,
-      { transactions_to_be_matched: [{ transaction_id: row.zoho_transfer_id, transaction_type: "transfer_fund" }] }, { account_id: ACC.bank[p.currency] });
+      { transactions_to_be_matched: [{ transaction_id: row.zoho_transfer_id, transaction_type: "transfer_fund" }] }, { account_id: p.bank });
     row.status = "matched"; row.zoho_statement_id = cands[0].transaction_id; row.matched_at = new Date().toISOString();
     log.push(`${p.id} matched to bank line ${cands[0].transaction_id}`);
     await sb.from("payout_postings").upsert(row);
@@ -190,7 +199,7 @@ async function checks(rows: Row[], paidOut: Set<string>, inflight: Flight[]) {
   for (const o of open ?? []) {
     if (o.status === "held") rows.push({ section: "Books", item: `Stripe payout ${o.payout_id} (${o.payout_amount} ${o.currency.toUpperCase()})`, problem: "Not booked: " + o.hold_reason });
     else if (o.arrival_date && (Date.now() - Date.parse(o.arrival_date + "T12:00:00-05:00")) > 5 * 864e5)
-      rows.push({ section: "Books", item: `Stripe payout ${o.payout_id} (${o.payout_amount} ${o.currency.toUpperCase()})`, problem: `Booked but not matched to the RBC bank line ${Math.floor((Date.now() - Date.parse(o.arrival_date)) / 864e5)} days after arrival.` });
+      rows.push({ section: "Books", item: `Stripe payout ${o.payout_id} (${o.payout_amount} ${o.currency.toUpperCase()})`, problem: `Booked but not matched to the bank deposit (RBC or Wise) ${Math.floor((Date.now() - Date.parse(o.arrival_date)) / 864e5)} days after arrival.` });
   }
   // charges of the last 7 days: Zoho payment present, same currency, same customer email
   const since = Math.max(CUTOVER, Math.floor(Date.now() / 1000) - 7 * 86400);
@@ -269,6 +278,7 @@ async function feedWork(rows: Row[], log: string[], dry: boolean) {
       if (age < 2) continue;
       // payout deposits waiting for the payout step are reported there, not here
       if (label.startsWith("RBC") && t.debit_or_credit === "debit" && /stripe|misc payment|deposit/i.test(desc)) continue;
+      if (label === "Wise USD" && t.debit_or_credit === "debit" && /stripe/i.test(desc)) continue;
       let hint = "";
       const word = (desc.toLowerCase().match(/[a-z]{4,}/) ?? [""])[0];
       if (word) {
