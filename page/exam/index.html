@@ -253,7 +253,7 @@ async function signOut() { await sb.auth.signOut(); show("vLogin"); }
 
 // ---------- home ----------
 const fmtDate = (s) => s ? new Date(s).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
-const fmtMin = (m) => m ? (m % 60 ? Math.floor(m / 60) + "h" + String(m % 60).padStart(2, "0") : (m / 60) + "h") : "No time limit";
+const fmtMin = (m) => !m ? "No time limit" : m < 60 ? m + " min" : m % 60 ? Math.floor(m / 60) + "h" + String(m % 60).padStart(2, "0") : (m / 60) + "h";
 let PROG = null;
 async function goHome() {
   show("vHome"); $("hBody").innerHTML = '<p class="mut">Loading...</p>';
@@ -366,6 +366,7 @@ async function pump() {
     try { await api("save", { attempt: EX.attempt_id, ...s }); saveQ.shift(); }
     catch (e) {
       if (e.status === 409) { saveQ = []; break; }
+      if (e.status >= 400 && e.status < 500) { saveQ.shift(); continue; }
       $("eSave").textContent = "Offline, retrying"; await new Promise((r) => setTimeout(r, 3000));
     }
   }
@@ -377,7 +378,7 @@ function tick() {
   if (!EX) return;
   const now = Date.now() + offset, el = $("eTimer");
   if (!EX.deadline_at) { const s = Math.floor((now - new Date(EX.started_at).getTime()) / 1000); el.textContent = hms(s); el.title = "Time used"; return; }
-  const left = Math.floor((new Date(EX.deadline_at).getTime() - now) / 1000);
+  const left = Math.ceil((new Date(EX.deadline_at).getTime() - now) / 1000);
   el.textContent = hms(Math.max(0, left)); el.classList.toggle("low", left <= 300);
   if (left <= 0 && !submitting) submit(true);
 }
@@ -411,7 +412,10 @@ async function submit(auto) {
     try {
       const r = await api("submit", { attempt: EX.attempt_id });
       if (r.ok) { closeModal(); const id = EX.attempt_id; EX = null; submitting = false; return openResult(id); }
-      if (r.reason === "unanswered") { closeModal(); submitting = false; timerH = setInterval(tick, 1000); return finish(); }
+      if (r.reason === "unanswered") {
+        if (auto) { await new Promise((r) => setTimeout(r, 2500)); continue; }
+        closeModal(); submitting = false; timerH = setInterval(tick, 1000); return finish();
+      }
     } catch (e) { await new Promise((r) => setTimeout(r, 2500)); }
   }
   submitting = false;
@@ -491,9 +495,9 @@ function calcEval(src) {
   const peek = () => s[i], eat = (c) => { if (s[i] === c) { i++; return true; } return false; };
   const startsPrimary = () => /[0-9.(\u221a\u03c0A]/.test(s[i] || "") || s.startsWith("log", i) || s.startsWith("ln", i);
   function expr() { let v = term(); for (;;) { if (eat("+")) v += term(); else if (eat("-")) v -= term(); else return v; } }
-  function term() { let v = power(); for (;;) { if (eat("*")) v *= power(); else if (eat("/")) v /= power(); else if (startsPrimary()) v *= power(); else return v; } }
-  function power() { const b = unary(); if (eat("^")) return Math.pow(b, power()); return b; }
-  function unary() { if (eat("-")) return -unary(); if (eat("+")) return unary(); return postfix(); }
+  function term() { let v = unary(); for (;;) { if (eat("*")) v *= unary(); else if (eat("/")) v /= unary(); else if (startsPrimary() && !/[0-9.]/.test(s[i] || "")) v *= power(); else return v; } }
+  function power() { const b = postfix(); if (eat("^")) return Math.pow(b, unary()); return b; }
+  function unary() { if (eat("-")) return -unary(); if (eat("+")) return unary(); return power(); }
   function postfix() { let v = primary(); while (eat("%")) v /= 100; return v; }
   function primary() {
     if (eat("(")) { const v = expr(); eat(")"); return v; }
@@ -503,7 +507,7 @@ function calcEval(src) {
     if (eat("\u03c0")) return Math.PI;
     if (eat("A")) return cAns;
     const m = /^\d*\.?\d+(e[+-]?\d+)?|^\d+\.?/.exec(s.slice(i));
-    if (!m) throw new Error("syntax"); i += m[0].length; return parseFloat(m[0]);
+    if (!m) throw new Error("syntax"); i += m[0].length; if (/[0-9.]/.test(s[i] || "")) throw new Error("syntax"); return parseFloat(m[0]);
   }
   const v = expr(); if (i < s.length) throw new Error("syntax"); return v;
 }

@@ -46,10 +46,10 @@ async function identity(email: string, program: string) {
 }
 
 async function allowedPrograms(email: string, admin: boolean) {
-  if (admin) return { programs: ["CMRP", "CAMA", "PMP"], name: null as string | null, pilot: true };
+  if (admin) return { programs: ["CMRP", "CAMA", "PMP"], name: null as string | null, pilot: true, test: false };
   const { data: te } = await sb.from("sim_settings").select("v").eq("k", "test_emails").maybeSingle();
   if ((te?.v ?? "").split(",").map((x: string) => x.trim().toLowerCase()).includes(email))
-    return { programs: ["CMRP", "CAMA", "PMP"], name: "Test Client", pilot: true };
+    return { programs: ["CMRP", "CAMA", "PMP"], name: "Test Client", pilot: true, test: true };
   const { data: p } = await sb.from("sim_pilot").select("email").eq("email", email).maybeSingle();
   const progs: string[] = []; let name: string | null = null;
   for (const prog of ["CMRP", "CAMA", "PMP"]) {
@@ -57,7 +57,7 @@ async function allowedPrograms(email: string, admin: boolean) {
     if (id.name && !name) name = id.name;
     if (id.eng_id) progs.push(prog);
   }
-  return { programs: p ? progs : [], name, pilot: !!p };
+  return { programs: p ? progs : [], name, pilot: !!p, test: false };
 }
 
 async function getTest(code: string): Promise<Test> {
@@ -225,6 +225,16 @@ async function resultPayload(a: any) {
   };
 }
 
+// Grade open attempts whose time ran out (plus the grace), so they never sit "in progress" after the deadline.
+async function sweepExpired(filter: { email?: string; codes?: string[] }) {
+  let q = sb.from("sim_attempts").select("*").eq("status", "open").not("deadline_at", "is", null)
+    .lt("deadline_at", new Date(Date.now() - GRACE_MS).toISOString());
+  if (filter.email) q = q.eq("email", filter.email);
+  if (filter.codes) q = q.in("test_code", filter.codes);
+  const { data } = await q;
+  for (const a of data ?? []) await grade(a, true);
+}
+
 // ---------- admin: import ----------
 function validateBundle(tests: any[], questions: any[]) {
   const errs: string[] = [];
@@ -259,6 +269,7 @@ async function importBundle(tests: any[], questions: any[], dry: boolean) {
   const errs = validateBundle(tests, questions);
   if (errs.length) return { ok: false, errors: errs.slice(0, 50), error_count: errs.length };
   const codes = tests.map((t) => t.code);
+  await sweepExpired({ codes });
   const { data: open } = await sb.from("sim_attempts").select("test_code").in("test_code", codes).eq("status", "open");
   if (open?.length) return { ok: false, errors: [`open attempts on ${[...new Set(open.map((o: any) => o.test_code))].join(", ")}: wait until they are submitted`] };
   const summary = tests.map((t) => ({ code: t.code, questions: questions.filter((q) => q.test_code === t.code).length }));
@@ -322,10 +333,11 @@ Deno.serve(async (req) => {
     } else me = await caller(req);
 
     if (action === "me") {
+      await sweepExpired({ email: me.email });
       const acc = await allowedPrograms(me.email, me.admin);
       const { data: tests } = await sb.from("sim_tests").select("*")
         .eq("active", true).in("program", acc.programs.length ? acc.programs : ["none"]).order("sort_order");
-      const locks = await lockState(me.email, me.admin || (acc.name === "Test Client" && !testLocks), (tests ?? []) as Test[]);
+      const locks = await lockState(me.email, me.admin || (acc.test && !testLocks), (tests ?? []) as Test[]);
       const counts: Record<string, number> = {};
       for (const t of tests ?? []) {
         const { count } = await sb.from("sim_questions").select("position", { count: "exact", head: true }).eq("test_code", t.code);
@@ -343,7 +355,7 @@ Deno.serve(async (req) => {
       const t = await getTest(String(body.test));
       const acc = await allowedPrograms(me.email, me.admin);
       if (!acc.programs.includes(t.program)) throw new Http(403, "not enrolled for this test");
-      const lk = (await lockState(me.email, me.admin || (acc.name === "Test Client" && !testLocks), [t]))[t.code];
+      const lk = (await lockState(me.email, me.admin || (acc.test && !testLocks), [t]))[t.code];
       const { data: openNow } = await sb.from("sim_attempts").select("id").eq("email", me.email).eq("test_code", t.code).eq("status", "open").maybeSingle();
       if (lk?.locked && !openNow) throw new Http(403, lk.reason ?? "this exam is not open yet");
       const { data: open } = await sb.from("sim_attempts").select("*").eq("email", me.email).eq("test_code", t.code).eq("status", "open").maybeSingle();
@@ -380,7 +392,10 @@ Deno.serve(async (req) => {
       const ord = (a.option_orders as Record<string, number[]>)[String(pos)];
       if (!ord) throw new Http(400, "bad question");
       const row: any = { attempt_id: a.id, position: pos, updated_at: new Date().toISOString() };
-      if ("choice" in body) row.choice_idx = body.choice === null ? null : ord[Number(body.choice)];
+      if ("choice" in body) {
+        if (body.choice !== null && !(Number.isInteger(body.choice) && body.choice >= 0 && body.choice < ord.length)) throw new Http(400, "bad choice");
+        row.choice_idx = body.choice === null ? null : ord[body.choice];
+      }
       if ("bookmarked" in body) row.bookmarked = !!body.bookmarked;
       // Partial upsert: only the fields sent are written, so a bookmark and an answer saved at the same time never overwrite each other.
       const { error } = await sb.from("sim_answers").upsert(row, { onConflict: "attempt_id,position" });
@@ -413,6 +428,7 @@ Deno.serve(async (req) => {
     if (!me.admin) throw new Http(403, "admin only");
 
     if (action === "admin_overview") {
+      await sweepExpired({});
       const { data: tests } = await sb.from("sim_tests").select("*").order("sort_order");
       const { data: qc } = await sb.rpc("sim_question_counts");
       const { data: pilot } = await sb.from("sim_pilot").select("*").order("added_at");
