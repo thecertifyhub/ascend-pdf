@@ -310,6 +310,7 @@ Deno.serve(async (req) => {
 
     // Server-side test runs (engine secret, from SQL only): act as a test email listed in sim_settings.test_emails.
     let me: { email: string; admin: boolean };
+    let testLocks = false; // test runs can ask to see locks as a client would
     const eng = req.headers.get("x-engine-secret");
     if (eng && body.as_email) {
       const { data: st } = await sb.from("pr_settings").select("engine_secret").eq("id", 1).single();
@@ -317,13 +318,14 @@ Deno.serve(async (req) => {
       const list = (te?.v ?? "").split(",").map((x: string) => x.trim().toLowerCase());
       if (eng !== st?.engine_secret || !list.includes(String(body.as_email).toLowerCase())) return j({ error: "unauthorized" }, 401);
       me = { email: String(body.as_email).toLowerCase(), admin: false };
+      if (body.check_locks) testLocks = true;
     } else me = await caller(req);
 
     if (action === "me") {
       const acc = await allowedPrograms(me.email, me.admin);
       const { data: tests } = await sb.from("sim_tests").select("*")
         .eq("active", true).in("program", acc.programs.length ? acc.programs : ["none"]).order("sort_order");
-      const locks = await lockState(me.email, me.admin || acc.name === "Test Client", (tests ?? []) as Test[]);
+      const locks = await lockState(me.email, me.admin || (acc.name === "Test Client" && !testLocks), (tests ?? []) as Test[]);
       const counts: Record<string, number> = {};
       for (const t of tests ?? []) {
         const { count } = await sb.from("sim_questions").select("position", { count: "exact", head: true }).eq("test_code", t.code);
@@ -341,7 +343,7 @@ Deno.serve(async (req) => {
       const t = await getTest(String(body.test));
       const acc = await allowedPrograms(me.email, me.admin);
       if (!acc.programs.includes(t.program)) throw new Http(403, "not enrolled for this test");
-      const lk = (await lockState(me.email, me.admin || acc.name === "Test Client", [t]))[t.code];
+      const lk = (await lockState(me.email, me.admin || (acc.name === "Test Client" && !testLocks), [t]))[t.code];
       const { data: openNow } = await sb.from("sim_attempts").select("id").eq("email", me.email).eq("test_code", t.code).eq("status", "open").maybeSingle();
       if (lk?.locked && !openNow) throw new Http(403, lk.reason ?? "this exam is not open yet");
       const { data: open } = await sb.from("sim_attempts").select("*").eq("email", me.email).eq("test_code", t.code).eq("status", "open").maybeSingle();
