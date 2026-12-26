@@ -81,7 +81,7 @@ function shuffled(n: number) {
 
 // Options that refer to other options keep their meaning (Christian, Dec 26):
 // "All/None of the above/these/options" always stay last; a question with an option like "a and b" or "Both (A) and (B)" is not shuffled.
-const PIN_LAST = /^\s*(all|none)\b[^.]{0,30}\b(above|these|options)\b[^.]{0,20}\.?\s*$/i;
+const PIN_LAST = /^\s*(all|none|any)\b[^.]{0,30}\b(above|these|options)\b[^.]{0,20}\.?\s*$/i;
 const LETTER_COMBO = /^\s*(both\s+)?\(?[a-d]\)?\s*(,|and|&)\s*\(?[a-d]\)?(\s*(,|and|&)\s*\(?[a-d]\)?)?\s*(only)?\s*\.?\s*$/i;
 function optionOrder(options: string[]) {
   if (options.some((o) => LETTER_COMBO.test(o))) return options.map((_, i) => i);
