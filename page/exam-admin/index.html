@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Exam Simulator Admin | Ascend</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--green:#245741;--green-p:#e6f0eb;--amber:#fdb338;--cream:#f8f4ec;--ink:#1f2a24;--mut:#5f6b64;--line:#e2ddd2;--red:#c94a3f}
+*{box-sizing:border-box}body{margin:0;font-family:'DM Sans',system-ui,sans-serif;background:var(--cream);color:var(--ink)}
+button{font:inherit;cursor:pointer}.hide{display:none!important}
+.top{background:var(--green);color:#fff}.top .w{display:flex;align-items:center;gap:12px;padding:14px 20px;max-width:1200px;margin:0 auto}
+.w{max-width:1200px;margin:0 auto;padding:20px}
+.btn{border:0;border-radius:9px;padding:9px 15px;font-weight:600;background:var(--amber);color:var(--ink)}
+.btn.sec{background:#fff;border:1.5px solid var(--green);color:var(--green)}.btn.sm{padding:5px 10px;font-size:13px}
+.btn.ghost{background:transparent;border:1.5px solid rgba(255,255,255,.5);color:#fff}
+.btn:disabled{opacity:.5}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:0 0 12px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:600;background:#faf8f3}
+.mut{color:var(--mut)}.small{font-size:13px}.err{color:var(--red)}.ok{color:var(--green)}
+input[type=email],input[type=password],input[type=text]{padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.chip{font-size:12px;font-weight:600;border-radius:99px;padding:2px 8px;background:var(--green-p);color:var(--green)}.chip.f{background:#fbe9e7;color:var(--red)}.chip.o{background:#fff4dc;color:#8a5a00}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+pre{background:#faf8f3;border-radius:8px;padding:10px;font-size:12px;white-space:pre-wrap;max-height:260px;overflow:auto}
+</style>
+</head>
+<body>
+<div class="top"><div class="w"><b>Exam Simulator Admin</b><span style="flex:1"></span><a class="btn ghost" href="/exam" target="_blank">Client view</a><button class="btn ghost hide" id="out" onclick="sb.auth.signOut().then(()=>location.reload())">Sign out</button></div></div>
+
+<div id="vLogin" class="w hide" style="max-width:420px"><div class="card">
+  <h2>Admin sign in</h2>
+  <form onsubmit="login(event)"><p><input id="em" type="email" placeholder="Email" style="width:100%" required></p><p><input id="pw" type="password" placeholder="Password" style="width:100%" required></p>
+  <p class="err" id="lerr"></p><button class="btn">Sign in</button></form></div></div>
+
+<div id="vMain" class="w hide">
+  <div class="card">
+    <h2>Load or update tests</h2>
+    <p class="small mut">Two CSV files: one row per test, and one row per question. Loading a test replaces all its questions (blocked while someone has an attempt open on it). Use "Check" first: nothing is saved until you press "Load".</p>
+    <div class="row">
+      <label class="small">Tests file <input type="file" id="fT" accept=".csv"></label>
+      <label class="small">Questions file <input type="file" id="fQ" accept=".csv"></label>
+      <button class="btn sec" onclick="upload(true)">Check</button><button class="btn" id="bLoad" onclick="upload(false)" disabled>Load</button>
+      <button class="btn sec sm" onclick="templates()">Download blank templates</button>
+    </div>
+    <pre id="upOut" class="hide"></pre>
+  </div>
+
+  <div class="card"><h2>Tests</h2><table><thead><tr><th>Code</th><th>Title</th><th>Program</th><th>Questions</th><th>Time</th><th>Pass</th><th>Status</th><th></th></tr></thead><tbody id="tT"></tbody></table></div>
+
+  <div class="card"><h2>Clients on the new simulator</h2>
+    <p class="small mut">Only these clients (plus admins) see their mock exams here. Everyone else stays on ClassMarker. A client sees the tests of the programs they are enrolled in.</p>
+    <div class="row"><input id="pe" type="text" placeholder="client email" style="min-width:280px"><button class="btn sm" onclick="pilot(false)">Add</button></div>
+    <table style="margin-top:10px"><tbody id="tP"></tbody></table></div>
+
+  <div class="card"><h2>Attempts</h2><table><thead><tr><th>Date</th><th>Client</th><th>Test</th><th>#</th><th>Score</th><th></th></tr></thead><tbody id="tA"></tbody></table></div>
+</div>
+
+<script>
+const SB_URL = "https://jbncsigalbtfwkxpgwso.supabase.co", SB_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpibmNzaWdhbGJ0ZndreHBnd3NvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyMDUxODcsImV4cCI6MjA5Mjc4MTE4N30.KML-1uKz7J0YYy0Z3Y8VHZhcrPRd9AR8PqdqbUaP9LY", FN = SB_URL + "/functions/v1/exam-sim";
+const sb = supabase.createClient(SB_URL, SB_ANON, { auth: { persistSession: true, autoRefreshToken: true } });
+const $ = (i) => document.getElementById(i), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let DATA = null, PEND = null;
+async function api(action, body = {}) {
+  const tok = (await sb.auth.getSession()).data.session?.access_token;
+  const r = await fetch(FN, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + tok, apikey: SB_ANON }, body: JSON.stringify({ action, ...body }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j;
+}
+async function login(e) { e.preventDefault(); const { error } = await sb.auth.signInWithPassword({ email: $("em").value.trim(), password: $("pw").value }); if (error) return $("lerr").textContent = "Email or password not recognized."; boot(); }
+async function boot() {
+  if (!(await sb.auth.getSession()).data.session) { $("vLogin").classList.remove("hide"); return; }
+  $("vLogin").classList.add("hide"); $("out").classList.remove("hide");
+  try { DATA = await api("admin_overview"); } catch (e) { $("vLogin").classList.remove("hide"); $("lerr").textContent = e.message === "admin only" ? "This login is not an admin." : e.message; return; }
+  $("vMain").classList.remove("hide"); draw();
+}
+const fmt = (s) => s ? new Date(s).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
+function draw() {
+  const qc = Object.fromEntries((DATA.question_counts || []).map((x) => [x.test_code, x]));
+  $("tT").innerHTML = DATA.tests.map((t) => "<tr><td>" + esc(t.code) + "</td><td>" + esc(t.title) + "</td><td>" + t.program + " " + t.kind + "</td><td>" + (qc[t.code]?.n ?? 0) + (qc[t.code]?.pillars ? ' <span class="small mut">(' + qc[t.code].pillars + " groups)</span>" : "") + "</td><td>" + (t.time_limit_min ? t.time_limit_min + " min" : "untimed") + "</td><td>" + (+t.pass_pct) + "%</td><td>" + (t.active ? '<span class="chip">Active</span>' : '<span class="chip f">Hidden</span>') + '</td><td class="row"><button class="btn sec sm" onclick="exp(\'' + t.code + "')\">Export CSV</button><button class=\"btn sec sm\" onclick=\"act('" + t.code + "'," + !t.active + ')">' + (t.active ? "Hide" : "Show") + "</button></td></tr>").join("");
+  $("tP").innerHTML = (DATA.pilot || []).map((p) => "<tr><td>" + esc(p.email) + '</td><td class="small mut">added ' + fmt(p.added_at) + '</td><td><button class="btn sec sm" onclick="pilot(true,\'' + esc(p.email) + "')\">Remove</button></td></tr>").join("") || '<tr><td class="mut">No clients yet.</td></tr>';
+  const title = Object.fromEntries(DATA.tests.map((t) => [t.code, t.title]));
+  $("tA").innerHTML = (DATA.attempts || []).map((a) => "<tr><td>" + fmt(a.submitted_at || a.started_at) + "</td><td>" + esc(a.email) + "</td><td>" + esc(title[a.test_code] || a.test_code) + "</td><td>" + a.attempt_number + "</td><td>" + (a.status === "open" ? '<span class="chip o">In progress</span>' : '<span class="chip ' + (a.passed ? "" : "f") + '">' + (+a.score_pct) + "%</span>" + (a.auto_submitted ? ' <span class="small mut">time ran out</span>' : "")) + "</td><td>" + (a.status === "submitted" ? '<a class="btn sec sm" target="_blank" href="/exam?attempt=' + a.id + '">Review</a>' : "") + "</td></tr>").join("") || '<tr><td class="mut" colspan="6">No attempts yet.</td></tr>';
+}
+async function act(code, on) { await api("admin_test_active", { code, active: on }); boot(); }
+async function pilot(remove, email) {
+  email = email || $("pe").value.trim(); if (!email) return;
+  if (remove && !confirm("Remove " + email + " from the new simulator? Their attempts stay recorded.")) return;
+  try { await api("admin_pilot", { email, remove }); $("pe").value = ""; boot(); } catch (e) { alert(e.message); }
+}
+
+// ---------- CSV ----------
+function parseCSV(text) {
+  const rows = []; let row = [], f = "", q = false;
+  text = text.replace(/^\ufeff/, "");
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); f = ""; if (row.some((x) => x.trim() !== "")) rows.push(row); row = []; }
+    else f += c;
+  }
+  row.push(f); if (row.some((x) => x.trim() !== "")) rows.push(row);
+  const h = rows.shift().map((x) => x.trim().toLowerCase());
+  return rows.map((r) => Object.fromEntries(h.map((k, i) => [k, (r[i] ?? "").trim()])));
+}
+const csvCell = (v) => { v = String(v ?? ""); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+const toCSV = (h, rows) => "\ufeff" + [h.join(","), ...rows.map((r) => h.map((k) => csvCell(r[k])).join(","))].join("\r\n");
+function dl(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" })); a.download = name; a.click(); }
+const TH = ["test_code", "title", "program", "kind", "question_count", "time_limit_min", "pass_pct", "shuffle_options", "classmarker_test_id"];
+const QH = ["test_code", "position", "classmarker_question_id", "type", "pillar", "question", "option_a", "option_b", "option_c", "option_d", "correct", "feedback", "points"];
+function templates() {
+  dl("tests_template.csv", toCSV(TH, [{ test_code: "cmrp-mock-12", title: "CMRP Mock Exam #12", program: "CMRP", kind: "mock", question_count: 110, time_limit_min: 150, pass_pct: 85, shuffle_options: "yes" }]));
+  dl("questions_template.csv", toCSV(QH, [{ test_code: "cmrp-mock-12", position: 1, type: "single", pillar: "Equipment Reliability", question: "Question text", option_a: "First option", option_b: "Second option", option_c: "Third option", option_d: "Fourth option", correct: "B", feedback: "Why B is correct", points: 1 }]));
+}
+async function exp(code) {
+  const d = await api("admin_export", { code }), t = d.test;
+  dl(code + "_tests.csv", toCSV(TH, [{ test_code: t.code, title: t.title, program: t.program, kind: t.kind, question_count: d.questions.length, time_limit_min: t.time_limit_min, pass_pct: t.pass_pct, shuffle_options: t.shuffle_options ? "yes" : "no", classmarker_test_id: t.classmarker_test_id }]));
+  dl(code + "_questions.csv", toCSV(QH, d.questions.map((q) => ({ test_code: q.test_code, position: q.position, classmarker_question_id: q.cm_question_id, type: "single", pillar: q.pillar, question: q.question, option_a: q.options[0], option_b: q.options[1], option_c: q.options[2], option_d: q.options[3], correct: "ABCD"[q.correct_idx], feedback: q.feedback, points: q.points }))));
+}
+async function upload(dry) {
+  const out = $("upOut"); out.classList.remove("hide");
+  try {
+    if (dry || !PEND) {
+      if (!$("fT").files[0] || !$("fQ").files[0]) { out.textContent = "Choose both files first."; return; }
+      const T = parseCSV(await $("fT").files[0].text()), Q = parseCSV(await $("fQ").files[0].text());
+      const errs = [];
+      const tests = T.map((t) => ({ code: t.test_code, title: t.title, program: (t.program || "").toUpperCase(), kind: (t.kind || "").toLowerCase(), question_count: t.question_count ? +t.question_count : null, time_limit_min: +(t.time_limit_min || 0), pass_pct: +(t.pass_pct || 85), shuffle_options: !/^(no|false|0)$/i.test(t.shuffle_options || "yes"), classmarker_test_id: t.classmarker_test_id || null }));
+      const questions = Q.map((q, n) => {
+        const opts = ["a", "b", "c", "d", "e", "f"].map((k) => q["option_" + k]).filter((x) => x);
+        const c = (q.correct || "").trim().toUpperCase().slice(0, 1), ci = "ABCDEF".indexOf(c);
+        if (ci < 0) errs.push("row " + (n + 2) + ": correct must be a letter (A, B, C or D)");
+        return { test_code: q.test_code, position: +q.position, cm_question_id: q.classmarker_question_id || null, pillar: q.pillar || null, question: q.question, options: opts, correct_idx: ci, feedback: q.feedback || null, points: +(q.points || 1) };
+      });
+      if (errs.length) { out.innerHTML = '<span class="err">' + errs.slice(0, 30).map(esc).join("\n") + "</span>"; return; }
+      PEND = { tests, questions };
+    }
+    const r = await api("admin_upload", { ...PEND, dry });
+    if (!r.ok) { out.innerHTML = '<span class="err">Not loaded:\n' + r.errors.map(esc).join("\n") + "</span>"; PEND = null; $("bLoad").disabled = true; return; }
+    out.innerHTML = '<span class="ok">' + (dry ? "Check passed. Press Load to save:" : "Loaded:") + "</span>\n" + r.summary.map((s) => s.code + ": " + s.questions + " questions").join("\n");
+    $("bLoad").disabled = !dry; if (!dry) { PEND = null; boot(); }
+  } catch (e) { out.innerHTML = '<span class="err">' + esc(e.message) + "</span>"; }
+}
+$("fT").onchange = $("fQ").onchange = () => { PEND = null; $("bLoad").disabled = true; };
+boot();
+</script>
+</body>
+</html>

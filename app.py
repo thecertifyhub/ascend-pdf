@@ -48,6 +48,31 @@ def unsubscribe_page():
     return r
 
 
+_EXAM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "page", "exam", "index.html")
+_EXAM_ADMIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "page", "exam-admin", "index.html")
+
+
+def _static_page(path):
+    with open(path, encoding="utf-8") as f:
+        r = Response(f.read(), mimetype="text/html")
+    r.headers["Cache-Control"] = "no-store"
+    r.headers["X-Robots-Tag"] = "noindex"
+    return r
+
+
+@app.get("/exam")
+@app.get("/exam/")
+def exam_page():
+    # Dec 26, 2026: exam simulator (replaces ClassMarker). Login = the client portal's Supabase Auth.
+    return _static_page(_EXAM)
+
+
+@app.get("/exam-admin")
+@app.get("/exam-admin/")
+def exam_admin_page():
+    return _static_page(_EXAM_ADMIN)
+
+
 @app.post("/pdf")
 def pdf():
     k = request.headers.get("X-Api-Key", "")

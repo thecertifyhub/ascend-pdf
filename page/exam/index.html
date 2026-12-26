@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Exam Simulator | Ascend Leadership Group</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--green:#245741;--green-d:#1b4232;--green-p:#e6f0eb;--amber:#fdb338;--cream:#f8f4ec;--ink:#1f2a24;--mut:#5f6b64;--line:#e2ddd2;--red:#c94a3f;--over:#d4622a;--card:#fff}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font-family:'DM Sans',system-ui,sans-serif;background:var(--cream);color:var(--ink);font-size:16px;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+.hide{display:none!important}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+.top{background:var(--green);color:#fff}
+.top .wrap{display:flex;align-items:center;gap:12px;padding-top:14px;padding-bottom:14px}
+.brand{font-weight:700;letter-spacing:.2px}.brand small{display:block;font-weight:400;opacity:.8;font-size:12px}
+.sp{flex:1}
+.btn{border:0;border-radius:10px;padding:11px 18px;font-weight:600;background:var(--amber);color:#1f2a24}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sec{background:#fff;color:var(--green);border:1.5px solid var(--green)}
+.btn.ghost{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.5);padding:8px 12px}
+.btn.link{background:none;color:var(--green);padding:6px 4px;text-decoration:underline}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+h1{font-size:24px;margin:6px 0 4px}h2{font-size:18px;margin:26px 0 10px}
+.mut{color:var(--mut)}.small{font-size:13px}
+input[type=email],input[type=password]{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;margin:6px 0 14px;background:#fff}
+label{font-size:14px;font-weight:600}
+.err{color:var(--red);font-size:14px;min-height:18px}
+/* home */
+.tests{display:grid;gap:10px}
+.trow{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.trow .t{font-weight:600}.trow .meta{font-size:13px;color:var(--mut)}
+.chip{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:3px 9px;background:var(--green-p);color:var(--green)}
+.chip.fail{background:#fbe9e7;color:var(--red)}.chip.open{background:#fff4dc;color:#8a5a00}
+table.hist{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
+table.hist td,table.hist th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}
+table.hist th{background:#faf8f3;font-weight:600;color:var(--mut)}
+/* exam */
+#exam{min-height:100%;display:flex;flex-direction:column}
+.ebar{background:var(--green);color:#fff;position:sticky;top:0;z-index:20}
+.ebar .wrap{display:flex;align-items:center;gap:10px;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+.etitle{font-weight:600;font-size:15px;max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.timer{font-family:'DM Mono',monospace;font-size:18px;background:rgba(255,255,255,.12);border-radius:8px;padding:5px 10px;min-width:96px;text-align:center}
+.timer.low{background:var(--over)}
+.save{font-size:12px;opacity:.85;min-width:70px}
+.qhead{display:flex;align-items:center;gap:10px;margin:18px 0 10px}
+.qnum{font-weight:700;color:var(--green)}
+.bm{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--mut)}
+.bm.on{border-color:var(--amber);background:#fff4dc;color:#8a5a00}
+.qtext{font-size:18px;line-height:1.5;white-space:pre-wrap}
+.opts{display:grid;gap:10px;margin-top:18px}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:14px;font-size:16px;line-height:1.45;color:var(--ink)}
+.opt .l{flex:none;width:28px;height:28px;border-radius:50%;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:var(--mut)}
+.opt.sel{border-color:var(--green);background:var(--green-p)}.opt.sel .l{background:var(--green);border-color:var(--green);color:#fff}
+.enav{position:sticky;bottom:0;background:var(--cream);border-top:1px solid var(--line);margin-top:auto}
+.enav .wrap{display:flex;gap:10px;align-items:center;padding-top:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.prog{height:6px;background:var(--line);border-radius:9px;overflow:hidden;flex:1;min-width:60px}.prog i{display:block;height:100%;background:var(--green)}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(20,30,25,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+.mbox{background:#fff;border-radius:16px;max-width:640px;width:100%;max-height:88vh;overflow:auto;padding:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:8px;margin-top:14px}
+.gq{position:relative;border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:9px 0;font-weight:600;font-size:14px;color:var(--ink)}
+.gq.ans{background:var(--green);border-color:var(--green);color:#fff}
+.gq.cur{outline:3px solid var(--amber);outline-offset:1px}
+.gq.bmk::after{content:"";position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:var(--amber)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--mut)}
+.tab.on{border-color:var(--green);color:var(--green);background:var(--green-p)}
+/* calculator */
+#calc{position:fixed;right:16px;bottom:86px;width:300px;background:#1f2a24;border-radius:16px;padding:12px;z-index:40;box-shadow:0 12px 32px rgba(0,0,0,.3);touch-action:none}
+#calc .ch{display:flex;align-items:center;color:#cfd8d3;font-size:13px;margin-bottom:8px;cursor:move;user-select:none}
+#calc .ch button{background:none;border:0;color:#cfd8d3;font-size:20px;line-height:1;padding:0 4px}
+#calc .scr{background:#eef3ef;border-radius:10px;padding:8px 10px;text-align:right;font-family:'DM Mono',monospace;margin-bottom:10px;min-height:62px}
+#calc .ex{font-size:14px;color:#5f6b64;min-height:18px;word-break:break-all}
+#calc .rs{font-size:24px;color:#1f2a24;word-break:break-all}
+#calc .keys{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#calc .keys button{border:0;border-radius:9px;padding:11px 0;font-size:15px;font-weight:600;background:#33413a;color:#fff}
+#calc .keys button.n{background:#4a5a52}
+#calc .keys button.op{background:#245741}
+#calc .keys button.eq{background:var(--amber);color:#1f2a24}
+#calc .keys button.cl{background:#6b3a33}
+@media (max-width:600px){#calc{left:8px;right:8px;width:auto;bottom:80px}.etitle{max-width:150px}.qtext{font-size:17px}}
+/* results */
+.score{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.big{font-size:52px;font-weight:700;color:var(--green);line-height:1}
+.big.fail{color:var(--red)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}
+.kv div{background:#faf8f3;border-radius:10px;padding:10px 12px}.kv b{display:block;font-size:13px;color:var(--mut);font-weight:500}
+.pil{display:grid;gap:10px}
+.pr{display:grid;grid-template-columns:1fr 60px;gap:4px 12px;align-items:center}
+.bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden;grid-column:1/3}.bar i{display:block;height:100%}
+.rv{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:10px}
+.rv .ro{padding:8px 10px;border-radius:8px;margin:4px 0;border:1px solid transparent;font-size:15px}
+.rv .ro.ok{background:var(--green-p);border-color:#b9d3c5}
+.rv .ro.bad{background:#fbe9e7;border-color:#f0c4bd}
+.rv .fb{margin-top:10px;font-size:14px;background:#faf8f3;border-radius:8px;padding:10px 12px;line-height:1.5}
+.tag{font-size:12px;font-weight:600;margin-left:6px}
+</style>
+</head>
+<body>
+
+<div id="topbar" class="top"><div class="wrap"><div class="brand">Ascend Leadership Group<small>Exam Simulator</small></div><div class="sp"></div>
+<button id="btnHome" class="btn ghost hide" onclick="goHome()">My exams</button>
+<button id="btnOut" class="btn ghost hide" onclick="signOut()">Sign out</button></div></div>
+
+<!-- login -->
+<div id="vLogin" class="wrap hide" style="max-width:440px">
+  <div class="card" style="margin-top:30px">
+    <h1>Sign in</h1>
+    <p class="mut small">Use the same email and password as your client portal.</p>
+    <form onsubmit="doLogin(event)">
+      <label>Email</label><input id="lEmail" type="email" autocomplete="username" required>
+      <label>Password</label><input id="lPass" type="password" autocomplete="current-password" required>
+      <div id="lErr" class="err"></div>
+      <button class="btn" style="width:100%" id="lBtn">Sign in</button>
+    </form>
+  </div>
+</div>
+
+<!-- home -->
+<div id="vHome" class="wrap hide">
+  <h1 id="hHello">My exams</h1>
+  <p class="mut" id="hSub"></p>
+  <div id="hList"></div>
+  <div id="hHistWrap" class="hide"><h2>My attempts</h2><table class="hist"><thead><tr><th>Exam</th><th>Attempt</th><th>Date</th><th>Score</th><th></th></tr></thead><tbody id="hHist"></tbody></table></div>
+</div>
+
+<!-- exam -->
+<div id="exam" class="hide">
+  <div class="ebar"><div class="wrap">
+    <div class="etitle" id="eTitle"></div><div class="sp"></div>
+    <span class="save" id="eSave"></span>
+    <div class="timer" id="eTimer">--:--</div>
+    <button class="btn ghost" onclick="toggleCalc()" title="Calculator">Calculator</button>
+    <button class="btn ghost" onclick="openNav()">All questions</button>
+    <button class="btn ghost" id="btnFs" onclick="toggleFs()" title="Full screen">Full screen</button>
+  </div></div>
+  <div class="wrap" style="width:100%">
+    <div class="qhead"><span class="qnum" id="eNum"></span><div class="sp"></div><button class="bm" id="eBm" onclick="toggleBm()">Bookmark</button></div>
+    <div class="qtext" id="eText"></div>
+    <div class="opts" id="eOpts"></div>
+  </div>
+  <div class="enav"><div class="wrap">
+    <button class="btn sec" id="eBack" onclick="move(-1)">Back</button>
+    <div class="prog"><i id="eProg" style="width:0"></i></div>
+    <span class="small mut" id="eCount"></span>
+    <button class="btn sec" id="eNext" onclick="move(1)">Next</button>
+    <button class="btn" onclick="finish()">Finish</button>
+  </div></div>
+</div>
+
+<!-- results -->
+<div id="vResult" class="wrap hide"></div>
+
+<!-- calculator -->
+<div id="calc" class="hide" aria-label="Calculator">
+  <div class="ch" id="calcHead"><span>Calculator</span><div class="sp"></div><button onclick="toggleCalc()" aria-label="Close">&times;</button></div>
+  <div class="scr"><div class="ex" id="cEx"></div><div class="rs" id="cRs">0</div></div>
+  <div class="keys" id="cKeys"></div>
+</div>
+
+<div id="modal" class="modal hide" onclick="if(event.target===this)closeModal()"><div class="mbox" id="mbox"></div></div>
+
+<script>
+const SB_URL = "https://jbncsigalbtfwkxpgwso.supabase.co";
+const SB_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpibmNzaWdhbGJ0ZndreHBnd3NvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcyMDUxODcsImV4cCI6MjA5Mjc4MTE4N30.KML-1uKz7J0YYy0Z3Y8VHZhcrPRd9AR8PqdqbUaP9LY";
+const FN = SB_URL + "/functions/v1/exam-sim";
+const sb = supabase.createClient(SB_URL, SB_ANON, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const L = "ABCDEFGHIJ";
+let ME = null, EX = null, idx = 0, offset = 0, timerH = null, submitting = false;
+
+function show(v) {
+  for (const id of ["vLogin", "vHome", "exam", "vResult"]) $(id).classList.toggle("hide", id !== v);
+  $("topbar").classList.toggle("hide", v === "exam");
+  $("btnHome").classList.toggle("hide", v !== "vResult");
+  $("btnOut").classList.toggle("hide", v === "vLogin");
+  if (v !== "exam") { $("calc").classList.add("hide"); clearInterval(timerH); }
+  window.scrollTo(0, 0);
+}
+async function api(action, body = {}) {
+  const { data } = await sb.auth.getSession();
+  const tok = data?.session?.access_token;
+  if (!tok) { show("vLogin"); throw new Error("login required"); }
+  const r = await fetch(FN, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + tok, apikey: SB_ANON }, body: JSON.stringify({ action, ...body }) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { show("vLogin"); throw new Error("login required"); }
+  if (!r.ok && !(r.status === 409 && j.reason)) throw Object.assign(new Error(j.error || ("error " + r.status)), { status: r.status });
+  return j;
+}
+
+// ---------- session: same login as the portal; a portal link can hand over its session in the URL hash ----------
+async function boot() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("access_token") && h.get("refresh_token")) {
+    await sb.auth.setSession({ access_token: h.get("access_token"), refresh_token: h.get("refresh_token") });
+  }
+  const want = h.get("test") || new URLSearchParams(location.search).get("test");
+  const view = new URLSearchParams(location.search).get("attempt");
+  history.replaceState(null, "", location.pathname + location.search);
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return show("vLogin");
+  if (view) return openResult(view);
+  await goHome();
+  if (want) startTest(want);
+}
+async function doLogin(e) {
+  e.preventDefault(); $("lErr").textContent = ""; $("lBtn").disabled = true;
+  const { error } = await sb.auth.signInWithPassword({ email: $("lEmail").value.trim(), password: $("lPass").value });
+  $("lBtn").disabled = false;
+  if (error) { $("lErr").textContent = "Email or password not recognized."; return; }
+  goHome();
+}
+async function signOut() { await sb.auth.signOut(); show("vLogin"); }
+
+// ---------- home ----------
+const fmtDate = (s) => s ? new Date(s).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
+const fmtMin = (m) => m ? (m % 60 ? Math.floor(m / 60) + "h" + String(m % 60).padStart(2, "0") : (m / 60) + "h") : "No time limit";
+async function goHome() {
+  show("vHome"); $("hList").innerHTML = '<p class="mut">Loading...</p>';
+  try { ME = await api("me"); } catch (e) { $("hList").innerHTML = '<p class="err">' + esc(e.message) + "</p>"; return; }
+  $("hHello").textContent = ME.name ? "Welcome, " + ME.name.split(" ")[0] : "My exams";
+  if (!ME.tests.length) {
+    $("hSub").textContent = "";
+    $("hList").innerHTML = '<div class="card">Your mock exams are not on this simulator yet. Please keep using the links in your portal.</div>';
+    $("hHistWrap").classList.add("hide"); return;
+  }
+  $("hSub").textContent = "Each exam runs in one sitting. Your answers are saved as you go, so you can reconnect if your connection drops. The timer keeps running.";
+  const by = {};
+  for (const a of ME.attempts) (by[a.test_code] ??= []).push(a);
+  const groups = [["CMRP", "mock", "CMRP mock exams"], ["CAMA", "mock", "CAMA mock exams"], ["CAMA", "quiz", "CAMA module quizzes"], ["PMP", "mock", "PMP mock exams"], ["PMP", "quiz", "PMP quizzes"]];
+  let html = "";
+  for (const [p, k, label] of groups) {
+    const ts = ME.tests.filter((t) => t.program === p && t.kind === k);
+    if (!ts.length) continue;
+    html += "<h2>" + label + '</h2><div class="tests">';
+    for (const t of ts) {
+      const at = by[t.code] || [], open = at.find((a) => a.status === "open"), done = at.filter((a) => a.status === "submitted");
+      const best = done.length ? Math.max(...done.map((a) => +a.score_pct)) : null;
+      const st = open ? '<span class="chip open">In progress</span>' : best === null ? "" : '<span class="chip ' + (done.some((a) => a.passed) ? "" : "fail") + '">Best ' + best + "%</span>";
+      html += '<div class="trow"><div style="flex:1"><div class="t">' + esc(t.title) + " " + st + '</div><div class="meta">' + t.question_count + " questions &middot; " + fmtMin(t.time_limit_min) + " &middot; pass mark " + (+t.pass_pct) + "%" + (done.length ? " &middot; " + done.length + " attempt" + (done.length > 1 ? "s" : "") : "") + '</div></div><button class="btn' + (open ? "" : " sec") + '" onclick="startTest(\'' + t.code + "')\">" + (open ? "Resume" : done.length ? "Retake" : "Start") + "</button></div>";
+    }
+    html += "</div>";
+  }
+  $("hList").innerHTML = html;
+  const done = ME.attempts.filter((a) => a.status === "submitted");
+  $("hHistWrap").classList.toggle("hide", !done.length);
+  const title = Object.fromEntries(ME.tests.map((t) => [t.code, t.title]));
+  $("hHist").innerHTML = done.slice(0, 50).map((a) => "<tr><td>" + esc(title[a.test_code] || a.test_code) + "</td><td>#" + a.attempt_number + "</td><td>" + fmtDate(a.submitted_at) + '</td><td><span class="chip ' + (a.passed ? "" : "fail") + '">' + (+a.score_pct) + '%</span></td><td><button class="btn link" onclick="openResult(\'' + a.id + "')\">Review</button></td></tr>").join("");
+}
+
+// ---------- exam ----------
+async function startTest(code) {
+  const t = ME?.tests.find((x) => x.code === code);
+  const open = ME?.attempts.find((a) => a.test_code === code && a.status === "open");
+  if (t && !open) {
+    const ok = await confirmBox("Start " + esc(t.title) + "?", t.question_count + " questions, " + fmtMin(t.time_limit_min).toLowerCase() + (t.time_limit_min ? ". The timer starts now and keeps running if you close the page." : ".") + " You can go back and change answers before you finish. You cannot finish with unanswered questions.", "Start exam");
+    if (!ok) return;
+  }
+  let d;
+  try { d = await api("start", { test: code }); } catch (e) { alertBox("Could not start", esc(e.message)); return; }
+  if (d.expired_submitted) { alertBox("Time was up", "Your previous attempt reached its time limit and was submitted."); return openResult(d.expired_submitted); }
+  EX = d; EX.ans = {}; EX.bm = new Set(d.bookmarks);
+  for (const [k, v] of Object.entries(d.answers)) EX.ans[k] = v;
+  offset = new Date(d.server_now).getTime() - Date.now();
+  idx = 0;
+  const firstOpen = EX.questions.findIndex((q) => EX.ans[q.pos] === undefined || EX.ans[q.pos] === null);
+  if (Object.keys(EX.ans).length && firstOpen >= 0) idx = firstOpen;
+  $("eTitle").textContent = d.test.title + (d.attempt_number ? " (attempt " + d.attempt_number + ")" : "");
+  show("exam"); render(); tick(); clearInterval(timerH); timerH = setInterval(tick, 1000);
+}
+function render() {
+  const q = EX.questions[idx], n = EX.questions.length;
+  $("eNum").textContent = "Question " + (idx + 1) + " of " + n;
+  $("eText").textContent = q.text;
+  $("eOpts").innerHTML = q.options.map((o, i) => '<button class="opt' + (EX.ans[q.pos] === i ? " sel" : "") + '" onclick="pick(' + i + ')"><span class="l">' + L[i] + "</span><span>" + esc(o) + "</span></button>").join("");
+  $("eBm").classList.toggle("on", EX.bm.has(q.pos)); $("eBm").textContent = EX.bm.has(q.pos) ? "Bookmarked" : "Bookmark";
+  $("eBack").disabled = idx === 0; $("eNext").disabled = idx === n - 1;
+  const a = answeredCount();
+  $("eProg").style.width = (100 * a / n) + "%"; $("eCount").textContent = a + "/" + n + " answered";
+}
+const answeredCount = () => EX.questions.filter((q) => EX.ans[q.pos] !== undefined && EX.ans[q.pos] !== null).length;
+function move(d) { idx = Math.max(0, Math.min(EX.questions.length - 1, idx + d)); render(); window.scrollTo(0, 0); }
+function pick(i) { const q = EX.questions[idx]; EX.ans[q.pos] = i; render(); queueSave({ pos: q.pos, choice: i }); }
+function toggleBm() { const q = EX.questions[idx]; const on = !EX.bm.has(q.pos); on ? EX.bm.add(q.pos) : EX.bm.delete(q.pos); render(); queueSave({ pos: q.pos, bookmarked: on }); }
+
+// saving: one request at a time, retried until it goes through
+let saveQ = [], saving = false;
+function queueSave(s) { saveQ.push(s); pump(); }
+async function pump() {
+  if (saving || !saveQ.length) return;
+  saving = true; $("eSave").textContent = "Saving...";
+  while (saveQ.length) {
+    const s = saveQ[0];
+    try { await api("save", { attempt: EX.attempt_id, ...s }); saveQ.shift(); }
+    catch (e) {
+      if (e.status === 409) { saveQ = []; break; }
+      $("eSave").textContent = "Offline, retrying"; await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
+  saving = false; $("eSave").textContent = saveQ.length ? "" : "Saved";
+}
+async function flush() { for (let i = 0; i < 40 && (saving || saveQ.length); i++) { pump(); await new Promise((r) => setTimeout(r, 250)); } }
+
+function tick() {
+  if (!EX) return;
+  const now = Date.now() + offset, el = $("eTimer");
+  if (!EX.deadline_at) { const s = Math.floor((now - new Date(EX.started_at).getTime()) / 1000); el.textContent = hms(s); el.title = "Time used"; return; }
+  const left = Math.floor((new Date(EX.deadline_at).getTime() - now) / 1000);
+  el.textContent = hms(Math.max(0, left)); el.classList.toggle("low", left <= 300);
+  if (left <= 0 && !submitting) submit(true);
+}
+const hms = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" : "") + String(m).padStart(2, "0") + ":" + String(x).padStart(2, "0"); };
+
+function openNav(filter = "all") {
+  const n = EX.questions;
+  const keep = (q) => filter === "all" || (filter === "bm" && EX.bm.has(q.pos)) || (filter === "un" && (EX.ans[q.pos] === undefined || EX.ans[q.pos] === null));
+  const un = n.length - answeredCount();
+  modal('<div style="display:flex;align-items:center"><h2 style="margin:0">All questions</h2><div class="sp"></div><button class="btn link" onclick="closeModal()">Close</button></div>' +
+    '<p class="small mut">' + answeredCount() + " answered, " + un + " unanswered, " + EX.bm.size + " bookmarked.</p>" +
+    '<div class="tabs"><button class="tab' + (filter === "all" ? " on" : "") + '" onclick="openNav(\'all\')">All</button><button class="tab' + (filter === "un" ? " on" : "") + '" onclick="openNav(\'un\')">Unanswered</button><button class="tab' + (filter === "bm" ? " on" : "") + '" onclick="openNav(\'bm\')">Bookmarked</button></div>' +
+    '<div class="grid">' + n.map((q, i) => keep(q) ? '<button class="gq' + (EX.ans[q.pos] !== undefined && EX.ans[q.pos] !== null ? " ans" : "") + (EX.bm.has(q.pos) ? " bmk" : "") + (i === idx ? " cur" : "") + '" onclick="idx=' + i + ';closeModal();render()">' + (i + 1) + "</button>" : "").join("") + "</div>" +
+    '<p class="small mut" style="margin-top:14px">Green: answered. White: unanswered. Dot: bookmarked.</p>');
+}
+async function finish() {
+  const un = EX.questions.length - answeredCount();
+  if (un > 0) {
+    modal("<h2 style=\"margin-top:0\">" + un + " question" + (un > 1 ? "s" : "") + " not answered</h2><p>Answer every question before you finish.</p><div style=\"display:flex;gap:10px;justify-content:flex-end\"><button class=\"btn sec\" onclick=\"closeModal();openNav('un')\">See unanswered</button><button class=\"btn\" onclick=\"closeModal();goFirstUn()\">Go to the first one</button></div>");
+    return;
+  }
+  const ok = await confirmBox("Finish the exam?", "You will not be able to change your answers after this.", "Finish and see my score");
+  if (ok) submit(false);
+}
+function goFirstUn() { const i = EX.questions.findIndex((q) => EX.ans[q.pos] === undefined || EX.ans[q.pos] === null); if (i >= 0) { idx = i; render(); } }
+async function submit(auto) {
+  submitting = true; clearInterval(timerH);
+  modal('<h2 style="margin-top:0">' + (auto ? "Time is up" : "Submitting") + '</h2><p class="mut">Saving your answers and scoring your exam...</p>');
+  await flush();
+  for (let i = 0; i < 5; i++) {
+    try {
+      const r = await api("submit", { attempt: EX.attempt_id });
+      if (r.ok) { closeModal(); const id = EX.attempt_id; EX = null; submitting = false; return openResult(id); }
+      if (r.reason === "unanswered") { closeModal(); submitting = false; timerH = setInterval(tick, 1000); return finish(); }
+    } catch (e) { await new Promise((r) => setTimeout(r, 2500)); }
+  }
+  submitting = false;
+  modal('<h2 style="margin-top:0">Connection problem</h2><p>Your answers are saved. Check your connection, then try again.</p><button class="btn" onclick="submit(' + auto + ')">Try again</button>');
+}
+function toggleFs() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); }
+document.addEventListener("keydown", (e) => {
+  if (!EX || $("exam").classList.contains("hide") || !$("modal").classList.contains("hide")) return;
+  if (!$("calc").classList.contains("hide") && calcFocus) return;
+  if (e.key === "ArrowRight") move(1); else if (e.key === "ArrowLeft") move(-1);
+  else if (/^[a-dA-D1-4]$/.test(e.key)) { const i = /\d/.test(e.key) ? +e.key - 1 : "abcd".indexOf(e.key.toLowerCase()); if (i < EX.questions[idx].options.length) pick(i); }
+});
+
+// ---------- results ----------
+let RES = null, rvTab = "all";
+async function openResult(id) {
+  show("vResult"); $("vResult").innerHTML = '<p class="mut">Loading your results...</p>';
+  try { RES = await api("result", { attempt: id }); } catch (e) { $("vResult").innerHTML = '<p class="err">' + esc(e.message) + "</p>"; return; }
+  rvTab = "all"; drawResult();
+}
+function drawResult() {
+  const r = RES, mins = Math.round((new Date(r.submitted_at) - new Date(r.started_at)) / 60000);
+  const pil = Object.entries(r.pillar_scores || {}).sort((a, b) => a[1].pct - b[1].pct);
+  const cnt = { all: r.review.length, ok: r.review.filter((x) => x.is_correct).length, bad: r.review.filter((x) => !x.is_correct).length, bm: r.review.filter((x) => x.bookmarked).length };
+  const items = r.review.filter((x) => rvTab === "all" || (rvTab === "ok" && x.is_correct) || (rvTab === "bad" && !x.is_correct) || (rvTab === "bm" && x.bookmarked));
+  $("vResult").innerHTML =
+    '<h1>' + esc(r.test.title) + '</h1><p class="mut">Attempt ' + r.attempt_number + " &middot; " + fmtDate(r.submitted_at) + (r.auto_submitted ? " &middot; submitted when time ran out" : "") + "</p>" +
+    '<div class="card"><div class="score"><div class="big' + (r.passed ? "" : " fail") + '">' + (+r.score_pct) + '%</div><div><span class="chip ' + (r.passed ? "" : "fail") + '" style="font-size:14px">' + (r.passed ? "Passed" : "Below the pass mark") + '</span><div class="mut" style="margin-top:6px">' + r.correct_count + " of " + r.total + " correct</div></div></div>" +
+    '<div class="kv"><div><b>Pass mark</b>' + (+r.test.pass_pct) + "%</div><div><b>Time used</b>" + (mins >= 60 ? Math.floor(mins / 60) + "h " + (mins % 60) + "min" : mins + " min") + "</div><div><b>Started</b>" + fmtDate(r.started_at) + "</div><div><b>Finished</b>" + fmtDate(r.submitted_at) + "</div></div></div>" +
+    (pil.length ? '<h2>Score by ' + (r.test.program === "CMRP" ? "pillar" : "subject group") + '</h2><div class="card pil">' + pil.map(([k, v]) => '<div class="pr"><span>' + esc(k) + ' <span class="small mut">(' + v.correct + "/" + v.total + ')</span></span><b style="text-align:right">' + v.pct + '%</b><div class="bar"><i style="width:' + v.pct + "%;background:" + (v.pct >= +r.test.pass_pct ? "var(--green)" : v.pct >= 60 ? "var(--amber)" : "var(--over)") + '"></i></div></div>').join("") + '<p class="small mut" style="margin:4px 0 0">Weakest first. Focus your review on the areas below the pass mark.</p></div>' : "") +
+    '<h2>Review</h2><div class="tabs" style="margin-bottom:12px">' + [["all", "All"], ["ok", "Correct"], ["bad", "Incorrect"], ["bm", "Bookmarked"]].map(([k, l]) => '<button class="tab' + (rvTab === k ? " on" : "") + '" onclick="rvTab=\'' + k + '\';drawResult()">' + l + " (" + cnt[k] + ")</button>").join("") + "</div>" +
+    items.map((x) => '<div class="rv"><div class="small mut">Question ' + x.pos + (x.pillar ? " &middot; " + esc(x.pillar) : "") + (x.bookmarked ? " &middot; bookmarked" : "") + '</div><div style="margin:6px 0 10px;white-space:pre-wrap;font-weight:500">' + esc(x.text) + "</div>" +
+      x.options.map((o, i) => '<div class="ro' + (i === x.correct ? " ok" : i === x.chosen ? " bad" : "") + '"><b>' + L[i] + ".</b> " + esc(o) + (i === x.correct ? '<span class="tag" style="color:var(--green)">Correct answer</span>' : "") + (i === x.chosen ? '<span class="tag">Your answer</span>' : "") + "</div>").join("") +
+      (x.chosen === null ? '<div class="small" style="color:var(--red);margin-top:6px">Not answered</div>' : "") +
+      (x.feedback ? '<div class="fb">' + esc(x.feedback) + "</div>" : "") + "</div>").join("") +
+    '<div style="margin-top:20px"><button class="btn" onclick="goHome()">Back to my exams</button></div>';
+}
+
+// ---------- modal helpers ----------
+function modal(html) { $("mbox").innerHTML = html; $("modal").classList.remove("hide"); }
+function closeModal() { $("modal").classList.add("hide"); }
+function alertBox(t, m) { modal('<h2 style="margin-top:0">' + t + "</h2><p>" + m + '</p><div style="text-align:right"><button class="btn" onclick="closeModal()">OK</button></div>'); }
+function confirmBox(t, m, yes) {
+  return new Promise((res) => {
+    window._cb = (v) => { closeModal(); res(v); };
+    modal('<h2 style="margin-top:0">' + t + "</h2><p>" + m + '</p><div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn sec" onclick="_cb(false)">Cancel</button><button class="btn" onclick="_cb(true)">' + yes + "</button></div>");
+  });
+}
+
+// ---------- calculator (light scientific; no eval) ----------
+let cExpr = "", cAns = 0, cJust = false, calcFocus = false;
+const KEYS = [["(", "", "("], [")", "", ")"], ["%", "", "%"], ["C", "cl", "C"], ["\u232b", "cl", "BK"],
+  ["\u221a", "op", "\u221a("], ["x\u00b2", "op", "^2"], ["x\u02b8", "op", "^"], ["1/x", "op", "INV"], ["\u00f7", "op", "\u00f7"],
+  ["7", "n", "7"], ["8", "n", "8"], ["9", "n", "9"], ["log", "op", "log("], ["\u00d7", "op", "\u00d7"],
+  ["4", "n", "4"], ["5", "n", "5"], ["6", "n", "6"], ["ln", "op", "ln("], ["\u2212", "op", "\u2212"],
+  ["1", "n", "1"], ["2", "n", "2"], ["3", "n", "3"], ["\u03c0", "op", "\u03c0"], ["+", "op", "+"],
+  ["\u00b1", "", "NEG"], ["0", "n", "0"], [".", "n", "."], ["Ans", "", "Ans"], ["=", "eq", "="]];
+$("cKeys").innerHTML = KEYS.map(([l, c, v]) => '<button class="' + c + '" data-v="' + v + '">' + l + "</button>").join("");
+$("cKeys").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) cPress(b.dataset.v); });
+function toggleCalc() { $("calc").classList.toggle("hide"); }
+function cShow(res) { $("cEx").textContent = cExpr; $("cRs").textContent = res ?? (cExpr ? cPreview() : "0"); }
+function cPreview() { try { const v = calcEval(cExpr); return Number.isFinite(v) ? fmtNum(v) : ""; } catch { return ""; } }
+const fmtNum = (v) => { if (Math.abs(v) < 1e-12) return "0"; const s = +v.toPrecision(12); return Math.abs(s) >= 1e12 || Math.abs(s) < 1e-6 ? s.toExponential(6) : String(s); };
+function cPress(v) {
+  const isStart = /^[0-9.(\u221a\u03c0]|^log|^ln|^Ans/.test(v);
+  if (cJust && isStart) cExpr = ""; cJust = false;
+  if (v === "C") { cExpr = ""; return cShow(); }
+  if (v === "BK") { cExpr = cExpr.replace(/(log\(|ln\(|\u221a\(|Ans|.)$/, ""); return cShow(); }
+  if (v === "=") { try { const r = calcEval(cExpr); if (!Number.isFinite(r)) throw 0; cAns = r; $("cEx").textContent = cExpr + " ="; $("cRs").textContent = fmtNum(r); cExpr = fmtNum(r); cJust = true; } catch { $("cRs").textContent = "Error"; } return; }
+  if (v === "INV") { cExpr = cExpr ? "1\u00f7(" + cExpr + ")" : "1\u00f7"; return cShow(); }
+  if (v === "NEG") { cExpr = cExpr ? "\u2212(" + cExpr + ")" : "\u2212"; return cShow(); }
+  cExpr += v; cShow();
+}
+function calcEval(src) {
+  const s = src.replace(/\u00d7/g, "*").replace(/\u00f7/g, "/").replace(/\u2212/g, "-").replace(/Ans/g, "A");
+  let i = 0;
+  const peek = () => s[i], eat = (c) => { if (s[i] === c) { i++; return true; } return false; };
+  const startsPrimary = () => /[0-9.(\u221a\u03c0A]/.test(s[i] || "") || s.startsWith("log", i) || s.startsWith("ln", i);
+  function expr() { let v = term(); for (;;) { if (eat("+")) v += term(); else if (eat("-")) v -= term(); else return v; } }
+  function term() { let v = power(); for (;;) { if (eat("*")) v *= power(); else if (eat("/")) v /= power(); else if (startsPrimary()) v *= power(); else return v; } }
+  function power() { const b = unary(); if (eat("^")) return Math.pow(b, power()); return b; }
+  function unary() { if (eat("-")) return -unary(); if (eat("+")) return unary(); return postfix(); }
+  function postfix() { let v = primary(); while (eat("%")) v /= 100; return v; }
+  function primary() {
+    if (eat("(")) { const v = expr(); eat(")"); return v; }
+    if (eat("\u221a")) { eat("("); const v = expr(); eat(")"); return Math.sqrt(v); }
+    if (s.startsWith("log", i)) { i += 3; eat("("); const v = expr(); eat(")"); return Math.log10(v); }
+    if (s.startsWith("ln", i)) { i += 2; eat("("); const v = expr(); eat(")"); return Math.log(v); }
+    if (eat("\u03c0")) return Math.PI;
+    if (eat("A")) return cAns;
+    const m = /^\d*\.?\d+(e[+-]?\d+)?|^\d+\.?/.exec(s.slice(i));
+    if (!m) throw new Error("syntax"); i += m[0].length; return parseFloat(m[0]);
+  }
+  const v = expr(); if (i < s.length) throw new Error("syntax"); return v;
+}
+$("calc").addEventListener("pointerdown", () => { calcFocus = true; });
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#calc")) calcFocus = false; });
+document.addEventListener("keydown", (e) => {
+  if ($("calc").classList.contains("hide") || !calcFocus) return;
+  const map = { "*": "\u00d7", "/": "\u00f7", "-": "\u2212", Enter: "=", "=": "=", Backspace: "BK", Escape: "C" };
+  if (/^[0-9.+()%^]$/.test(e.key)) { cPress(e.key); e.preventDefault(); } else if (map[e.key]) { cPress(map[e.key]); e.preventDefault(); }
+});
+// drag by the header (desktop and phone)
+(() => { const c = $("calc"), h = $("calcHead"); let sx, sy, ox, oy, on = false;
+  h.addEventListener("pointerdown", (e) => { if (e.target.tagName === "BUTTON") return; on = true; const r = c.getBoundingClientRect(); sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top; h.setPointerCapture(e.pointerId); });
+  h.addEventListener("pointermove", (e) => { if (!on) return; c.style.left = Math.max(0, ox + e.clientX - sx) + "px"; c.style.top = Math.max(0, oy + e.clientY - sy) + "px"; c.style.right = "auto"; c.style.bottom = "auto"; });
+  h.addEventListener("pointerup", () => { on = false; });
+})();
+
+sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") show("vLogin"); });
+boot();
+</script>
+</body>
+</html>
