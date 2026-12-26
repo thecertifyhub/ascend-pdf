@@ -79,6 +79,18 @@ function shuffled(n: number) {
   return a;
 }
 
+// Options that refer to other options keep their meaning (Christian, Dec 26):
+// "All/None of the above/these/options" always stay last; a question with an option like "a and b" or "Both (A) and (B)" is not shuffled.
+const PIN_LAST = /^\s*(all|none)\b[^.]{0,30}\b(above|these|options)\b[^.]{0,20}\.?\s*$/i;
+const LETTER_COMBO = /^\s*(both\s+)?\(?[a-d]\)?\s*(,|and|&)\s*\(?[a-d]\)?(\s*(,|and|&)\s*\(?[a-d]\)?)?\s*(only)?\s*\.?\s*$/i;
+function optionOrder(options: string[]) {
+  if (options.some((o) => LETTER_COMBO.test(o))) return options.map((_, i) => i);
+  const free = options.map((_, i) => i).filter((i) => !PIN_LAST.test(options[i]));
+  const pinned = options.map((_, i) => i).filter((i) => PIN_LAST.test(options[i]));
+  const sh = shuffled(free.length).map((k) => free[k]);
+  return [...sh, ...pinned];
+}
+
 async function priorAttempts(email: string, clientRef: string | null, t: Test) {
   let n = 0;
   if (clientRef && t.classmarker_test_id) {
@@ -368,7 +380,7 @@ Deno.serve(async (req) => {
       const id = await identity(me.email, t.program);
       const n = await priorAttempts(me.email, id.p3_id, t);
       const orders: Record<string, number[]> = {};
-      for (const q of qs) orders[String(q.position)] = t.shuffle_options ? shuffled(q.options.length) : q.options.map((_, i) => i);
+      for (const q of qs) orders[String(q.position)] = t.shuffle_options ? optionOrder(q.options) : q.options.map((_, i) => i);
       const now = Date.now();
       const { data: a, error } = await sb.from("sim_attempts").insert({
         test_code: t.code, email: me.email, client_ref: id.p3_id, attempt_number: n + 1, option_orders: orders,
