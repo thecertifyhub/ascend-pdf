@@ -23,7 +23,8 @@ function j(body: unknown, status = 200) {
 class Http extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
 type Test = { code: string; title: string; program: string; kind: string; time_limit_min: number; pass_pct: number;
-  shuffle_options: boolean; classmarker_test_id: string | null; sort_order: number; active: boolean };
+  shuffle_options: boolean; classmarker_test_id: string | null; sort_order: number; active: boolean;
+  unlock_rule: { min_week?: number; passed?: string[] } | null };
 type Q = { test_code: string; position: number; cm_question_id: string | null; pillar: string | null; question: string;
   options: string[]; correct_idx: number; feedback: string | null; points: number };
 
@@ -125,6 +126,60 @@ async function grade(a: any, auto: boolean) {
     correct_count: correct, total, score_pct: pct, passed: pct >= Number(t.pass_pct), pillar_scores,
   }).eq("id", a.id).eq("status", "open").select("*").maybeSingle();
   return upd ?? (await sb.from("sim_attempts").select("*").eq("id", a.id).single()).data;
+}
+
+// Batches (Christian, Dec 26): CMRP Mocks #1-5 open once the Week 4 gate is passed (program week 5 or more);
+// Mocks #6-11 open once each of #1-5 has a best score at or above its pass mark. Rules live in sim_tests.unlock_rule.
+async function programWeek(email: string, program: string) {
+  const id = await identity(email, program);
+  if (!id.eng_id) return { week: 0, p3_id: id.p3_id };
+  const { data } = await sb.from("p3b_engagements").select("current_week, delivery_status").eq("id", id.eng_id).maybeSingle();
+  const done = data?.delivery_status === "completed";
+  return { week: done ? 99 : Number(data?.current_week ?? 0), p3_id: id.p3_id };
+}
+async function bestScores(email: string, p3Id: string | null, codes: string[]) {
+  const best: Record<string, number> = {};
+  if (!codes.length) return best;
+  const { data: sa } = await sb.from("sim_attempts").select("test_code, score_pct").eq("email", email).eq("status", "submitted").in("test_code", codes);
+  for (const a of sa ?? []) best[a.test_code] = Math.max(best[a.test_code] ?? 0, Number(a.score_pct));
+  if (p3Id) {
+    const { data: ts } = await sb.from("sim_tests").select("code, classmarker_test_id").in("code", codes);
+    const byCm = new Map((ts ?? []).filter((t: any) => t.classmarker_test_id).map((t: any) => [t.classmarker_test_id, t.code]));
+    if (byCm.size) {
+      const { data: cr } = await sb.from("p3_classmarker_results").select("exam_id, best_score").eq("client_id", p3Id).in("exam_id", [...byCm.keys()]);
+      for (const r of cr ?? []) { const c = byCm.get(r.exam_id)!; best[c] = Math.max(best[c] ?? 0, Number(r.best_score ?? 0)); }
+    }
+  }
+  return best;
+}
+async function lockState(email: string, bypass: boolean, tests: Test[]) {
+  const out: Record<string, { locked: boolean; reason: string | null }> = {};
+  const weeks: Record<string, { week: number; p3_id: string | null }> = {};
+  const need = new Set<string>();
+  for (const t of tests) for (const c of t.unlock_rule?.passed ?? []) need.add(c);
+  let best: Record<string, number> = {}; let passMarks: Record<string, number> = {}; let titles: Record<string, string> = {};
+  for (const t of tests) {
+    const r = t.unlock_rule;
+    if (bypass || !r) { out[t.code] = { locked: false, reason: null }; continue; }
+    weeks[t.program] ??= await programWeek(email, t.program);
+    const w = weeks[t.program];
+    if (r.min_week && w.week < r.min_week) { out[t.code] = { locked: true, reason: `Opens after the Week ${r.min_week - 1} gate.` }; continue; }
+    if (r.passed?.length) {
+      if (!Object.keys(passMarks).length && need.size) {
+        best = await bestScores(email, w.p3_id, [...need]);
+        const { data: pm } = await sb.from("sim_tests").select("code, pass_pct, title").in("code", [...need]);
+        passMarks = Object.fromEntries((pm ?? []).map((x: any) => [x.code, Number(x.pass_pct)]));
+        titles = Object.fromEntries((pm ?? []).map((x: any) => [x.code, x.title]));
+      }
+      const missing = r.passed.filter((c) => (best[c] ?? -1) < (passMarks[c] ?? 80));
+      if (missing.length) {
+        out[t.code] = { locked: true, reason: `Opens once you score ${passMarks[r.passed[0]] ?? 80}% or more on each of: ${r.passed.map((c) => titles[c]?.replace(/^.*Mock Exam /, "Mock ") ?? c).join(", ")}. Still to pass: ${missing.map((c) => titles[c]?.replace(/^.*Mock Exam /, "Mock ") ?? c).join(", ")}.` };
+        continue;
+      }
+    }
+    out[t.code] = { locked: false, reason: null };
+  }
+  return out;
 }
 
 async function startPayload(a: any, t: Test) {
@@ -266,8 +321,9 @@ Deno.serve(async (req) => {
 
     if (action === "me") {
       const acc = await allowedPrograms(me.email, me.admin);
-      const { data: tests } = await sb.from("sim_tests").select("code,title,program,kind,time_limit_min,pass_pct,sort_order")
+      const { data: tests } = await sb.from("sim_tests").select("*")
         .eq("active", true).in("program", acc.programs.length ? acc.programs : ["none"]).order("sort_order");
+      const locks = await lockState(me.email, me.admin || acc.name === "Test Client", (tests ?? []) as Test[]);
       const counts: Record<string, number> = {};
       for (const t of tests ?? []) {
         const { count } = await sb.from("sim_questions").select("position", { count: "exact", head: true }).eq("test_code", t.code);
@@ -276,13 +332,18 @@ Deno.serve(async (req) => {
       const { data: atts } = await sb.from("sim_attempts").select("id,test_code,attempt_number,status,started_at,deadline_at,submitted_at,score_pct,passed")
         .eq("email", me.email).order("started_at", { ascending: false });
       return j({ email: me.email, admin: me.admin, name: acc.name, pilot: acc.pilot, programs: acc.programs,
-        tests: (tests ?? []).map((t: any) => ({ ...t, question_count: counts[t.code] })), attempts: atts ?? [] });
+        tests: (tests ?? []).map((t: any) => ({ code: t.code, title: t.title, program: t.program, kind: t.kind, time_limit_min: t.time_limit_min,
+          pass_pct: t.pass_pct, sort_order: t.sort_order, question_count: counts[t.code], locked: locks[t.code]?.locked ?? false,
+          lock_reason: locks[t.code]?.reason ?? null })), attempts: atts ?? [] });
     }
 
     if (action === "start") {
       const t = await getTest(String(body.test));
       const acc = await allowedPrograms(me.email, me.admin);
       if (!acc.programs.includes(t.program)) throw new Http(403, "not enrolled for this test");
+      const lk = (await lockState(me.email, me.admin || acc.name === "Test Client", [t]))[t.code];
+      const { data: openNow } = await sb.from("sim_attempts").select("id").eq("email", me.email).eq("test_code", t.code).eq("status", "open").maybeSingle();
+      if (lk?.locked && !openNow) throw new Http(403, lk.reason ?? "this exam is not open yet");
       const { data: open } = await sb.from("sim_attempts").select("*").eq("email", me.email).eq("test_code", t.code).eq("status", "open").maybeSingle();
       if (open) {
         if (expired(open, GRACE_MS)) { const g = await grade(open, true); return j({ expired_submitted: g.id }); }
@@ -363,6 +424,13 @@ Deno.serve(async (req) => {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Http(400, "email not valid");
       if (body.remove) await sb.from("sim_pilot").delete().eq("email", email);
       else await sb.from("sim_pilot").upsert({ email, note: body.note ?? null });
+      return j({ ok: true });
+    }
+    if (action === "admin_unlock_rule") {
+      const rule = body.rule ?? null;
+      if (rule !== null && (typeof rule !== "object" || (rule.min_week !== undefined && !(Number(rule.min_week) >= 0)) || (rule.passed !== undefined && !Array.isArray(rule.passed))))
+        throw new Http(400, "rule not valid");
+      await sb.from("sim_tests").update({ unlock_rule: rule, updated_at: new Date().toISOString() }).eq("code", String(body.code));
       return j({ ok: true });
     }
     if (action === "admin_test_active") {

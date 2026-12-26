@@ -243,7 +243,8 @@ async function goHome() {
       const at = by[t.code] || [], open = at.find((a) => a.status === "open"), done = at.filter((a) => a.status === "submitted");
       const best = done.length ? Math.max(...done.map((a) => +a.score_pct)) : null;
       const st = open ? '<span class="chip open">In progress</span>' : best === null ? "" : '<span class="chip ' + (done.some((a) => a.passed) ? "" : "fail") + '">Best ' + best + "%</span>";
-      html += '<div class="trow"><div style="flex:1"><div class="t">' + esc(t.title) + " " + st + '</div><div class="meta">' + t.question_count + " questions &middot; " + fmtMin(t.time_limit_min) + " &middot; pass mark " + (+t.pass_pct) + "%" + (done.length ? " &middot; " + done.length + " attempt" + (done.length > 1 ? "s" : "") : "") + '</div></div><button class="btn' + (open ? "" : " sec") + '" onclick="startTest(\'' + t.code + "')\">" + (open ? "Resume" : done.length ? "Retake" : "Start") + "</button></div>";
+      const locked = t.locked && !open;
+      html += '<div class="trow"' + (locked ? ' style="opacity:.6"' : "") + '><div style="flex:1"><div class="t">' + esc(t.title) + " " + (locked ? '<span class="chip" style="background:#eee;color:#5f6b64">Locked</span>' : st) + '</div><div class="meta">' + t.question_count + " questions &middot; " + fmtMin(t.time_limit_min) + " &middot; pass mark " + (+t.pass_pct) + "%" + (done.length ? " &middot; " + done.length + " attempt" + (done.length > 1 ? "s" : "") : "") + "</div>" + (locked && t.lock_reason ? '<div class="meta" style="margin-top:4px">' + esc(t.lock_reason) + "</div>" : "") + "</div>" + (locked ? '<button class="btn sec" disabled>Locked</button>' : '<button class="btn' + (open ? "" : " sec") + '" onclick="startTest(\'' + t.code + "')\">" + (open ? "Resume" : done.length ? "Retake" : "Start") + "</button>") + "</div>";
     }
     html += "</div>";
   }
