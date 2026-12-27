@@ -329,7 +329,7 @@ function openTest(code) {
     "<li>Bookmark any question to come back to it.</li>" +
     "<li>A calculator is available: use the Calculator button at the top of the exam.</li>" +
     "<li>You cannot finish until every question is answered.</li>" +
-    "<li>Pass mark: " + (+t.pass_pct) + "%. After you finish, you see your score, your score by " + (t.program === "CMRP" ? "pillar" : "subject group") + " and every answer with its explanation.</li></ul>" +
+    "<li>Pass mark: " + (+t.pass_pct) + "%. After you finish, you see your score" + (t.kind === "mock" ? ", your score by " + (t.program === "CMRP" ? "pillar" : "subject group") + "," : "") + " and every answer with its explanation.</li></ul>" +
     (hist.length ? '<table class="hist" style="margin:12px 0"><thead><tr><th>Attempt</th><th>Date</th><th>Score</th><th></th></tr></thead><tbody>' + hist.map((a) => "<tr><td>#" + a.attempt_number + "</td><td>" + fmtDate(a.submitted_at) + '</td><td><span class="chip ' + (a.passed ? "" : "fail") + '">' + (+a.score_pct) + '%</span></td><td><button class="btn link" onclick="closeModal();openResult(\'' + a.id + '\')">Review</button></td></tr>').join("") + "</tbody></table>" : "") +
     '<div style="text-align:right;margin-top:12px"><button class="btn" onclick="closeModal();startTest(\'' + code + '\', true)">' + (hist.length ? "Retake" : "Start") + " exam</button></div>");
 }
