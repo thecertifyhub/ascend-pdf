@@ -719,7 +719,7 @@ function checkReady(){
 // the thread now contains Christian's own messages, so a keyword scan
 // would fire on nearly every paste. Classification is model-only.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-const INFO_PAGE='https://cmrp.thecertifyhub.com';
+const INFO_PAGE='https://ascendleadershipgroup.ca/cmrp.html';
 
 const ROUTE_LABEL={
   technical:'Standard · technical', leadership:'Standard · leadership', both:'Standard · both',
@@ -1000,7 +1000,7 @@ function validateReply(reply,route,action,lang,us){
   if(action==='slots'&&hasTime&&cachedSlotTokens.s1&&out.indexOf(cachedSlotTokens.s1)<0)
     warnings.push('The first slot was reworded. Check it against the calendar before sending.');
   if(action!=='slots'&&action!=='email'&&hasTime)errors.push('A time appears in a reply whose action is not propose slots.');
-  const hasPage=low.indexOf('cmrp.thecertifyhub.com')>=0;
+  const hasPage=low.indexOf('ascendleadershipgroup.ca/cmrp')>=0;
   if(action==='page'&&!hasPage)errors.push('Action is send info page but the link is missing.');
   if(action!=='page'&&hasPage)errors.push('The info page link appears on a route that should not carry it.');
   if(/8-weeks-to-cmrp-roadmap/i.test(out))errors.push('The direct booking URL must never be sent by the tool.');
