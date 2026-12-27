@@ -51,7 +51,10 @@ async function allowedPrograms(email: string, admin: boolean) {
   const { data: te } = await sb.from("sim_settings").select("v").eq("k", "test_emails").maybeSingle();
   if ((te?.v ?? "").split(",").map((x: string) => x.trim().toLowerCase()).includes(email))
     return { programs: ["CMRP", "CAMA", "PMP"], name: "Test Client", pilot: true, test: true };
-  const { data: p } = await sb.from("sim_pilot").select("email").eq("email", email).maybeSingle();
+  const { data: p0 } = await sb.from("sim_pilot").select("email").eq("email", email).maybeSingle();
+  // Cutover switch: sim_settings open_all = 'true' opens the simulator to every client with an engagement (not only the pilot list).
+  const { data: oa } = await sb.from("sim_settings").select("v").eq("k", "open_all").maybeSingle();
+  const p = p0 || (oa?.v ?? "").trim().toLowerCase() === "true";
   const progs: string[] = []; let name: string | null = null;
   for (const prog of ["CMRP", "CAMA", "PMP"]) {
     const id = await identity(email, prog);
