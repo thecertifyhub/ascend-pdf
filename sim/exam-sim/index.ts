@@ -380,7 +380,7 @@ Deno.serve(async (req) => {
       if (!name) { const w = me.email.split("@")[0].split(/[._-]/)[0]; name = w ? w[0].toUpperCase() + w.slice(1) : null; }
       return j({ email: me.email, admin: me.admin, name, pilot: acc.pilot, programs: acc.programs,
         tests: (tests ?? []).map((t: any) => ({ code: t.code, title: t.title, program: t.program, kind: t.kind, time_limit_min: t.time_limit_min,
-          pass_pct: t.pass_pct, sort_order: t.sort_order, question_count: counts[t.code], locked: locks[t.code]?.locked ?? false,
+          pass_pct: t.pass_pct, sort_order: t.sort_order, classmarker_test_id: t.classmarker_test_id, question_count: counts[t.code], locked: locks[t.code]?.locked ?? false,
           lock_reason: locks[t.code]?.reason ?? null })), attempts: atts ?? [] });
     }
 

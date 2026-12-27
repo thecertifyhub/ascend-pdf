@@ -247,7 +247,9 @@ async function boot() {
   if (!data.session) return show("vLogin");
   if (view) return openResult(view);
   await goHome();
-  if (want) startTest(want);
+  // ?test= takes a simulator code or the ClassMarker exam id the portal already uses; it opens the exam's details card (never starts the timer by itself).
+  const t = want && ME && ME.tests ? ME.tests.find((x) => x.code === want || String(x.classmarker_test_id || "") === want) : null;
+  if (t) { const progs = [...new Set(ME.tests.map((x) => x.program))]; PROG = t.program; drawHome(progs); openTest(t.code); }
 }
 async function doLogin(e) {
   e.preventDefault(); $("lErr").textContent = ""; $("lBtn").disabled = true;
