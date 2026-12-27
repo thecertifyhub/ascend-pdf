@@ -1269,7 +1269,7 @@ function copyOutput(){
 document.addEventListener('DOMContentLoaded',()=>{
   renderAccount();buildTzOptions();
   if(LS.get('client_id'))initMSAL();
-  if(!LS.get('anthropic_key'))setTimeout(openSettings,600);
+  if(!LS.get('anthropic_key')){var _mt=null;try{_mt=sessionStorage.getItem('alg_move_try');sessionStorage.setItem('alg_move_try','1');}catch(e){_mt='1';}if(!_mt){location.href='/move-settings.html?back='+encodeURIComponent(location.pathname);}else{setTimeout(openSettings,600);}}
   checkReady();
 });
 </script>
