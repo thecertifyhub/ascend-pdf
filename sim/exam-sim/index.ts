@@ -36,7 +36,8 @@ async function caller(req: Request) {
   const email = data?.user?.email?.toLowerCase().trim();
   if (error || !email) throw new Http(401, "login required");
   const { data: adm } = await sb.from("delivery_admins").select("email").eq("email", email).maybeSingle();
-  return { email, admin: !!adm };
+  const md = (data?.user?.user_metadata ?? {}) as Record<string, string>;
+  return { email, admin: !!adm, metaName: md.full_name || md.name || md.first_name || null };
 }
 
 async function identity(email: string, program: string) {
@@ -342,7 +343,7 @@ Deno.serve(async (req) => {
     }
 
     // Server-side test runs (engine secret, from SQL only): act as a test email listed in sim_settings.test_emails.
-    let me: { email: string; admin: boolean };
+    let me: { email: string; admin: boolean; metaName?: string | null };
     let testLocks = false; // test runs can ask to see locks as a client would
     const eng = req.headers.get("x-engine-secret");
     if (eng && body.as_email) {
@@ -367,7 +368,17 @@ Deno.serve(async (req) => {
       }
       const { data: atts } = await sb.from("sim_attempts").select("id,test_code,attempt_number,status,started_at,deadline_at,submitted_at,score_pct,passed")
         .eq("email", me.email).order("started_at", { ascending: false });
-      return j({ email: me.email, admin: me.admin, name: acc.name, pilot: acc.pilot, programs: acc.programs,
+      // Greeting name: client record, else the login's profile name, else the first part of the email (christian.dimene -> Christian).
+      let name = acc.name;
+      if (!name) {
+        for (const prog of ["CMRP", "CAMA", "PMP"]) { const id = await identity(me.email, prog); if (id.name) { name = id.name; break; } }
+      }
+      if (!name) {
+        const { data: bc } = await sb.from("p3b_clients").select("first_name").eq("email", me.email).limit(1).maybeSingle();
+        name = bc?.first_name || me.metaName || null;
+      }
+      if (!name) { const w = me.email.split("@")[0].split(/[._-]/)[0]; name = w ? w[0].toUpperCase() + w.slice(1) : null; }
+      return j({ email: me.email, admin: me.admin, name, pilot: acc.pilot, programs: acc.programs,
         tests: (tests ?? []).map((t: any) => ({ code: t.code, title: t.title, program: t.program, kind: t.kind, time_limit_min: t.time_limit_min,
           pass_pct: t.pass_pct, sort_order: t.sort_order, question_count: counts[t.code], locked: locks[t.code]?.locked ?? false,
           lock_reason: locks[t.code]?.reason ?? null })), attempts: atts ?? [] });
