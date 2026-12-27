@@ -73,6 +73,23 @@ def exam_admin_page():
     return _static_page(_EXAM_ADMIN)
 
 
+# Dec 27, 2026: test.ascendleadershipgroup.ca serves the simulator at its root (client) and /admin.
+# /exam and /exam-admin keep working on every host (links already sent, review links).
+@app.get("/")
+def root_page():
+    if request.host.split(":")[0].lower().startswith("test."):
+        return _static_page(_EXAM)
+    return Response("Not found", status=404)
+
+
+@app.get("/admin")
+@app.get("/admin/")
+def admin_page():
+    if request.host.split(":")[0].lower().startswith("test."):
+        return _static_page(_EXAM_ADMIN)
+    return Response("Not found", status=404)
+
+
 @app.post("/pdf")
 def pdf():
     k = request.headers.get("X-Api-Key", "")
