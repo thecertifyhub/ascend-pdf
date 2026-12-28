@@ -20,6 +20,11 @@
 //   nothing is charged, no Stripe link or card wording is sent. On the due date Christian gets an alert, and again 7 days
 //   later if still not received. Christian marks the payment received in Deals (deals_partner_paid), which calls
 //   after_paid: confirmation email that names the partner, then program access when due. No Zoho recording (no Stripe charge).
+// Charge mode (Dec 28, 2026): billing_settings.charge_mode = 'invoice' (Stripe invoice per row, 0.4% Invoicing fee) or
+// 'direct' (off-session PaymentIntent on the saved card, no Stripe invoice). In direct mode a failed charge sends the
+// row's own pay link (save-card?r=<row>, Stripe Checkout, card saved) instead of the invoice link. A row that already has
+// an open Stripe invoice keeps the invoice path until that invoice is paid or voided, so a client can never pay twice.
+// Manual {"action":"charge", row_id, mode:"direct"} forces one mode for a test.
 // A failed charge: payment link emailed to the client at once, alert to Christian, automatic retries on the
 // retry_days after the due date (3 and 7), alert at suspend_after_days (10) if still unpaid.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -29,7 +34,7 @@ const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { sta
 const todayTO = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 const addDays = (iso: string, n: number) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
-class StripeError extends Error { constructor(msg: string, public code?: string, public status?: number) { super(msg); } }
+class StripeError extends Error { constructor(msg: string, public code?: string, public status?: number, public raw?: any) { super(msg); } }
 async function stripe(path: string, params?: Record<string, string>, idem?: string, method?: string) {
   const key = Deno.env.get("STRIPE_SECRET_KEY");
   if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
@@ -37,7 +42,7 @@ async function stripe(path: string, params?: Record<string, string>, idem?: stri
   if (idem) h["Idempotency-Key"] = idem;
   const r = await fetch("https://api.stripe.com/v1/" + path, { method: method ?? (params ? "POST" : "GET"), headers: h, body: params ? new URLSearchParams(params).toString() : undefined });
   const j = await r.json();
-  if (!r.ok) throw new StripeError(j?.error?.message ?? ("Stripe " + r.status), j?.error?.decline_code ?? j?.error?.code, r.status);
+  if (!r.ok) throw new StripeError(j?.error?.message ?? ("Stripe " + r.status), j?.error?.decline_code ?? j?.error?.code, r.status, j?.error);
   return j;
 }
 
@@ -50,6 +55,22 @@ const partnerLabel = (p: string, fr: boolean) => /^marius/i.test(p)
   : (fr ? "notre représentant régional" : "our regional representative");
 const frLabel = (l: string) => l.replace(/^Deposit$/, "Dépôt").replace(/^Deposit (\d+) of (\d+)$/, "Dépôt $1 sur $2").replace(/^Installment (\d+) of (\d+)$/, "Versement $1 sur $2");
 const dateLong = (iso: string, fr: boolean) => new Date(iso + "T12:00:00Z").toLocaleDateString(fr ? "fr-CA" : "en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+const payLink = (rowId: string) => "https://jbncsigalbtfwkxpgwso.supabase.co/functions/v1/save-card?r=" + rowId;
+
+// Direct mode: close any open pay link of this row before charging it, so the client cannot pay it twice.
+// Returns true if a link was already paid (the row is then paid by the quick-charge webhook: do not charge).
+async function closeRowLinks(rowId: string) {
+  const { data: qs } = await sb.from("quick_charges").select("id, status, session_id").eq("note", "row:" + rowId).eq("status", "open");
+  for (const q of qs ?? []) {
+    if (!q.session_id) { await sb.from("quick_charges").update({ status: "expired" }).eq("id", q.id); continue; }
+    const s = await stripe("checkout/sessions/" + q.session_id);
+    if (s.status === "complete" || s.payment_status === "paid") return true;
+    if (s.status === "open") await stripe("checkout/sessions/" + q.session_id + "/expire", {}, "exp-" + q.session_id);
+    await sb.from("quick_charges").update({ status: "expired" }).eq("id", q.id);
+  }
+  return false;
+}
 
 async function settings() { const { data } = await sb.from("billing_settings").select("*").eq("id", 1).single(); return data; }
 
@@ -112,7 +133,17 @@ async function alert(row: any, s: any, subject: string, body: string) {
 // ---- after a payment: confirmation email, Zoho (Make), then program access when due ----
 async function chargeIdFor(row: any) {
   try {
-    if (row.stripe_invoice_id) { const inv = await stripe("invoices/" + row.stripe_invoice_id); return { charge: inv.charge ?? null, url: inv.hosted_invoice_url ?? null }; }
+    if (row.stripe_payment_intent && !row.quick_charge_id) {
+      // Direct charge (Dec 28, 2026): no Stripe invoice, the receipt is the charge's receipt page.
+      const pi = await stripe("payment_intents/" + row.stripe_payment_intent);
+      if (pi.status === "succeeded") {
+        const chId = typeof pi.latest_charge === "string" ? pi.latest_charge : pi.latest_charge?.id ?? null;
+        let url: string | null = null;
+        if (chId) { try { const ch = await stripe("charges/" + chId); url = ch.receipt_url ?? null; } catch (_) { /* email goes without the button */ } }
+        return { charge: chId, url };
+      }
+    }
+    if (row.stripe_invoice_id && !row.quick_charge_id) { const inv = await stripe("invoices/" + row.stripe_invoice_id); return { charge: inv.charge ?? null, url: inv.hosted_invoice_url ?? null }; }
     if (row.quick_charge_id) {
       const { data: q } = await sb.from("quick_charges").select("payment_intent").eq("id", row.quick_charge_id).single();
       if (q?.payment_intent) {
@@ -165,7 +196,7 @@ async function afterPaid(rowId: string, sendEmail = true) {
   if (!row.recorded_at) {
     const { charge, url } = await chargeIdFor(row);
     if (sendEmail && !row.notified_at) {
-      const m = paidEmail(row, url ?? row.hosted_invoice_url);
+      const m = paidEmail(row, url ?? (row.stripe_invoice_id && !row.stripe_payment_intent ? row.hosted_invoice_url : null));
       await outbox(row, "billing_paid", row.e.c.email, m.subject, m.html);
       await sb.from("p3b_installments").update({ notified_at: new Date().toISOString() }).eq("id", row.id);
     }
@@ -198,7 +229,7 @@ async function maybeAccess(engagementId: string, s: any) {
 }
 
 // ---- charge one row ----
-async function charge(rowId: string, manual = false) {
+async function charge(rowId: string, manual = false, modeOverride?: string) {
   const s = await settings();
   const row = await loadRow(rowId);
   if (!row) return { row: rowId, result: "not found" };
@@ -233,10 +264,13 @@ async function charge(rowId: string, manual = false) {
     return { row: rowId, result: "partner (" + row.e.partner_name + ")" };
   }
   let hasCard = !!c.stripe_customer_id;
+  let cardId: string | null = null;
   if (hasCard) {
     try {
       const cu = await stripe("customers/" + c.stripe_customer_id);
-      hasCard = !!(cu.invoice_settings?.default_payment_method || cu.default_source);
+      const dpm = cu.invoice_settings?.default_payment_method;
+      cardId = (typeof dpm === "string" ? dpm : dpm?.id) ?? (typeof cu.default_source === "string" ? cu.default_source : cu.default_source?.id) ?? null;
+      hasCard = !!cardId;
     } catch (_) { /* keep trying with the customer; Stripe reports the real problem */ }
   }
   if (!hasCard) {
@@ -256,6 +290,13 @@ async function charge(rowId: string, manual = false) {
     return { row: rowId, result: "no card on file" };
   }
   const attempt = row.attempts + 1;
+  // Direct mode, unless this row already has an open Stripe invoice (that invoice stays the only way to pay it).
+  let mode = (modeOverride === "direct" || modeOverride === "invoice") ? modeOverride : (s.charge_mode === "direct" ? "direct" : "invoice");
+  if (mode === "direct" && row.stripe_invoice_id) {
+    try { const old = await stripe("invoices/" + row.stripe_invoice_id); if (!["void", "uncollectible"].includes(old.status)) mode = "invoice"; }
+    catch (_) { mode = "invoice"; }
+  }
+  if (mode === "direct") return await chargeDirect(row, s, c, cur, cardId, attempt, manual);
   let inv: any = null;
   try {
     if (row.stripe_invoice_id) inv = await stripe("invoices/" + row.stripe_invoice_id);
@@ -293,6 +334,52 @@ async function charge(rowId: string, manual = false) {
     await alert(row, s, manual ? "Manual charge failed" : "Charge failed",
       "Stripe: " + err.message + ".<br>" + (firstFail ? "The client was emailed a payment link." : "Retry " + (attempt - 1) + " failed.")
       + (next ? " Next automatic retry: " + next + "." : " No automatic retry left.") + '<br><a href="' + inv.hosted_invoice_url + '">Payment link</a>');
+    return { row: rowId, result: "failed", error: err.message, next_attempt_on: next };
+  }
+}
+
+// ---- direct charge (no Stripe invoice) ----
+async function chargeDirect(row: any, s: any, c: any, cur: string, cardId: string | null, attempt: number, manual: boolean) {
+  const rowId = row.id;
+  if (await closeRowLinks(row.id)) return { row: rowId, result: "already paid through its pay link" };
+  const { data: fresh } = await sb.from("p3b_installments").select("payment_status").eq("id", row.id).single();
+  if (fresh?.payment_status !== "Pending") return { row: rowId, result: "not pending (" + fresh?.payment_status + ")" };
+  const desc = (row.label ?? "Payment") + " | " + (row.e.product_name ?? "") + (Number(row.credit) > 0 ? " | referral credit " + money(Number(row.credit), row.e.currency ?? "CAD", false) + " applied" : "");
+  let pi: any = null;
+  try {
+    const p: Record<string, string> = {
+      amount: String(Math.round(Number(row.due) * 100)), currency: cur, customer: c.stripe_customer_id,
+      off_session: "true", confirm: "true", description: desc,
+      "metadata[source]": "charger", "metadata[row_id]": row.id, "metadata[engagement_id]": row.engagement_id,
+    };
+    if (cardId) p.payment_method = cardId;
+    // Same key for the same row and attempt: a repeated call never charges twice.
+    pi = await stripe("payment_intents", p, "pi-" + row.id + "-" + attempt);
+    if (pi.status !== "succeeded") throw new StripeError("Payment " + pi.status, pi.status, 402, { payment_intent: pi });
+    await sb.from("p3b_installments").update({ payment_status: "Paid", paid_at: new Date().toISOString(), attempts: attempt, last_attempt_at: new Date().toISOString(),
+      last_error: null, next_attempt_on: null, stripe_payment_intent: pi.id, hosted_invoice_url: null }).eq("id", row.id).eq("payment_status", "Pending");
+    await afterPaid(row.id);
+    return { row: rowId, result: "paid", payment_intent: pi.id };
+  } catch (e) {
+    const err = e as StripeError;
+    const failedPi = err instanceof StripeError ? (err.raw?.payment_intent ?? null) : null;
+    if (!(err instanceof StripeError) || (!failedPi && (err.status ?? 0) >= 500)) {
+      // Network or Stripe outage: nothing is known to be charged. attempts is not increased, so the next run
+      // repeats the same idempotency key and Stripe returns the same payment instead of a second one.
+      await sb.from("p3b_installments").update({ last_error: String(err.message), last_attempt_at: new Date().toISOString() }).eq("id", row.id);
+      await alert(row, s, "Charger error", "The charge could not be completed: " + err.message + ". The next run tries again with the same payment (never a second charge).");
+      return { row: rowId, result: "error", error: err.message };
+    }
+    const firstFail = !row.failed_at;
+    const next = s.retry_days.map((d: number) => addDays(row.due_date, d)).find((d: string) => d > todayTO()) ?? null;
+    const link = payLink(row.id);
+    await sb.from("p3b_installments").update({ attempts: attempt, last_attempt_at: new Date().toISOString(), last_error: err.message,
+      failed_at: row.failed_at ?? new Date().toISOString(), next_attempt_on: next, stripe_payment_intent: failedPi?.id ?? null, hosted_invoice_url: link }).eq("id", row.id);
+    row.hosted_invoice_url = link;
+    if (firstFail) { const m = failedEmail(row, s); await outbox(row, "billing_failed", c.email, m.subject, m.html); }
+    await alert(row, s, manual ? "Manual charge failed" : "Charge failed",
+      "Stripe: " + err.message + ".<br>" + (firstFail ? "The client was emailed a payment link." : "Retry " + (attempt - 1) + " failed.")
+      + (next ? " Next automatic retry: " + next + "." : " No automatic retry left.") + '<br><a href="' + link + '">Payment link</a>');
     return { row: rowId, result: "failed", error: err.message, next_attempt_on: next };
   }
 }
@@ -411,7 +498,7 @@ Deno.serve(async (req) => {
     const { data: ps } = await sb.from("pr_settings").select("engine_secret").eq("id", 1).single();
     if (!b.secret || b.secret !== ps?.engine_secret) return json({ error: "unauthorized" }, 401);
     if (b.action === "run") return json(await run());
-    if (b.action === "charge" && b.row_id) return json(await charge(b.row_id, true));
+    if (b.action === "charge" && b.row_id) return json(await charge(b.row_id, true, b.mode));
     if (b.action === "sync_cards") return json({ cards: await syncCards() });
     if (b.action === "cancel_subs") return json({ subs: await cancelSubs() });
     if (b.action === "preview") return json({ due: await dueRows() });
