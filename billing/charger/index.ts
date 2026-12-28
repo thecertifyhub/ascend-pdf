@@ -89,9 +89,14 @@ async function loadRow(id: string) {
 const creditNote = (row: any, fr: boolean) => Number(row.credit) > 0
   ? (fr ? ", après votre crédit de recommandation de " : ", after your referral credit of ") + money(Number(row.credit), row.e.currency ?? "CAD", fr) : "";
 
+// Dec 28, 2026: week = the row's number, so two emails of the same type for the same client on the same day
+// (two payments, or a payment and a retry) are both kept by the outbox's once-per-day guard. Returns false
+// when the email was not queued (a real duplicate counts as queued), so the caller never marks it as sent.
 async function outbox(row: any, type: string, to: string, subject: string, html: string) {
-  await sb.from("cadence_outbox").insert({ engagement_id: row.engagement_id, program: "BILLING", type, to_email: to, bcc: [], lead_email: row.e.c.email,
-    subject, html, send_date: todayTO(), scheduled_for: new Date().toISOString() });
+  const { error } = await sb.from("cadence_outbox").insert({ engagement_id: row.engagement_id, program: "BILLING", type, week: row.installment_number ?? null,
+    to_email: to, bcc: [], lead_email: row.e.c.email, subject, html, send_date: todayTO(), scheduled_for: new Date().toISOString() });
+  if (error && error.code !== "23505") { console.error("outbox", type, row.id, error.message); return false; }
+  return true;
 }
 
 const wrap = (inner: string) => '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#111;max-width:640px">' + inner + "</div>";
@@ -197,8 +202,8 @@ async function afterPaid(rowId: string, sendEmail = true) {
     const { charge, url } = await chargeIdFor(row);
     if (sendEmail && !row.notified_at) {
       const m = paidEmail(row, url ?? (row.stripe_invoice_id && !row.stripe_payment_intent ? row.hosted_invoice_url : null));
-      await outbox(row, "billing_paid", row.e.c.email, m.subject, m.html);
-      await sb.from("p3b_installments").update({ notified_at: new Date().toISOString() }).eq("id", row.id);
+      if (await outbox(row, "billing_paid", row.e.c.email, m.subject, m.html))
+        await sb.from("p3b_installments").update({ notified_at: new Date().toISOString() }).eq("id", row.id);
     }
     if (s.record_hook && charge) {
       const r = await fetch(s.record_hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
