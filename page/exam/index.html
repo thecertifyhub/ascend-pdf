@@ -279,7 +279,7 @@ const hello = () => { const h = new Date().getHours(); return (h < 12 ? "Good mo
 const short = (t) => t.title.replace(/^(CMRP|CAMA|PMP)\s+/, "").replace(/Mock Exam /, "Mock ").replace(/^Quiz /, "Quiz ");
 function testInfo(t) {
   const at = ME.attempts.filter((a) => a.test_code === t.code), open = at.find((a) => a.status === "open");
-  const done = at.filter((a) => a.status === "submitted"), best = done.length ? Math.max(...done.map((a) => +a.score_pct)) : null;
+  const done = at.filter((a) => a.status === "submitted" || a.status === "imported"), best = done.length ? Math.max(...done.map((a) => +a.score_pct)) : null;
   const passed = best !== null && best >= +t.pass_pct;
   const latest = done.slice().sort((a, b) => new Date(b.submitted_at) - new Date(a.submitted_at))[0];
   const last = latest ? +latest.score_pct : null;
@@ -332,7 +332,7 @@ function openTest(code) {
     "<li>A calculator is available: use the Calculator button at the top of the exam.</li>" +
     "<li>You cannot finish until every question is answered.</li>" +
     "<li>Pass mark: " + (+t.pass_pct) + "%. After you finish, you see your score" + (t.kind === "mock" ? ", your score by " + (t.program === "CMRP" ? "pillar" : "subject group") + "," : "") + " and every answer with its explanation.</li></ul>" +
-    (hist.length ? '<table class="hist" style="margin:12px 0"><thead><tr><th>Attempt</th><th>Date</th><th>Score</th><th></th></tr></thead><tbody>' + hist.map((a) => "<tr><td>#" + a.attempt_number + "</td><td>" + fmtDate(a.submitted_at) + '</td><td><span class="chip ' + (a.passed ? "" : "fail") + '">' + (+a.score_pct) + '%</span></td><td><button class="btn link" onclick="closeModal();openResult(\'' + a.id + '\')">Review</button></td></tr>').join("") + "</tbody></table>" : "") +
+    (hist.length ? '<table class="hist" style="margin:12px 0"><thead><tr><th>Attempt</th><th>Date</th><th>Score</th><th></th></tr></thead><tbody>' + hist.map((a) => "<tr><td>#" + a.attempt_number + "</td><td>" + fmtDate(a.submitted_at) + '</td><td><span class="chip ' + (a.passed ? "" : "fail") + '">' + (+a.score_pct) + '%</span></td><td>' + (a.status === "imported" ? '<span class="small mut" title="Attempt taken on the previous platform">ClassMarker</span>' : '<button class="btn link" onclick="closeModal();openResult(\'' + a.id + '\')">Review</button>') + '</td></tr>').join("") + "</tbody></table>" : "") +
     '<div style="text-align:right;margin-top:12px"><button class="btn" onclick="closeModal();startTest(\'' + code + '\', true)">' + (hist.length ? "Retake" : "Start") + " exam</button></div>");
 }
 
