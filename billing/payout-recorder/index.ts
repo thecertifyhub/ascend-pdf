@@ -344,7 +344,8 @@ Deno.serve(async (req) => {
     // categorize or match one uncategorized feed line (Claude's Monday categorization, agreed Dec 25, 2026)
     if (b.action === "zoho_feed_post") {
       const path = String(b.path ?? "");
-      if (!/^\/banktransactions\/uncategorized\/\d+\/(categorize(\/[a-z_]+)?|match)$/.test(path)) return json({ error: "path not allowed" }, 400);
+      // also: undo a wrong categorization (uncategorize) and exclude a duplicate feed line (agreed with Christian Dec 30, 2026)
+      if (!/^\/banktransactions\/(uncategorized\/\d+\/(categorize(\/[a-z_]+)?|match|exclude)|\d+\/uncategorize)$/.test(path)) return json({ error: "path not allowed" }, 400);
       return json(await books("POST", path, b.body, Object.fromEntries(Object.entries(b.query ?? {}).map(([k, v]) => [k, String(v)]))));
     }
     if (b.action === "plan") {
