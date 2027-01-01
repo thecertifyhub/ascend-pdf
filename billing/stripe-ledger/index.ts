@@ -8,6 +8,7 @@
 // Dec 6, 2026 (Deals is the money source of truth): each charge and refund also carries its Stripe fee and net (from its
 // balance transaction, needs Balance read on the key), and lost disputes come in as negatives (needs Disputes read).
 // When the key lacks one of those permissions, the sync still runs and last_result says what is missing.
+// Jan 1, 2027: charges also carry payment_intent, invoice_id and metadata, so each payment can be matched to its deal row.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -64,6 +65,10 @@ async function sync(full: boolean) {
       customer_id: cust?.id ?? (typeof c.customer === "string" ? c.customer : null),
       email: (cust?.email ?? c.billing_details?.email ?? c.receipt_email ?? null)?.toLowerCase() ?? null,
       name: cust?.name ?? c.billing_details?.name ?? null, description: c.description ?? null, charge_id: c.id,
+      // Jan 1, 2027: links to match each payment to its deal payment row (charger direct = payment intent, invoice path = invoice)
+      payment_intent: typeof c.payment_intent === "string" ? c.payment_intent : (c.payment_intent?.id ?? null),
+      invoice_id: typeof c.invoice === "string" ? c.invoice : (c.invoice?.id ?? null),
+      metadata: c.metadata && Object.keys(c.metadata).length ? c.metadata : null,
       // fee and net in the currency the money was settled in (CAD or USD for this account)
       fee: bt(c.balance_transaction) ? major(c.balance_transaction.fee) : null, net: bt(c.balance_transaction) ? major(c.balance_transaction.net) : null,
       settle_currency: bt(c.balance_transaction) ? String(c.balance_transaction.currency).toUpperCase() : null,
