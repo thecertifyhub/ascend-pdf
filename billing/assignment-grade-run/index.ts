@@ -83,12 +83,14 @@ Deno.serve(async (req) => {
     cands = [{ client_id: b.client_id, lesson_id: b.lesson_id, completed_at: c?.[0]?.completed_at ?? new Date().toISOString(), email: String(p?.email ?? "").toLowerCase().trim(), first_name: fn, language: lang }];
   } else {
     if (!st?.graded_enabled) return json({ skipped: "graded_enabled is off" });
-    const { data, error } = await sb.rpc("assignment_graded_candidates", { p_limit: 1 });
+    const { data, error } = await sb.rpc("assignment_graded_candidates", { p_limit: 10 });
     if (error) return json({ error: error.message }, 500);
     cands = data ?? [];
   }
   const out: any[] = [];
+  let graded = 0;
   for (const c of cands) {
+    if (graded >= 1) break;                                                // grade at most 1 submission per run (time limit)
     // solution files must be in storage BEFORE the submission is claimed; if one is missing, wait (retry next run)
     const { data: tf } = await sb.from("assignment_graded_templates").select("files_en,files_fr").eq("lesson_id", c.lesson_id).eq("active", true);
     const need = [...new Set((tf ?? []).flatMap((t: any) => [...t.files_en, ...(c.language === "FR" ? t.files_fr : [])]))];
@@ -99,6 +101,7 @@ Deno.serve(async (req) => {
       const { error: ce } = await sb.from("assignment_grading_runs").insert({ client_id: c.client_id, lesson_id: c.lesson_id, completed_at: c.completed_at });
       if (ce) { out.push({ client: c.client_id, skipped: "already claimed" }); continue; }
     }
+    graded++;
     try {
       const { data: tpls } = await sb.from("assignment_graded_templates").select("*").eq("lesson_id", c.lesson_id).eq("active", true);
       const { data: k } = await sb.from("assignment_grading_keys").select("key_text").eq("lesson_id", c.lesson_id).single();
@@ -124,8 +127,8 @@ Deno.serve(async (req) => {
         } else html = html.replace("{{block}}", t.blocks[v]);
         const when = new Date(Math.max(new Date(c.completed_at).getTime() + (st.delay_minutes ?? 20) * 60000, Date.now())).toISOString();
         rows.push({ client_id: c.client_id, lesson_id: c.lesson_id + "#" + t.part, to_email: c.email, first_name: c.first_name, language: c.language,
-          subject: t.subject, html, file1_name: files[0] ?? null, file1_url: files[0] ? st.file_base_url + files[0] : null,
-          file2_name: files[1] ?? null, file2_url: files[1] ? st.file_base_url + files[1] : null,
+          subject: t.subject, html, file1_name: files[0] ?? null, file1_url: files[0] ? st.file_base_url + encodeURIComponent(files[0]) : null,
+          file2_name: files[1] ?? null, file2_url: files[1] ? st.file_base_url + encodeURIComponent(files[1]) : null,
           completed_at: c.completed_at, scheduled_for: when, status: hold ? "held" : "pending", submission_id: g.sub?.id ?? null,
           part: t.part, verdict: p ?? g.verdict, hold_reason: hold });
         if (g.hold) break;                                                   // one held row is enough when the whole file failed
