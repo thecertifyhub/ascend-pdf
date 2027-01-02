@@ -137,8 +137,35 @@ Deno.serve(async (req) => {
         subject: "(no part found)", html: "", completed_at: c.completed_at, scheduled_for: new Date().toISOString(), status: "held",
         submission_id: g.sub?.id ?? null, part: null, verdict: g.verdict, hold_reason: "no assignment part recognised in the file" });
       if (!dry) {
-        const { error: oe } = await sb.from("assignment_feedback_outbox").insert(rows);
+        for (const r of rows) if (r.status === "held") r.review_token = crypto.randomUUID().replace(/-/g, "");
+        const { data: ins, error: oe } = await sb.from("assignment_feedback_outbox").insert(rows).select("id,part,status,review_token,hold_reason,verdict");
         if (oe) throw new Error("outbox: " + oe.message);
+        // Christian (Jan 1): when the system is really not sure, email him right away with the submitted file and one-click choices
+        for (const h of (ins ?? []).filter((x: any) => x.status === "held")) {
+          const t = (tpls ?? []).find((x: any) => x.part === h.part);
+          const link = (ch: string) => `https://tools.ascendleadershipgroup.ca/assignment-review.html?id=${h.id}&t=${h.review_token}&c=${ch}`;
+          const btn = (ch: string, label: string, color: string) => `<a href="${link(ch)}" style="display:inline-block;margin:4px 6px 4px 0;padding:10px 14px;border-radius:6px;background:${color};color:#fff;text-decoration:none;font-weight:bold">${label}</a>`;
+          let buttons = "";
+          if (h.part === "water_pump") buttons =
+            btn("gg", "Calculation correct, interpretation correct", "#245741") + btn("gn", "Calculation correct, interpretation incorrect", "#5b7f3a") +
+            btn("ng", "Calculation incorrect, interpretation correct", "#a0522d") + btn("nn", "Calculation incorrect, interpretation incorrect", "#c94a3f");
+          else if (t) buttons = btn("good", "Correct (green reply)", "#245741") + btn("needs_work", "Incorrect (red reply)", "#c94a3f");
+          buttons += btn("self", "I will reply myself", "#666666");
+          const v: any = h.verdict ?? {};
+          const sug = h.part === "water_pump" ? `calculation ${v.calculation ?? "?"}, interpretation ${v.interpretation ?? "?"}` : (v.verdict ?? "?");
+          const issues = (v.issues ?? []).map((i: string) => `<li>${String(i).replace(/</g, "&lt;")}</li>`).join("");
+          const html = `<div style="font-family:Calibri, Arial, Helvetica, sans-serif; font-size:15px; line-height:1.5; color:#111;">` +
+            `<p><strong>Review needed: ${c.first_name} (${c.email}), ${t?.label ?? c.lesson_id}</strong></p>` +
+            `<p>The grader was not sure, so <strong>nothing was sent to the student</strong>. The submitted file is attached.</p>` +
+            `<p>Reason: ${String(h.hold_reason ?? "").replace(/</g, "&lt;")}<br>Grader's suggestion: ${sug} (confidence ${v.confidence ?? "?"})</p>` +
+            (g.verdict?.summary ? `<p>${String(g.verdict.summary).replace(/</g, "&lt;")}</p>` : "") + (issues ? `<ul>${issues}</ul>` : "") +
+            `<p>Choose the verdict. The system builds the reply from your template, attaches the solution files and sends it within a few minutes.</p><p>${buttons}</p></div>`;
+          const sf = g.sub?.file?.url ? { n: g.sub.file.name, u: g.sub.file.url } : (t?.files_en?.[0] ? { n: t.files_en[0], u: st.file_base_url + encodeURIComponent(t.files_en[0]) } : null);
+          await sb.from("assignment_feedback_outbox").insert({ client_id: c.client_id, lesson_id: `${c.lesson_id}#${h.part ?? "none"}#review`,
+            to_email: "info@thecertifyhub.com", first_name: "Christian", language: "EN", subject: `Review needed: ${c.first_name} - ${t?.label ?? "assignment"}`,
+            html, file1_name: sf?.n ?? null, file1_url: sf?.u ?? null, completed_at: c.completed_at, scheduled_for: new Date().toISOString(),
+            status: sf ? "pending" : "held", part: "review", hold_reason: sf ? null : "no file to attach" });
+        }
         const anyHeld = rows.some((r) => r.status === "held");
         await sb.from("assignment_grading_runs").update({ status: anyHeld ? "held" : "queued", submission_id: g.sub?.id ?? null, verdict: g.verdict })
           .eq("client_id", c.client_id).eq("lesson_id", c.lesson_id);
