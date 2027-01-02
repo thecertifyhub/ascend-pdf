@@ -89,6 +89,12 @@ Deno.serve(async (req) => {
   }
   const out: any[] = [];
   for (const c of cands) {
+    // solution files must be in storage BEFORE the submission is claimed; if one is missing, wait (retry next run)
+    const { data: tf } = await sb.from("assignment_graded_templates").select("files_en,files_fr").eq("lesson_id", c.lesson_id).eq("active", true);
+    const need = [...new Set((tf ?? []).flatMap((t: any) => [...t.files_en, ...(c.language === "FR" ? t.files_fr : [])]))];
+    const missing: string[] = [];
+    for (const f of need) { const h = await fetch(st.file_base_url + encodeURIComponent(f), { method: "HEAD" }); if (!h.ok) missing.push(f); }
+    if (missing.length && !dry) { out.push({ client: c.client_id, lesson: c.lesson_id, waiting: "solution file(s) not in storage yet: " + missing.join(", ") }); continue; }
     if (!dry) {
       const { error: ce } = await sb.from("assignment_grading_runs").insert({ client_id: c.client_id, lesson_id: c.lesson_id, completed_at: c.completed_at });
       if (ce) { out.push({ client: c.client_id, skipped: "already claimed" }); continue; }
@@ -106,13 +112,10 @@ Deno.serve(async (req) => {
         let hold = g.hold;
         if (!hold && g.verdict?.legible === false) hold = "file not readable";
         if (!hold && p?.confidence === "low") hold = "grader not sure (low confidence)";
-        if (!hold && p?.confidence === "medium" && p?.verdict === "needs_work") hold = "red verdict with medium confidence";
+        if (!hold && t.hold_medium_red !== false && p?.confidence === "medium" && p?.verdict === "needs_work") hold = "red verdict with medium confidence";
         const files = [...t.files_en, ...(c.language === "FR" ? t.files_fr : [])];
         if (files.length > 2) hold = hold ?? "more than 2 attachments";
-        for (const f of files) {
-          const h = await fetch(st.file_base_url + encodeURIComponent(f), { method: "HEAD" });
-          if (!h.ok) { hold = hold ?? "solution file missing in storage: " + f; }
-        }
+        for (const f of files) if (missing.includes(f)) hold = hold ?? "solution file missing in storage: " + f;
         const v = p?.verdict === "good" ? "good" : "needs_work";
         let html = String(t.html).replaceAll("{{first_name}}", c.first_name);
         if (t.part === "water_pump") {
