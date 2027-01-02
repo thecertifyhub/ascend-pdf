@@ -348,6 +348,18 @@ Deno.serve(async (req) => {
       if (!/^\/banktransactions\/(uncategorized\/\d+\/(categorize(\/[a-z_]+)?|match|exclude)|\d+\/uncategorize)$/.test(path)) return json({ error: "path not allowed" }, 400);
       return json(await books("POST", path, b.body, Object.fromEntries(Object.entries(b.query ?? {}).map(([k, v]) => [k, String(v)]))));
     }
+    // one correcting journal in the open year (agreed with Christian Jan 2, 2027: Visa 249.42 duplicate).
+    // Never before 2026-07-01 (filed year). Same reference_number twice -> returns the existing journal, posts nothing.
+    if (b.action === "zoho_journal") {
+      if (b.read) return json(await books("GET", "/journals/" + String(b.read).replace(/\D/g, "")));
+      const j = b.body ?? {};
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(j.journal_date ?? "")) || j.journal_date < "2026-07-01") return json({ error: "journal_date must be 2026-07-01 or later" }, 400);
+      if (!String(j.reference_number ?? "").trim()) return json({ error: "reference_number required" }, 400);
+      const found = (await books("GET", "/journals", undefined, { reference_number: j.reference_number })).journals ?? [];
+      const same = found.filter((x: any) => x.reference_number === j.reference_number);
+      if (same.length) return json({ existing: true, journals: same });
+      return json(await books("POST", "/journals", j));
+    }
     if (b.action === "plan") {
       const payout = await stripe("payouts/" + b.payout);
       return json(await plan(payout));
